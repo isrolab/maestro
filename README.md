@@ -55,19 +55,24 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 **Usage bar (always on top)**
 - A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps, so your usage
   stays in sight wherever you work:
-  - this week's % used, with a tick at how much of the 7-day window has passed (fill left of the tick = under pace);
-  - the live reset countdown in hours (`72:24:14`), the forecast at the reset, and the share of each of the
-    window's 8 days (Fri … Fri), today outlined;
+  - this 5-hour session and this week: % used, with a tick at how much of the window has passed (fill left of the
+    tick = under pace), and each one's live reset countdown in hours (`72:24:14`). When your plan reports no
+    5-hour limit, the session shows the current 5-hour window worked out from your activity (it starts at your
+    first message after a 5-hour gap): tokens used in it, time gone, and ≈ when it ends;
+  - the share of each of the week's 8 days (Fri … Fri), with each day's % of the week, today outlined;
   - Claude worked / waited for you today, across every session (from the transcripts: time spent on turns, and
     time between a reply and your next prompt in the same session);
   - tokens today / 5 h / 7 d / 30 d, output and cache hits, sessions, compactions, API errors;
-  - the top 3 models and projects (30 days), plus ● the project you're working in now;
-  - the Mac's CPU and RAM, live.
+  - the top 3 models and projects (30 days);
+  - the Mac's CPU and RAM, live;
+  - which computers the figures cover: plan % is account-wide (every computer and claude.ai), the rest comes
+    from this Mac's transcripts.
 - Projects are grouped by the folder you started Claude in: work in `KNE/v2/services/bff` counts for KNE.
   Only this Mac's transcripts are read, so projects you work on on another Mac don't appear.
 - Window ▸ Show or Hide Usage Bar (⌥⌘U). On by default; it stays even when every Maestro window is closed
   (Maestro itself must be running). Drag it anywhere; it never takes focus. Right-click (or Control-click):
-  choose sections, background opacity, hide.
+  choose sections, one or two rows, background opacity, hide. When one row is wider than the screen, the bar
+  switches to two rows until you pick a layout yourself.
 
 **Activity panel**
 - Today: time Claude worked vs. time it waited for you; who is waiting now and for how long.

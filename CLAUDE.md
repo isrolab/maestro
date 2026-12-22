@@ -31,11 +31,22 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   chains to the user's original command. Honour `CLAUDE_CONFIG_DIR`.
 
 - Usage bar (`Views/UsageBar.swift`): an `NSPanel` (level `.statusBar`, all Spaces, full-screen auxiliary,
-  never key). Don't use `NSHostingView.sizingOptions` to size it: with `.preferredContentSize` SwiftUI and AppKit
-  resize each other until the stack overflows (crashed 2026-12-22). The view reports its size and
-  `UsageBarController.fit` resizes the panel, keeping the top-left corner. Its right-click menu is AppKit
+  never key). Sizing, learned the hard way (2026-12-22):
+  - `sizingOptions = .preferredContentSize` makes SwiftUI and AppKit resize each other until the stack overflows.
+  - Size reports from the view (GeometryReader preference) were missed: the window kept old sizes.
+  - `fittingSize` is the minimum size, not the ideal one.
+  - `fixedSize()` on the outer TimelineView doesn't reach its content: in two rows the second row was squeezed
+    to the first row's width. Each row has its own `.fixedSize()`.
+  So: `sizingOptions = [.intrinsicContentSize]` (report only), and `UsageBarController.refit` measures
+  `intrinsicContentSize` every second and on every defaults change, then `fit` sets the frame (top-left kept). Its right-click menu is AppKit
   (`UsageBarMenu`, opened from `UsageBarPanel.sendEvent`): SwiftUI `.contextMenu` never opens in a panel that
   can't become key. Menu and view share the `usageBar*` defaults.
+  `fit` switches to two rows when one row is wider than the screen, unless the user picked a layout
+  (`usageBarRowsChosen`), and keeps the bar's left edge on screen.
+- No forecast in the bar (the user finds it useless there); it stays in the Usage panel.
+- Session in the bar: the plan's 5-hour limit when Claude Code reports `five_hour`; the user's plan doesn't, so
+  it shows the current 5-hour window estimated from activity (`UsageStats.windowStart`: first message after a
+  5-hour gap): tokens used, time gone, ≈ countdown to its end.
 - Projects (Usage panel and bar) are rolled up to the highest ancestor folder that is itself a session's
   starting folder (`projectRoot` in `UsageStats.compute`). Only this Mac's ~/.claude is read (the user's Tothor
   work is on a MacBook Pro, so it never shows here).
