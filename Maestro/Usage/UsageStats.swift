@@ -57,8 +57,6 @@ struct UsageStats {
     var hourly: [HourPoint] = []
     var byProject: [NamedValue] = []
     var byModel: [NamedValue] = []
-    /// The project with the latest activity (30-day total), to show even when it isn't in the top.
-    var currentProject: NamedValue?
     var tools7d: [NamedValue] = []
     var editedFiles7d = 0
     var sessions: [SessionInfo] = []
@@ -178,11 +176,6 @@ extension UsageStore {
         }
         st.byProject = byProject.map { NamedValue(name: ($0.key as NSString).lastPathComponent, value: Double($0.value.1), count: $0.value.1) }
             .sorted { $0.value > $1.value }
-        if let last = snap.records.last, project == nil {
-            let root = projectRoot(last.project)
-            st.currentProject = NamedValue(name: (root as NSString).lastPathComponent,
-                                           value: Double(byProject[root]?.1 ?? 0), count: byProject[root]?.1 ?? 0)
-        }
         st.byModel = byModel.map { NamedValue(name: ModelNames.display($0.key), value: Double($0.value.1), count: $0.value.1) }
             .sorted { $0.value > $1.value }
 

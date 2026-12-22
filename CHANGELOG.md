@@ -3,9 +3,10 @@
 ## Unreleased
 
 ### Added
-- Usage bar: a half-transparent, always-on-top strip with plan usage (week, pace, reset countdown in hours,
-  forecast, the window's 8 days), Claude worked / waited today across all sessions, token totals, the top models
-  and projects plus the current one, and live CPU / RAM. Window ▸ Show or Hide Usage Bar (⌥⌘U); right-click for
+- Usage bar: a half-transparent, always-on-top strip with plan usage (5-hour session and week, pace, reset
+  countdowns in hours, the week's 8 days), Claude worked / waited today across all sessions, token totals, the top 3
+  models and projects, live CPU / RAM, and which computers the figures cover. One or two rows. Without a 5-hour
+  limit on the plan, the session is the current 5-hour window estimated from your activity. Window ▸ Show or Hide Usage Bar (⌥⌘U); right-click for
   sections and opacity.
 
 ### Changed

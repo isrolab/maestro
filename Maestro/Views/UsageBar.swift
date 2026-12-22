@@ -2,13 +2,14 @@ import SwiftUI
 import AppKit
 
 /// A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps:
-/// plan usage (week, pace, live reset countdown, forecast, share per day), token totals, and the top
+/// plan usage (5-hour session and week, pace, live reset countdowns, share per day), token totals, the top
 /// models and projects. Same data as the Usage panel. Window ▸ Usage Bar (⌥⌘U) shows or hides it;
 /// drag it anywhere, right-click for opacity and sections.
 @MainActor
 final class UsageBarController {
     static let shared = UsageBarController()
     private var panel: NSPanel?
+    private var fitTimer: Timer?
     private static let frameName = "UsageBar"
 
     /// On by default; remembered across launches.
@@ -23,8 +24,20 @@ final class UsageBarController {
     func toggle() { isVisible ? hide() : show() }
 
     func show() {
-        if panel == nil { panel = makePanel() }
+        if panel == nil {
+            panel = makePanel()
+            // Keep the panel the size of its content: measured every second (counters change width) and right
+            // after any setting changes (sections, rows). Measuring from outside SwiftUI's layout avoids the
+            // feedback loops of sizingOptions and the missed updates of size preferences.
+            fitTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+                MainActor.assumeIsolated { UsageBarController.shared.refit() }
+            }
+            NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
+                DispatchQueue.main.async { MainActor.assumeIsolated { UsageBarController.shared.refit() } }
+            }
+        }
         panel?.orderFrontRegardless()
+        refit()
         Self.enabled = true
     }
 
@@ -45,13 +58,13 @@ final class UsageBarController {
         p.backgroundColor = .clear
         p.hasShadow = false
         p.isReleasedWhenClosed = false
-        // The view reports its size and the panel follows (see `fit`). Letting the hosting view size the
-        // window itself (sizingOptions) loops between SwiftUI and AppKit layout and overflows the stack.
-        let host = NSHostingView(rootView: UsageBarView(onSize: { [weak self] in self?.fit($0) })
-            .environment(AppModel.shared))
-        host.sizingOptions = []
+        // The panel follows the content's size (see `refit`). Letting the hosting view size the window
+        // itself (sizingOptions) loops between SwiftUI and AppKit layout and overflows the stack.
+        let host = NSHostingView(rootView: UsageBarView().environment(AppModel.shared))
+        // Only report the ideal size (intrinsicContentSize); never let the hosting view resize the window.
+        host.sizingOptions = [.intrinsicContentSize]
         p.contentView = host
-        let size = host.fittingSize
+        let size = host.intrinsicContentSize
         if !p.setFrameUsingName(Self.frameName), let screen = NSScreen.main {
             // First time: centred at the top of the main screen, under the menu bar.
             let v = screen.visibleFrame
@@ -63,13 +76,27 @@ final class UsageBarController {
     }
 
     /// Resizes the panel to the content, keeping its top-left corner in place.
+    func refit() {
+        guard let content = panel?.contentView else { return }
+        content.invalidateIntrinsicContentSize()
+        content.layoutSubtreeIfNeeded()
+        fit(content.intrinsicContentSize)
+    }
+
     private func fit(_ size: CGSize) {
-        guard let panel, size.width > 1, size.height > 1 else { return }
+        guard let panel, panel.isVisible, size.width > 1, size.height > 1 else { return }
+        let screen = (panel.screen ?? NSScreen.main)?.visibleFrame
+        let d = UserDefaults.standard
+        if let screen, size.width > screen.width - 16, !d.bool(forKey: "usageBarTwoRows"),
+           !d.bool(forKey: "usageBarRowsChosen") {
+            d.set(true, forKey: "usageBarTwoRows")   // too wide for this screen: the view re-lays out in two rows
+            return
+        }
         let f = panel.frame
         guard abs(f.width - size.width) > 0.5 || abs(f.height - size.height) > 0.5 else { return }
-        DispatchQueue.main.async {
-            panel.setFrame(NSRect(x: f.minX, y: f.maxY - size.height, width: size.width, height: size.height), display: true)
-        }
+        var x = f.minX
+        if let screen { x = min(max(x, screen.minX), max(screen.minX, screen.maxX - size.width)) }
+        panel.setFrame(NSRect(x: x, y: f.maxY - size.height, width: size.width, height: size.height), display: true)
     }
 }
 
@@ -98,6 +125,7 @@ final class UsageBarMenu: NSObject {
         ("Plan Usage", "usageBarShowPlan"), ("Share per Day", "usageBarShowDays"),
         ("Claude Worked / Waited", "usageBarShowActivity"), ("Tokens", "usageBarShowTokens"),
         ("Top Models and Projects", "usageBarShowTop"), ("RAM and CPU", "usageBarShowSystem"),
+        ("Computers", "usageBarShowComputers"),
     ]
 
     func make() -> NSMenu {
@@ -113,6 +141,11 @@ final class UsageBarMenu: NSObject {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        let rows = NSMenuItem(title: "Two Rows", action: #selector(toggle(_:)), keyEquivalent: "")
+        rows.target = self
+        rows.representedObject = "usageBarTwoRows"
+        rows.state = d.bool(forKey: "usageBarTwoRows") ? .on : .off
+        menu.addItem(rows)
         let current = d.object(forKey: "usageBarOpacity") as? Double ?? 0.5
         let opacity = NSMenuItem(title: "Background Opacity", action: nil, keyEquivalent: "")
         let sub = NSMenu()
@@ -138,6 +171,8 @@ final class UsageBarMenu: NSObject {
     @objc private func toggle(_ item: NSMenuItem) {
         guard let key = item.representedObject as? String else { return }
         UserDefaults.standard.set(item.state != .on, forKey: key)
+        // Your choice of rows wins over the automatic switch.
+        if key == "usageBarTwoRows" { UserDefaults.standard.set(true, forKey: "usageBarRowsChosen") }
     }
     @objc private func setOpacity(_ item: NSMenuItem) {
         if let v = item.representedObject as? Double { UserDefaults.standard.set(v, forKey: "usageBarOpacity") }
@@ -149,7 +184,6 @@ final class UsageBarMenu: NSObject {
 // MARK: - View
 
 struct UsageBarView: View {
-    var onSize: (CGSize) -> Void = { _ in }
     @Environment(AppModel.self) private var model
     @AppStorage("usageBarOpacity") private var opacity = 0.5
     @AppStorage("usageBarShowPlan") private var showPlan = true
@@ -158,6 +192,8 @@ struct UsageBarView: View {
     @AppStorage("usageBarShowTop") private var showTop = true
     @AppStorage("usageBarShowActivity") private var showActivity = true
     @AppStorage("usageBarShowSystem") private var showSystem = true
+    @AppStorage("usageBarShowComputers") private var showComputers = true
+    @AppStorage("usageBarTwoRows") private var twoRows = false
 
     var body: some View {
         // Totals and the forecast refresh every 30 s (and whenever new transcripts are read);
@@ -166,14 +202,19 @@ struct UsageBarView: View {
             let usage = model.usage
             let _ = usage.version
             let st = usage.stats(project: nil)
-            HStack(alignment: .center, spacing: 16) {
-                let sections = [showPlan, showActivity, showTokens, showTop, showSystem]
-                if showPlan { plan(now: ctx.date) }
-                if showActivity { if showPlan { divider }; activity(st) }
-                if showTokens { if sections[..<2].contains(true) { divider }; tokens(st) }
-                if showTop { if sections[..<3].contains(true) { divider }; top(st) }
-                if showSystem { if sections[..<4].contains(true) { divider }; system }
-                if !sections.contains(true) {
+            let first = row1(st, now: ctx.date), second = row2(st)
+            VStack(alignment: .leading, spacing: 0) {
+                if twoRows {
+                    VStack(alignment: .leading, spacing: 8) {
+                        // fixedSize on each row: a row must never be squeezed to the other row's width.
+                        if !first.isEmpty { HStack(alignment: .center, spacing: 16) { sections(first) }.fixedSize() }
+                        if !first.isEmpty && !second.isEmpty { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
+                        if !second.isEmpty { HStack(alignment: .center, spacing: 16) { sections(second) }.fixedSize() }
+                    }
+                } else {
+                    HStack(alignment: .center, spacing: 16) { sections(first + second) }.fixedSize()
+                }
+                if first.isEmpty && second.isEmpty {
                     Text("Usage bar: right-click to choose what to show").font(.caption)
                 }
             }
@@ -186,11 +227,31 @@ struct UsageBarView: View {
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(opacity)))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.12)))
         .environment(\.colorScheme, .dark)
-        .background(GeometryReader { g in
-            Color.clear.preference(key: UsageBarSizeKey.self, value: g.size)
-        })
-        .onPreferenceChange(UsageBarSizeKey.self) { onSize($0) }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// Plan usage and Claude's time on the first row; tokens, top lists, machine and computers on the second.
+    private func row1(_ st: UsageStats, now: Date) -> [AnyView] {
+        var v: [AnyView] = []
+        if showPlan { v.append(AnyView(plan(now: now))) }
+        if showActivity { v.append(AnyView(activity(st))) }
+        return v
+    }
+
+    private func row2(_ st: UsageStats) -> [AnyView] {
+        var v: [AnyView] = []
+        if showTokens { v.append(AnyView(tokens(st))) }
+        if showTop { v.append(AnyView(top(st))) }
+        if showSystem { v.append(AnyView(system)) }
+        if showComputers { v.append(AnyView(computers)) }
+        return v
+    }
+
+    /// Sections separated by thin dividers.
+    @ViewBuilder private func sections(_ views: [AnyView]) -> some View {
+        ForEach(views.indices, id: \.self) { i in
+            if i > 0 { divider }
+            views[i]
+        }
     }
 
     private var divider: some View {
@@ -203,14 +264,15 @@ struct UsageBarView: View {
         let plan = model.plan
         if let week = plan.week, !week.hasReset {
             HStack(alignment: .center, spacing: 16) {
+                let est = estimatedSession(now: now)
+                sessionGauge(plan.session, estimate: est)
+                sessionCountdown(plan.session, estimate: est)
                 weekGauge(week)
                 countdown(week)
-                if let f = plan.history.forecast(for: week, now: now,
-                                                 tokens: { model.usage.tokens(from: $0, to: $1) }) {
-                    forecast(f, week: week)
-                    if showDays { days(f, week: week) }
+                if showDays, let f = plan.history.forecast(for: week, now: now,
+                                                           tokens: { model.usage.tokens(from: $0, to: $1) }) {
+                    days(f, week: week)
                 }
-                if let s = plan.session, !s.hasReset { sessionGauge(s) }
             }
             .help(plan.updatedAt.map { "Plan usage updated \(Fmt.since($0))" } ?? "")
         } else {
@@ -240,21 +302,78 @@ struct UsageBarView: View {
               + "Fill left of the tick = under pace (you'd finish the week below 100%); past it = ahead of pace.")
     }
 
-    private func sessionGauge(_ s: LimitWindow) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Session").font(.caption).foregroundStyle(.white.opacity(0.75))
-                Spacer(minLength: 8)
-                Text("\(Int(s.usedPercent.rounded()))%").font(.system(size: 15, weight: .semibold).monospacedDigit())
-            }
-            PaceBar(used: s.usedPercent / 100, marker: s.elapsedFraction, tint: tint(s.usedPercent))
-                .frame(width: 100, height: 6)
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                Text("resets in \(Fmt.hoursCountdown(s.resetsAt.timeIntervalSince(ctx.date)))")
-                    .font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
-            }
+    /// The current 5-hour session window, worked out from your activity: it starts at the first message after a
+    /// gap of 5 hours or more (as Claude counts sessions). Used when the plan reports no 5-hour limit.
+    struct SessionEstimate { var start: Date; var end: Date; var tokens: Int; var calls: Int }
+
+    private func estimatedSession(now: Date) -> SessionEstimate? {
+        let st = model.usage.stats(project: nil)
+        guard let start = st.windowStart else { return nil }
+        let end = start.addingTimeInterval(5 * 3600)
+        guard end > now else { return nil }
+        let t = model.usage.totals(since: start)
+        return SessionEstimate(start: start, end: end, tokens: t.tokens, calls: t.messages)
+    }
+
+    /// The 5-hour session: the plan's limit when Claude Code reports one (% used), else the current window
+    /// estimated from your activity (tokens used, time gone).
+    private func sessionGauge(_ s: LimitWindow?, estimate e: SessionEstimate?) -> some View {
+        let live = s.flatMap { $0.hasReset ? nil : $0 }
+        let value: String
+        let fill: Double, marker: Double
+        let note: String
+        let help: String
+        if let live {
+            let elapsed = live.elapsedFraction * 100, diff = live.usedPercent - elapsed
+            let pace = abs(diff) < 5 ? "on pace" : diff > 0 ? "ahead of pace" : "under pace"
+            value = "\(Int(live.usedPercent.rounded()))%"
+            fill = live.usedPercent / 100; marker = live.elapsedFraction
+            note = "\(pace) · \(Int(elapsed))% of 5 h gone"
+            help = "5-hour session limit: \(Int(live.usedPercent))% used. Tick: how much of the 5 hours has passed."
+        } else if let e {
+            let gone = min(1, max(0, Date().timeIntervalSince(e.start) / (5 * 3600)))
+            value = Fmt.tokens(e.tokens)
+            fill = gone; marker = gone
+            note = "≈ \(Int(gone * 100))% of 5 h gone · \(e.calls) calls"
+            help = "Your plan reports no 5-hour limit, so there is no % to show. This is the current 5-hour window "
+                + "worked out from your activity: it started at \(e.start.formatted(date: .omitted, time: .shortened)) "
+                + "(first message after a 5-hour gap). Bar: time gone. Value: tokens used in it."
+        } else {
+            value = "—"; fill = 0; marker = 0
+            note = "starts with your next message"
+            help = "No Claude Code activity in the last 5 hours: a new session window starts with your next message."
         }
-        .frame(width: 100)
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("This session").font(.caption).foregroundStyle(.white.opacity(0.75))
+                Spacer(minLength: 8)
+                Text(value).font(.system(size: 15, weight: .semibold).monospacedDigit())
+            }
+            PaceBar(used: fill, marker: marker, tint: live != nil ? tint(live!.usedPercent) : Color.teal,
+                    showMarker: live != nil)
+                .frame(width: 170, height: 6)
+            Text(note).font(.caption2).foregroundStyle(.white.opacity(0.7)).fixedSize()
+        }
+        .frame(width: 170, alignment: .leading)
+        .help(help)
+    }
+
+    private func sessionCountdown(_ s: LimitWindow?, estimate e: SessionEstimate?) -> some View {
+        let live = s.flatMap { $0.hasReset ? nil : $0 }
+        let end = live?.resetsAt ?? e?.end
+        return VStack(alignment: .leading, spacing: 1) {
+            Text("Session reset in").font(.caption).foregroundStyle(.white.opacity(0.75))
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                Text(end.map { (live == nil ? "≈" : "") + Fmt.hoursCountdown($0.timeIntervalSince(ctx.date)) } ?? "—")
+                    .font(.system(size: 20, weight: .semibold).monospacedDigit())
+            }
+            Text(live != nil ? live!.resetsAt.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+                 : e.map { "estimated · ends \($0.end.formatted(date: .omitted, time: .shortened))" }
+                 ?? "starts with your next message")
+                .font(.caption2).foregroundStyle(.white.opacity(0.7))
+        }
+        .help(live != nil ? "When your 5-hour session limit resets."
+              : "Your plan reports no 5-hour limit; this is when the current 5-hour window (from your activity) ends.")
     }
 
     private func countdown(_ w: LimitWindow) -> some View {
@@ -267,24 +386,6 @@ struct UsageBarView: View {
             Text(w.resetsAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
                 .font(.caption2).foregroundStyle(.white.opacity(0.7))
         }
-    }
-
-    private func forecast(_ f: WeekForecast, week: LimitWindow) -> some View {
-        let projected = Int(min(f.projectedAtReset, 999).rounded())
-        let (icon, color, text): (String, Color, String) = {
-            if let out = f.runsOutAt {
-                return ("exclamationmark.octagon.fill", .red,
-                        "100% by " + out.formatted(.dateTime.weekday(.abbreviated).hour().minute()))
-            }
-            if f.projectedAtReset >= 80 { return ("exclamationmark.triangle.fill", .orange, "≈\(projected)% at reset") }
-            return ("checkmark.circle.fill", .green, "≈\(projected)% at reset")
-        }()
-        return VStack(alignment: .leading, spacing: 2) {
-            Label { Text(text).font(.callout.weight(.medium)) } icon: { Image(systemName: icon).foregroundStyle(color) }
-            Text(String(format: "%.1f%%/h · %.0f%%/day", f.ratePerHour, f.ratePerHour * 24))
-                .font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
-        }
-        .help("At this pace (" + (f.recentRate ? "last 24 hours" : "since the window started") + ")")
     }
 
     /// Every day of the window, from the day it started to the day it resets (8 days: Fri … Fri);
@@ -303,21 +404,24 @@ struct UsageBarView: View {
                 let p = share?.percent ?? 0
                 let isToday = d == today
                 VStack(spacing: 1) {
-                    Text(share?.percent == nil ? " " : "\(share!.estimated ? "≈" : "")\(Int(p.rounded()))")
+                    Text(share?.percent == nil ? " " : "\(share!.estimated ? "≈" : "")\(Int(p.rounded()))%")
                         .font(.system(size: 9).monospacedDigit()).foregroundStyle(.white.opacity(0.75))
+                        .fixedSize()
                     ZStack(alignment: .bottom) {
-                        RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.08)).frame(width: 18, height: 20)
+                        RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.08)).frame(width: 24, height: 20)
                         if share != nil {
                             RoundedRectangle(cornerRadius: 2)
                                 .fill(isToday ? Color.accentColor : Color.accentColor.opacity(0.55))
-                                .frame(width: 18, height: max(2, 20 * p / maxP))
+                                .frame(width: 24, height: max(2, 20 * p / maxP))
                         }
                     }
                     .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(isToday ? Color.white.opacity(0.9) : .clear, lineWidth: 1))
                     Text(d.formatted(.dateTime.weekday(.abbreviated)).prefix(2))
                         .font(.system(size: 9, weight: isToday ? .bold : .regular))
                         .foregroundStyle(.white.opacity(isToday ? 1 : 0.65))
+                        .fixedSize()
                 }
+                .frame(minWidth: 26)
                 .help(share == nil ? d.formatted(.dateTime.weekday(.wide).day().month())
                       : "\(d.formatted(.dateTime.weekday(.wide))): \(share!.estimated ? "≈" : "")\(Int(p.rounded()))% of the week")
             }
@@ -334,6 +438,22 @@ struct UsageBarView: View {
         }
         .help("From every Claude Code session's transcript today: time spent on turns, and time between a reply and your next prompt in the same session.")
     }
+
+    /// Which computers the figures cover. Plan % comes from your account (every computer, claude.ai too);
+    /// everything else comes from the Claude Code transcripts on this Mac.
+    private var computers: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text("Computers").font(.caption).foregroundStyle(.white.opacity(0.75))
+            Label { Text(Self.computerName).font(.system(size: 13, weight: .semibold)) } icon: {
+                Image(systemName: "desktopcomputer").foregroundStyle(.green)
+            }
+            Text("tokens: this Mac · plan %: all").font(.caption2).foregroundStyle(.white.opacity(0.7))
+        }
+        .help("Tokens, sessions, projects and worked / waited come from the Claude Code transcripts on \(Self.computerName) only. "
+              + "Plan usage (%) comes from your Claude account, so it includes every computer and claude.ai.")
+    }
+
+    private static let computerName = Host.current().localizedName ?? "This Mac"
 
     private var system: some View {
         let sys = model.system
@@ -367,7 +487,7 @@ struct UsageBarView: View {
     private func top(_ st: UsageStats) -> some View {
         HStack(alignment: .top, spacing: 14) {
             TopList(title: "Models, 30 d", items: Array(st.byModel.prefix(3)))
-            TopList(title: "Projects, 30 d", items: Array(st.byProject.prefix(3)), current: st.currentProject)
+            TopList(title: "Projects, 30 d", items: Array(st.byProject.prefix(3)))
         }
     }
 
@@ -377,25 +497,23 @@ struct UsageBarView: View {
 
 }
 
-private struct UsageBarSizeKey: PreferenceKey {
-    static let defaultValue: CGSize = .zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
-}
-
 /// Filled bar with a tick where the window's elapsed time is.
 private struct PaceBar: View {
     var used: Double
     var marker: Double
     var tint: Color
+    var showMarker = true
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(.white.opacity(0.18))
-                Capsule().fill(tint).frame(width: max(4, g.size.width * min(1, used)))
-                Rectangle().fill(.white.opacity(0.9))
-                    .frame(width: 1.5, height: g.size.height + 4)
-                    .offset(x: g.size.width * min(1, marker) - 0.75)
+                if used > 0 { Capsule().fill(tint).frame(width: max(4, g.size.width * min(1, used))) }
+                if showMarker {
+                    Rectangle().fill(.white.opacity(0.9))
+                        .frame(width: 1.5, height: g.size.height + 4)
+                        .offset(x: g.size.width * min(1, marker) - 0.75)
+                }
             }
         }
     }
@@ -421,19 +539,14 @@ private struct Metric: View {
 private struct TopList: View {
     var title: String
     var items: [NamedValue]
-    /// Shown as an extra row (●) when it isn't among `items`; marked when it is.
-    var current: NamedValue? = nil
 
     var body: some View {
-        let rows = items + (current.map { c in items.contains { $0.name == c.name } ? [] : [c] } ?? [])
         let maxV = items.map(\.value).max() ?? 1
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption).foregroundStyle(.white.opacity(0.75))
-            ForEach(rows) { item in
-                let isCurrent = item.name == current?.name
+            ForEach(items) { item in
                 HStack(spacing: 5) {
-                    Text((isCurrent ? "● " : "") + item.name).font(.caption2.weight(isCurrent ? .semibold : .regular))
-                        .lineLimit(1).frame(width: 84, alignment: .leading)
+                    Text(item.name).font(.caption2).lineLimit(1).frame(width: 84, alignment: .leading)
                     Capsule().fill(Color.accentColor)
                         .frame(width: max(2, 46 * item.value / max(maxV, 1)), height: 4)
                         .frame(width: 46, alignment: .leading)
