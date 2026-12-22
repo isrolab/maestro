@@ -18,6 +18,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   `~/Library/Application Support/Maestro/`. `HookSetup.install()` clears `events/` at launch, so two copies
   break each other's instance status, and a debug `instances.json` gets resumed by the real app.
   Test with `MAESTRO_SNAPSHOT_DIR=/dir` (PNG of each window every 3 s) only after quitting the user's app, and ask first.
+  Snapshots use `cacheDisplay`, which can't capture the terminal background (SwiftTerm draws it outside `draw(_:)`);
+  they are laid over `TerminalTheme.background`. A white terminal in a snapshot is a capture artefact, not the app.
 - Don't mention earlier names of the app anywhere (code, docs, commits).
 - Scripts in the support folder: `maestro-hook.sh`, `maestro-statusline.sh`, `maestro-settings.json`; env vars `MAESTRO_*`.
   `GlobalTracking.isOurs` recognises our status line by the support-folder path (not the script name), and

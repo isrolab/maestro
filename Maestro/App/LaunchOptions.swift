@@ -25,6 +25,24 @@ enum LaunchOptions {
         for _ in 0..<n { model.newInstance(in: window) }
     }
 
+    /// `cacheDisplay` doesn't capture the terminal's background (SwiftTerm draws it outside `draw(_:)`),
+    /// so those areas come out transparent and image viewers show them white. Lay the capture over the
+    /// terminal background colour so snapshots look like the screen.
+    @MainActor private static func opaque(_ rep: NSBitmapImageRep) -> NSBitmapImageRep {
+        guard let out = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: rep.pixelsWide, pixelsHigh: rep.pixelsHigh,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let ctx = NSGraphicsContext(bitmapImageRep: out) else { return rep }
+        let rect = NSRect(x: 0, y: 0, width: rep.pixelsWide, height: rep.pixelsHigh)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ctx
+        TerminalTheme.background.setFill()
+        rect.fill()
+        rep.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+        NSGraphicsContext.restoreGraphicsState()
+        return out
+    }
+
     @MainActor static func startSnapshots(model: AppModel) {
         guard let dir = ProcessInfo.processInfo.environment["MAESTRO_SNAPSHOT_DIR"] else { return }
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in
@@ -34,7 +52,7 @@ enum LaunchOptions {
                           let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
                     view.cacheDisplay(in: view.bounds, to: rep)
                     let url = URL(fileURLWithPath: dir).appendingPathComponent("window-\(i).png")
-                    try? rep.representation(using: .png, properties: [:])?.write(to: url)
+                    try? opaque(rep).representation(using: .png, properties: [:])?.write(to: url)
                 }
             }
         }

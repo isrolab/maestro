@@ -91,3 +91,4 @@ Icon: `scripts/make-icon.sh` redraws it (`scripts/make-icon.swift`: a prompt che
 The other candidates are in `docs/design/icon-options.png` (`scripts/icon-variants.swift`).
 
 Debugging: `MAESTRO_SNAPSHOT_DIR=/some/dir` makes the app write a PNG of each window every 3 s.
+The capture can't see the terminal background, so it is drawn over the terminal's background colour.

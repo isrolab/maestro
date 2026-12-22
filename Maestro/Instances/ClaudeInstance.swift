@@ -248,9 +248,11 @@ private final class TerminalDelegate: LocalProcessTerminalViewDelegate {
 }
 
 enum TerminalTheme {
+    static let background = NSColor(calibratedRed: 0.09, green: 0.09, blue: 0.10, alpha: 1)
+
     static func apply(to view: TerminalView, fontSize: CGFloat) {
         view.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        view.nativeBackgroundColor = NSColor(calibratedRed: 0.09, green: 0.09, blue: 0.10, alpha: 1)
+        view.nativeBackgroundColor = background
         view.nativeForegroundColor = NSColor(calibratedWhite: 0.90, alpha: 1)
         view.caretColor = NSColor.systemOrange
         view.optionAsMetaKey = true

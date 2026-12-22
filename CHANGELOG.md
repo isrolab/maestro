@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Debug snapshots (`MAESTRO_SNAPSHOT_DIR`) showed the terminal and sidebar as white with faint text: those areas
+  were transparent in the PNG. Snapshots are now laid over the terminal background colour. The app itself was not affected.
+
 ## 0.1.0 — 2026-12-22
 
 ### App
