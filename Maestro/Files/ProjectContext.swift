@@ -30,5 +30,11 @@ final class ProjectContext {
         }
     }
 
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        files.stop()
+    }
+
     var name: String { (root as NSString).lastPathComponent }
 }

@@ -86,7 +86,7 @@ private struct TabsLayout: View {
                             HStack(spacing: 6) {
                                 StatusDot(instance: inst)
                                 Text(inst.name).lineLimit(1)
-                                Text("⌘\(idx + 1)").foregroundStyle(.tertiary).font(.caption)
+                                if idx < 9 { Text("⌘\(idx + 1)").foregroundStyle(.tertiary).font(.caption) }
                             }
                             .padding(.horizontal, 10).padding(.vertical, 5)
                             .background(inst.id == current.id ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))

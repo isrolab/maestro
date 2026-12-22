@@ -101,8 +101,8 @@ struct GitPanel: View {
                         .lineLimit(1...4)
                         .textFieldStyle(.roundedBorder)
                     Button("Commit \(staged.count)") {
-                        git.commit(message: commitMessage)
-                        commitMessage = ""
+                        let message = commitMessage
+                        Task { if await git.commit(message: message) { commitMessage = "" } }
                     }
                     .disabled(staged.isEmpty || commitMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }

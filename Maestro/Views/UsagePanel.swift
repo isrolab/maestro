@@ -92,7 +92,7 @@ struct UsagePanel: View {
     // MARK: Live instances
 
     @ViewBuilder private var instancesTable: some View {
-        let list = model.instances.filter { allProjects || $0.cwd == projectPath }
+        let list = model.instances.filter { allProjects || inProject($0.cwd, projectPath) }
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Running instances").font(.headline)

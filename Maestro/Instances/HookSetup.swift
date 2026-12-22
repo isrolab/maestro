@@ -37,12 +37,14 @@ enum HookSetup {
     static let events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
                          "Notification", "PermissionRequest", "Stop", "SubagentStart", "SessionEnd"]
 
-    static func install() {
+    /// Writes the scripts and settings. `clearEvents` only at launch: running instances keep reading their
+    /// events file from an offset, so clearing it later (e.g. when "Track all sessions" changes) breaks them.
+    static func install(clearEvents: Bool = false) {
         let fm = FileManager.default
         try? fm.createDirectory(at: AppPaths.events, withIntermediateDirectories: true)
         try? fm.createDirectory(at: AppPaths.sessionStatus, withIntermediateDirectories: true)
         // Clear events left by a previous run.
-        if let old = try? fm.contentsOfDirectory(at: AppPaths.events, includingPropertiesForKeys: nil) {
+        if clearEvents, let old = try? fm.contentsOfDirectory(at: AppPaths.events, includingPropertiesForKeys: nil) {
             old.forEach { try? fm.removeItem(at: $0) }
         }
 

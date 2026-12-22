@@ -76,7 +76,7 @@ final class AppModel {
     }
 
     func start() {
-        HookSetup.install()
+        HookSetup.install(clearEvents: true)
         GlobalTracking.repointIfChanged()
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
         usage.start()
@@ -84,7 +84,10 @@ final class AppModel {
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
             MainActor.assumeIsolated { AppModel.shared.tick() }
         }
-        if restoreInstances && LaunchOptions.value("--project") == nil { restoreSavedInstances() }
+        if restoreInstances {
+            if LaunchOptions.value("--project") == nil { restoreSavedInstances() }
+            else { keptForNextLaunch = loadSavedInstances() }   // not resumed now, but not lost either
+        }
         LaunchOptions.startSnapshots(model: self)
         UsageBarController.shared.restore()
     }
@@ -177,14 +180,19 @@ final class AppModel {
 
     func windowClosed(_ id: UUID) {
         openWindows.remove(id)
+        releaseUnusedProjects()
         nsWindows[id] = nil
     }
 
     func instances(in window: UUID) -> [ClaudeInstance] { instances.filter { $0.windowID == window } }
 
-    /// Instances whose window is closed: shown in every sidebar so they can be brought back.
+    /// Instances you can't see: their window is closed or shows the dashboard (no terminals). Shown in every
+    /// sidebar so they can be brought back.
     var unplacedInstances: [ClaudeInstance] {
-        instances.filter { $0.windowID == nil || !openWindows.contains($0.windowID!) }
+        instances.filter { i in
+            guard let w = i.windowID, openWindows.contains(w) else { return true }
+            return config(w).role == .dashboard
+        }
     }
 
     func windowTitle(_ id: UUID) -> String {
@@ -197,6 +205,7 @@ final class AppModel {
 
     func setProject(_ path: String, for window: UUID) {
         update(window) { $0.projectPath = path }
+        releaseUnusedProjects()
         recentProjects.removeAll { $0 == path }
         recentProjects.insert(path, at: 0)
         recentProjects = Array(recentProjects.prefix(12))
@@ -216,6 +225,15 @@ final class AppModel {
         let m = ProjectContext(root: path)
         projects[path] = m
         return m
+    }
+
+    /// Stops watching and polling projects no open window shows any more (each one runs git every 15 s).
+    private func releaseUnusedProjects() {
+        let used = Set(openWindows.compactMap { config($0).projectPath })
+        for (path, ctx) in projects where !used.contains(path) {
+            ctx.stop()
+            projects[path] = nil
+        }
     }
 
     // MARK: Instances
@@ -260,10 +278,14 @@ final class AppModel {
 
     func restart(_ inst: ClaudeInstance) {
         guard let idx = instances.firstIndex(where: { $0.id == inst.id }) else { return }
+        logSpan(inst, status: inst.status, since: inst.statusSince)
         let saved = SavedInstance(id: UUID(), name: inst.name, cwd: inst.cwd, windowID: inst.windowID, sessionID: inst.currentSessionID)
         inst.terminate()
         instances.remove(at: idx)
-        if let w = inst.windowID { newInstance(in: w, resume: saved) }
+        guard let w = inst.windowID else { return }
+        // A conversation can only be resumed once Claude has saved it (after the first message).
+        if UsageStore.transcriptExists(sessionID: saved.sessionID) { newInstance(in: w, resume: saved) }
+        else { newInstance(in: w, cwd: saved.cwd) }
     }
 
     func focus(_ inst: ClaudeInstance) {
@@ -289,16 +311,25 @@ final class AppModel {
 
     // MARK: Persistence of running instances
 
+    /// Instances saved by the previous run when this one was launched with `--project`: they aren't resumed
+    /// now, so they are written back with the current ones and resumed at the next normal launch.
+    @ObservationIgnored private var keptForNextLaunch: [SavedInstance] = []
+
     func saveInstances() {
         let saved = instances.filter { $0.status != .exited }.map {
             SavedInstance(id: $0.id, name: $0.name, cwd: $0.cwd, windowID: $0.windowID, sessionID: $0.currentSessionID)
-        }
+        } + keptForNextLaunch
         if let data = try? JSONEncoder().encode(saved) { try? data.write(to: AppPaths.savedInstances) }
     }
 
-    private func restoreSavedInstances() {
+    private func loadSavedInstances() -> [SavedInstance] {
         guard let data = try? Data(contentsOf: AppPaths.savedInstances),
-              let saved = try? JSONDecoder().decode([SavedInstance].self, from: data), !saved.isEmpty else { return }
+              let saved = try? JSONDecoder().decode([SavedInstance].self, from: data) else { return [] }
+        return saved
+    }
+
+    private func restoreSavedInstances() {
+        let saved = loadSavedInstances()
         // Only resume sessions that actually have a transcript (Claude saves one after the first message).
         for s in saved where FileManager.default.fileExists(atPath: s.cwd) {
             let hasTranscript = UsageStore.transcriptExists(sessionID: s.sessionID)

@@ -1,7 +1,8 @@
 import Darwin
 import Foundation
 
-/// Machine load and per-instance memory/CPU, used for the "too many instances" warning.
+/// Machine CPU, load and RAM, and each instance's CPU / memory: for the "too many instances" warning, the
+/// Usage panel's instance table and the usage bar.
 @MainActor @Observable
 final class SystemMonitor {
     private(set) var physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory

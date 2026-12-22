@@ -1,8 +1,8 @@
 import Charts
 import SwiftUI
 
-/// What Maestro's instances did: waiting time, timeline, shared files, lines changed,
-/// turn length, permission prompts and finished sessions.
+/// What Maestro's instances did (waiting time, timeline, shared files, lines changed, permission prompts,
+/// finished sessions), plus turn length from every Claude Code session's transcript.
 struct ActivityPanel: View {
     let projectPath: String
     @Environment(AppModel.self) private var model
@@ -234,7 +234,7 @@ struct ActivityPanel: View {
                 Text("\(events.count) in 7 days").font(.caption).foregroundStyle(.secondary)
             }
             if events.isEmpty {
-                Text("Each time an Maestro instance stops to ask for permission, it's counted here.")
+                Text("Each time a Maestro instance stops to ask for permission, it's counted here.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 if byInstance.count > 1 {
