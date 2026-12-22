@@ -22,7 +22,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   Snapshots use `cacheDisplay`, which can't capture the terminal background (SwiftTerm draws it outside `draw(_:)`);
   they are laid over `TerminalTheme.background`. A white terminal in a snapshot is a capture artefact, not the app.
 - Don't mention earlier names of the app anywhere (code, docs, commits).
-- Scripts in the support folder: `maestro-hook.sh`, `maestro-statusline.sh`, `maestro-settings.json`; env vars `MAESTRO_*`.
+- Scripts in the support folder: `maestro-hook.sh`, `maestro-statusline.sh`, `maestro-settings.json`, and
+  `user-statusline.sh` (copy of the user's own statusLine command, which ours chains to); env vars `MAESTRO_*`.
+  `HookSetup.install(clearEvents: true)` only at launch: running instances read `events/<id>.jsonl` from an offset,
+  so clearing it later (it used to happen when "Track all sessions" changed) silently breaks their status.
   `GlobalTracking.isOurs` recognises our status line by the support-folder path (not the script name), and
   `repointIfChanged()` rewrites it at launch when the script path changed (backup first). Rename scripts freely.
 - The name "Conductor" was rejected: an existing Mac app (conductor.build) does the same job.
@@ -46,10 +49,20 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 - No forecast in the bar (the user finds it useless there); it stays in the Usage panel.
 - Session in the bar: the plan's 5-hour limit when Claude Code reports `five_hour`; the user's plan doesn't, so
   it shows the current 5-hour window estimated from activity (`UsageStats.windowStart`: first message after a
-  5-hour gap): tokens used, time gone, ≈ countdown to its end.
-- Projects (Usage panel and bar) are rolled up to the highest ancestor folder that is itself a session's
-  starting folder (`projectRoot` in `UsageStats.compute`). Only this Mac's ~/.claude is read (the user's Tothor
-  work is on a MacBook Pro, so it never shows here).
+  5-hour gap, or 5 h after the previous window's start when there is no gap; looks back 48 h): tokens used,
+  time gone, ≈ countdown to its end. The Usage panel and sidebar show no session row in that case.
+- Projects: "Tokens by project" rolls a folder up to the highest ancestor that is itself a session's starting
+  folder (`projectRoot` in `UsageStats.compute`); the "This project" scope includes subfolders (`inProject`).
+  Only this Mac's ~/.claude is read (the user's Tothor work is on a MacBook Pro, so it never shows here).
+- `UsageStore.version` changes only when a scan read new lines; it keys `statsCache` (one entry per project
+  for the current version and minute). Bumping it on every 5-s scan made every usage view recompute 30 days.
+- Git panel: the project may be a subfolder of the repo. `status -- .` and `diff --relative`, with the
+  `rev-parse --show-prefix` prefix stripped, keep paths project-relative (what `-C <project>` commands, the
+  Files panel and Open/Reveal expect); commit file lists are repo-relative, so their diff uses `:(top)path`.
+- `AppModel.project(_:)` caches a `ProjectContext` per folder (git poll every 15 s + FSEvents);
+  `releaseUnusedProjects()` stops the ones no open window shows, on project change and window close.
+- `scripts/build.sh` writes the full log to `build/xcodebuild.log` and fails on a failed build (it used to pipe
+  through grep, which hid the failure and installed the old app).
 
 ## Where the data comes from
 - **Hooks** (per instance, via `claude --settings maestro-settings.json`): SessionStart, UserPromptSubmit, Pre/PostToolUse,
@@ -57,11 +70,14 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 - **Status line stdin** (single-line JSON): `rate_limits.five_hour/seven_day {used_percentage, resets_at}`,
   `context_window.used_percentage`, `cost.total_lines_added/removed` (cumulative per session), `session_id`.
   Saved to `<events>.status`, `global-status.json` (sessions outside the app) and `sessions/<id>.json`.
-  The user's Max plan only reports `seven_day` (no `five_hour`), so the session bar can stay empty.
+  The user's plan (Ultra) only reports `seven_day` (no `five_hour`); see the session estimate above.
 - **Transcripts** `~/.claude/projects/**/*.jsonl`: assistant `usage`, system `turn_duration`, `compact_boundary`,
-  assistant `isApiErrorMessage` + `error`. Scanned incrementally by `UsageStore`.
+  assistant `isApiErrorMessage` + `error`, `ai-title` (session titles), assistant `tool_use` blocks (tool calls;
+  `file_path` / `notebook_path` for files edited and who edited them). Scanned incrementally by `UsageStore`.
 - Kept by the app: `plan-history.json` (weekly readings, 35 days), `activity.json` (spans, permission prompts,
-  session summaries, 30 days), `instances.json`, `layouts.json`.
+  session summaries, rules allowed from Maestro, 30 days), `instances.json` (plus the previous run's list kept
+  when launched with `--project`), `layouts.json`; `sessions/*.json` pruned after 30 days; latest plan usage in
+  UserDefaults `planUsage`.
 
 ## Verified (2026-12-22)
 - Release build installed at /Applications/Maestro.app and launched; sidebar shows plan usage and the live weekly countdown.
@@ -82,6 +98,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 ## Not yet verified with real use
 Permission prompts answered from Maestro ("Always allow…"), the Activity timeline with real instances,
 the pane-header context gauge / lines, layout presets across 3 screens.
+Fixes of the 2026-12-22 review, built but not exercised in the app: Git panel in a repo subfolder (the git
+commands themselves were checked on a test repo), dashboard instances under "Not in a window", Restart before
+the first message, `--project` keeping the saved instances, keeping the commit message after a failed commit.
 
 ## Conventions
 - Commit only when asked; one commit per feature/fix. The .xcodeproj and build/ stay out of git.

@@ -8,14 +8,35 @@
   models and projects, live CPU / RAM, and which computers the figures cover. One or two rows. Without a 5-hour
   limit on the plan, the session is the current 5-hour window estimated from your activity. Window ▸ Show or Hide Usage Bar (⌥⌘U); right-click for
   sections and opacity.
-
-### Changed
-- Tokens by project: subfolders count for the project above them where you started sessions
-  (KNE/v2/services/bff → KNE), in the Usage panel too.
 - `--claude-args "<args>"` launch option: extra `claude` arguments (model, permission mode, a first prompt)
   for the instances started with `--instances`, without changing Settings.
 
+### Changed
+- Tokens by project: subfolders count for the project above them where you started sessions
+  (KNE/v2/services/bff → KNE). "This project" in the Usage panel includes its subfolders too.
+- Tokens by model: names that differ only by a date suffix are one row.
+- "Always allow…" for `cd dir && cmd` suggests a rule for `cmd`, not for `cd`.
+- Instances of a window switched to the dashboard are listed under "Not in a window", so they can be brought back.
+- A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
+
 ### Fixed
+- Turning "Track all sessions" on or off cleared every running instance's events file, so their status,
+  notifications and permission logging stopped.
+- Git panel in a project that is a subfolder of a repository: paths were the repository's, so staging, diffs,
+  Open / Reveal, the Files panel's git status and the uncommitted-lines warning didn't work. Only the
+  project's changes are listed now.
+- A failed commit (hook, missing identity) cleared the commit message.
+- Push on a detached HEAD ran a broken command; it now says to switch to a branch.
+- Restart on an instance with no message yet tried to resume a conversation that doesn't exist.
+- Projects a window no longer shows kept being watched and polled with git every 15 s.
+- Usage stats were recomputed far too often (one cached entry shared by the bar and the panels, and a new
+  version every 5 s even with nothing new).
+- The usage bar's estimated session looked back only 10 hours, so after a long stretch of work it started at
+  the wrong time; it also disappeared while the week waited for a fresh reading.
+- Two projects with the same folder name could draw wrong rows in the top lists.
+- `scripts/build.sh` reported success and installed the previous app when the build failed; it now stops and
+  points to `build/xcodebuild.log`, and prints compiler warnings.
+- Tabs showed ⌘10, ⌘11… shortcuts that don't exist.
 - Debug snapshots (`MAESTRO_SNAPSHOT_DIR`) showed the terminal and sidebar as white with faint text: those areas
   were transparent in the PNG. Snapshots are now laid over the terminal background colour. The app itself was not affected.
 
