@@ -1,0 +1,155 @@
+import Foundation
+import CoreServices
+
+struct FileChangeEvent: Identifiable, Hashable {
+    var id: String { path }
+    var path: String          // relative to project root
+    var time: Date
+    var removed: Bool
+}
+
+final class FileNode: Identifiable, Hashable {
+    let id: String            // relative path
+    let name: String
+    var children: [FileNode]?
+    init(id: String, name: String, children: [FileNode]?) { self.id = id; self.name = name; self.children = children }
+    static func == (a: FileNode, b: FileNode) -> Bool { a.id == b.id }
+    func hash(into h: inout Hasher) { h.combine(id) }
+}
+
+/// Watches a project folder (FSEvents) and keeps the file tree and recent changes.
+@MainActor @Observable
+final class ProjectFiles {
+    let root: String
+    private(set) var tree: [FileNode] = []
+    private(set) var fileCount = 0
+    private(set) var recent: [FileChangeEvent] = []
+    @ObservationIgnored private var stream: FSEventStreamRef?
+    @ObservationIgnored var onChange: (() -> Void)?
+    @ObservationIgnored private var treeReloadScheduled = false
+
+    nonisolated static let ignored: Set<String> = [".git", "node_modules", ".build", "build", "DerivedData", ".DS_Store",
+                                               ".next", "dist", "Pods", ".venv", "venv", "__pycache__", ".idea", ".gradle", "target"]
+
+    init(root: String) {
+        self.root = root
+        reloadTree()
+        startWatching()
+    }
+
+    func stop() {
+        if let s = stream { FSEventStreamStop(s); FSEventStreamInvalidate(s); FSEventStreamRelease(s) }
+        stream = nil
+    }
+
+    // MARK: Tree
+
+    func reloadTree() {
+        let root = self.root
+        Task.detached(priority: .utility) {
+            let paths = ProjectFiles.listFiles(root: root)
+            let tree = ProjectFiles.buildTree(paths)
+            await MainActor.run {
+                self.tree = tree
+                self.fileCount = paths.count
+            }
+        }
+    }
+
+    nonisolated static func listFiles(root: String) -> [String] {
+        // Inside a git repo, use git's view (respects .gitignore).
+        let r = Git.runSync(["ls-files", "-co", "--exclude-standard"], in: root)
+        if r.code == 0 { return r.out.split(separator: "\n").map(String.init).filter { !$0.isEmpty }.prefix(20000).map { $0 } }
+        var out: [String] = []
+        let base = URL(fileURLWithPath: root)
+        guard let e = FileManager.default.enumerator(at: base, includingPropertiesForKeys: [.isDirectoryKey]) else { return [] }
+        for case let url as URL in e {
+            if ignored.contains(url.lastPathComponent) { e.skipDescendants(); continue }
+            if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { continue }
+            out.append(String(url.path.dropFirst(base.path.count + 1)))
+            if out.count >= 20000 { break }
+        }
+        return out
+    }
+
+    nonisolated static func buildTree(_ paths: [String]) -> [FileNode] {
+        final class Dir { var dirs: [String: Dir] = [:]; var files: [String] = [] }
+        let top = Dir()
+        for p in paths {
+            var d = top
+            let parts = p.split(separator: "/").map(String.init)
+            for comp in parts.dropLast() {
+                if d.dirs[comp] == nil { d.dirs[comp] = Dir() }
+                d = d.dirs[comp]!
+            }
+            if let last = parts.last { d.files.append(last) }
+        }
+        func nodes(_ d: Dir, prefix: String) -> [FileNode] {
+            let dirs = d.dirs.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { name in
+                FileNode(id: prefix + name + "/", name: name, children: nodes(d.dirs[name]!, prefix: prefix + name + "/"))
+            }
+            let files = d.files.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map {
+                FileNode(id: prefix + $0, name: $0, children: nil)
+            }
+            return dirs + files
+        }
+        return nodes(top, prefix: "")
+    }
+
+    // MARK: Watching
+
+    private func startWatching() {
+        var ctx = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
+                                       retain: nil, release: nil, copyDescription: nil)
+        let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
+            guard let info else { return }
+            let me = Unmanaged<ProjectFiles>.fromOpaque(info).takeUnretainedValue()
+            let list = unsafeBitCast(paths, to: NSArray.self) as? [String] ?? []
+            var events: [(String, FSEventStreamEventFlags)] = []
+            for i in 0..<count where i < list.count { events.append((list[i], flags[i])) }
+            MainActor.assumeIsolated { me.handle(events) }
+        }
+        let flags = UInt32(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer)
+        guard let s = FSEventStreamCreate(nil, callback, &ctx, [root] as CFArray,
+                                          FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.3, flags) else { return }
+        FSEventStreamSetDispatchQueue(s, .main)
+        FSEventStreamStart(s)
+        stream = s
+    }
+
+    private func handle(_ events: [(String, FSEventStreamEventFlags)]) {
+        var gitInternal = false
+        var structural = false
+        let now = Date()
+        for (path, flag) in events {
+            guard path.hasPrefix(root) else { continue }
+            let rel = String(path.dropFirst(root.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            let comps = rel.split(separator: "/")
+            if comps.first == ".git" {
+                // HEAD, refs and index changes matter for the git panel.
+                if rel.hasSuffix("HEAD") || rel.contains("refs/") || rel.hasSuffix("index") { gitInternal = true }
+                continue
+            }
+            if comps.contains(where: { Self.ignored.contains(String($0)) }) { continue }
+            if (flag & UInt32(kFSEventStreamEventFlagItemIsDir)) != 0 { structural = true; continue }
+            let removed = (flag & UInt32(kFSEventStreamEventFlagItemRemoved)) != 0 && !FileManager.default.fileExists(atPath: path)
+            if (flag & UInt32(kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved | kFSEventStreamEventFlagItemRenamed)) != 0 {
+                structural = true
+            }
+            if rel.isEmpty || rel.hasSuffix("~") || rel.hasSuffix(".swp") { continue }
+            recent.removeAll { $0.path == rel }
+            recent.insert(FileChangeEvent(path: rel, time: now, removed: removed), at: 0)
+        }
+        if recent.count > 200 { recent = Array(recent.prefix(200)) }
+        if structural && !treeReloadScheduled {
+            treeReloadScheduled = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                self?.treeReloadScheduled = false
+                self?.reloadTree()
+            }
+        }
+        if !events.isEmpty || gitInternal { onChange?() }
+    }
+
+    func changeTime(of rel: String) -> Date? { recent.first { $0.path == rel }?.time }
+}

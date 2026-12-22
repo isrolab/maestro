@@ -1,0 +1,214 @@
+import Foundation
+
+/// Model families, in the fixed order that sets their chart colors.
+enum ModelFamily: String, CaseIterable, Identifiable {
+    case opus = "Opus", sonnet = "Sonnet", haiku = "Haiku", fable = "Fable", mythos = "Mythos", other = "Other"
+    var id: String { rawValue }
+    init(model: String) {
+        let m = model.lowercased()
+        self = ModelFamily.allCases.first { $0 != .other && m.contains($0.rawValue.lowercased()) } ?? .other
+    }
+}
+
+struct DailyPoint: Identifiable {
+    var day: Date
+    var family: ModelFamily
+    var tokens: Int
+    var id: String { "\(day.timeIntervalSince1970)-\(family.rawValue)" }
+}
+
+struct HourPoint: Identifiable {
+    var hour: Date
+    var tokens: Int
+    var id: Date { hour }
+}
+
+struct NamedValue: Identifiable {
+    var name: String
+    var value: Double
+    var count: Int = 0
+    var id: String { name }
+}
+
+struct HeatCell: Identifiable {
+    var weekday: Int      // 0 = Monday … 6 = Sunday
+    var hour: Int
+    var tokens: Int
+    var limitHits: Int
+    var id: Int { weekday * 24 + hour }
+    static let weekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+}
+
+struct TurnStats: Identifiable {
+    var project: String
+    var count: Int
+    var average: Double
+    var median: Double
+    var longest: Double
+    var id: String { project }
+}
+
+struct UsageStats {
+    var today = UsageTotals()
+    var last5h = UsageTotals()
+    var last7d = UsageTotals()
+    var last30d = UsageTotals()
+    var daily: [DailyPoint] = []
+    var hourly: [HourPoint] = []
+    var byProject: [NamedValue] = []
+    var byModel: [NamedValue] = []
+    var tools7d: [NamedValue] = []
+    var editedFiles7d = 0
+    var sessions: [SessionInfo] = []
+    var familiesPresent: [ModelFamily] = []
+    /// Tokens by weekday and hour, last 4 weeks, plus plan-limit errors in each slot.
+    var heat: [HeatCell] = []
+    var turnsToday = TurnStats(project: "", count: 0, average: 0, median: 0, longest: 0)
+    var turns7d = TurnStats(project: "", count: 0, average: 0, median: 0, longest: 0)
+    /// Per project, last 7 days, slowest first.
+    var turnsByProject: [TurnStats] = []
+    var errorsToday: [APIErrorRecord] = []
+    var errors7d = 0
+    var compactions7d = 0
+    var autoCompactions7d = 0
+    /// Start of the current 5-hour window, estimated as the first message after a 5h gap.
+    var windowStart: Date?
+}
+
+extension UsageStore {
+    func stats(project: String?) -> UsageStats {
+        let key = "\(version)|\(project ?? "*")|\(Int(Date().timeIntervalSince1970 / 60))"
+        if let c = statsCache[key] { return c }
+        let s = Self.compute(snapshot, project: project)
+        statsCache = [key: s]
+        return s
+    }
+
+    static func compute(_ snap: UsageSnapshot, project: String?, now: Date = Date()) -> UsageStats {
+        var st = UsageStats()
+        let cal = Calendar.current
+        let startToday = cal.startOfDay(for: now)
+        let t5h = now.addingTimeInterval(-5 * 3600)
+        let t7d = now.addingTimeInterval(-7 * 86400)
+        let start30 = cal.date(byAdding: .day, value: -29, to: startToday)!
+        var daily: [Date: [ModelFamily: (Double, Int)]] = [:]
+        var hourly: [Date: (Int, Double)] = [:]
+        var byProject: [String: (Double, Int)] = [:]
+        var byModel: [String: (Double, Int)] = [:]
+        var families = Set<ModelFamily>()
+        var recentTimes: [Date] = []
+
+        // Records are sorted by time: start at 30 days ago.
+        var lo = 0, hi = snap.records.count
+        while lo < hi { let mid = (lo + hi) / 2; if snap.records[mid].time < start30 { lo = mid + 1 } else { hi = mid } }
+        for r in snap.records[lo...] {
+            if let project, r.project != project { continue }
+            do {
+                st.last30d.add(r)
+                let day = cal.startOfDay(for: r.time)
+                let fam = ModelFamily(model: r.model)
+                families.insert(fam)
+                var d = daily[day] ?? [:]
+                let cur = d[fam] ?? (0, 0)
+                d[fam] = (0, cur.1 + r.tokens)
+                daily[day] = d
+                let p = byProject[r.project] ?? (0, 0)
+                byProject[r.project] = (0, p.1 + r.tokens)
+                let m = byModel[r.model] ?? (0, 0)
+                byModel[r.model] = (0, m.1 + r.tokens)
+            }
+            if r.time >= t7d { st.last7d.add(r) }
+            if r.time >= startToday {
+                st.today.add(r)
+                let h = cal.dateInterval(of: .hour, for: r.time)!.start
+                let cur = hourly[h] ?? (0, 0)
+                hourly[h] = (cur.0 + r.tokens, 0)
+            }
+            if r.time >= now.addingTimeInterval(-10 * 3600) { recentTimes.append(r.time) }
+            if r.time >= t5h { st.last5h.add(r) }
+        }
+
+        // Current 5h window: starts at the first message that follows a gap of 5h or more.
+        recentTimes.sort()
+        var start: Date?
+        for (i, t) in recentTimes.enumerated() {
+            if start == nil || (i > 0 && t.timeIntervalSince(recentTimes[i - 1]) >= 5 * 3600) || t.timeIntervalSince(start!) >= 5 * 3600 {
+                start = t
+            }
+        }
+        if let s = start, now.timeIntervalSince(s) < 5 * 3600 { st.windowStart = s }
+
+        st.familiesPresent = ModelFamily.allCases.filter { families.contains($0) }
+        for dayOffset in 0..<30 {
+            let day = cal.date(byAdding: .day, value: dayOffset, to: start30)!
+            for fam in st.familiesPresent {
+                let v = daily[day]?[fam] ?? (0, 0)
+                st.daily.append(DailyPoint(day: day, family: fam, tokens: v.1))
+            }
+        }
+        let hoursToday = cal.component(.hour, from: now)
+        for h in 0...hoursToday {
+            let hour = cal.date(byAdding: .hour, value: h, to: startToday)!
+            let v = hourly[hour] ?? (0, 0)
+            st.hourly.append(HourPoint(hour: hour, tokens: v.0))
+        }
+        st.byProject = byProject.map { NamedValue(name: ($0.key as NSString).lastPathComponent, value: Double($0.value.1), count: $0.value.1) }
+            .sorted { $0.value > $1.value }
+        st.byModel = byModel.map { NamedValue(name: ModelNames.display($0.key), value: Double($0.value.1), count: $0.value.1) }
+            .sorted { $0.value > $1.value }
+
+        var tools: [String: Int] = [:]
+        var edited = Set<String>()
+        for t in snap.tools where t.time >= t7d {
+            if let project, t.project != project { continue }
+            tools[t.name, default: 0] += 1
+            if let f = t.file, ["Edit", "Write", "MultiEdit", "NotebookEdit"].contains(t.name) { edited.insert(f) }
+        }
+        st.tools7d = tools.map { NamedValue(name: $0.key, value: Double($0.value), count: $0.value) }.sorted { $0.value > $1.value }
+        st.editedFiles7d = edited.count
+        // Heatmap: last 28 days so every weekday counts four times.
+        let start28 = cal.date(byAdding: .day, value: -27, to: startToday)!
+        var heat = [[Int]](repeating: [Int](repeating: 0, count: 24), count: 7)
+        var hits = [[Int]](repeating: [Int](repeating: 0, count: 24), count: 7)
+        func slot(_ d: Date) -> (Int, Int) {
+            ((cal.component(.weekday, from: d) + 5) % 7, cal.component(.hour, from: d))
+        }
+        for r in snap.records[lo...] where r.time >= start28 {
+            if let project, r.project != project { continue }
+            let (w, h) = slot(r.time)
+            heat[w][h] += r.tokens
+        }
+        for e in snap.errors where e.time >= start28 && e.isLimit {
+            if let project, e.project != project { continue }
+            let (w, h) = slot(e.time)
+            hits[w][h] += 1
+        }
+        for w in 0..<7 { for h in 0..<24 { st.heat.append(HeatCell(weekday: w, hour: h, tokens: heat[w][h], limitHits: hits[w][h])) } }
+
+        // Turn lengths.
+        func turnStats(_ name: String, _ xs: [Double]) -> TurnStats {
+            let sorted = xs.sorted()
+            return TurnStats(project: name, count: xs.count,
+                             average: xs.isEmpty ? 0 : xs.reduce(0, +) / Double(xs.count),
+                             median: sorted.isEmpty ? 0 : sorted[sorted.count / 2],
+                             longest: sorted.last ?? 0)
+        }
+        let turns7d = snap.turns.filter { $0.time >= t7d && (project == nil || $0.project == project) }
+        st.turns7d = turnStats("", turns7d.map(\.seconds))
+        st.turnsToday = turnStats("", turns7d.filter { $0.time >= startToday }.map(\.seconds))
+        st.turnsByProject = Dictionary(grouping: turns7d, by: { ($0.project as NSString).lastPathComponent })
+            .map { turnStats($0.key, $0.value.map(\.seconds)) }
+            .sorted { $0.average > $1.average }
+
+        let errors7d = snap.errors.filter { $0.time >= t7d && (project == nil || $0.project == project) }
+        st.errors7d = errors7d.count
+        st.errorsToday = errors7d.filter { $0.time >= startToday }.reversed()
+        let comp7d = snap.compactions.filter { $0.time >= t7d && (project == nil || $0.project == project) }
+        st.compactions7d = comp7d.count
+        st.autoCompactions7d = comp7d.filter(\.automatic).count
+
+        st.sessions = snap.sessions.values.filter { project == nil || $0.project == project }
+            .sorted { $0.last > $1.last }
+        return st
+    }
+}

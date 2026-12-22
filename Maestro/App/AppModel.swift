@@ -1,0 +1,424 @@
+import AppKit
+import SwiftUI
+import UserNotifications
+
+enum WindowRole: String, Codable, CaseIterable, Identifiable {
+    case terminals, dashboard
+    var id: String { rawValue }
+    var label: String { self == .terminals ? "Terminals" : "Dashboard" }
+}
+
+enum PaneLayout: String, Codable, CaseIterable, Identifiable {
+    case grid, tabs
+    var id: String { rawValue }
+}
+
+enum InspectorTab: String, Codable, CaseIterable, Identifiable {
+    case git = "Git", files = "Files", activity = "Activity", usage = "Usage"
+    var id: String { rawValue }
+}
+
+/// Per-window settings, kept across launches (macOS restores the windows).
+struct WindowConfig: Codable, Hashable {
+    var role: WindowRole = .terminals
+    var layout: PaneLayout = .grid
+    var columns: Int = 0            // 0 = automatic
+    var projectPath: String?
+    var showInspector = true
+    var inspectorTab: InspectorTab = .git
+    var selectedInstanceID: UUID?  // tab shown in tabs layout / zoomed pane
+    var zoomed = false
+}
+
+struct SavedInstance: Codable {
+    var id: UUID
+    var name: String
+    var cwd: String
+    var windowID: UUID?
+    var sessionID: String
+}
+
+@MainActor @Observable
+final class AppModel {
+    static let shared = AppModel()
+
+    var instances: [ClaudeInstance] = []
+    var windowConfigs: [UUID: WindowConfig] = [:]
+    var openWindows: Set<UUID> = []
+    var focusedInstanceID: UUID?
+    var recentProjects: [String] = []
+
+    let usage = UsageStore()
+    let plan = PlanUsage()
+    let activity = ActivityLog()
+    let live = LiveSessions()
+    let system = SystemMonitor()
+    let layouts = LayoutStore()
+    @ObservationIgnored var nsWindows: [UUID: NSWindow] = [:]
+    @ObservationIgnored private var projects: [String: ProjectContext] = [:]
+    @ObservationIgnored private var timer: Timer?
+
+    // Settings (also editable in Settings…)
+    var fontSize: Double {
+        get { UserDefaults.standard.object(forKey: "fontSize") as? Double ?? 13 }
+        set { UserDefaults.standard.set(newValue, forKey: "fontSize") }
+    }
+    var restoreInstances: Bool { UserDefaults.standard.object(forKey: "restoreInstances") as? Bool ?? true }
+    var notificationsOn: Bool { UserDefaults.standard.object(forKey: "notifications") as? Bool ?? true }
+    var claudeExtraArgs: String { UserDefaults.standard.string(forKey: "claudeExtraArgs") ?? "" }
+
+    private init() {
+        recentProjects = UserDefaults.standard.stringArray(forKey: "recentProjects") ?? []
+        if let data = UserDefaults.standard.data(forKey: "windowConfigs"),
+           let configs = try? JSONDecoder().decode([UUID: WindowConfig].self, from: data) {
+            windowConfigs = configs
+        }
+    }
+
+    func start() {
+        HookSetup.install()
+        GlobalTracking.repointIfChanged()
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        usage.start()
+        system.start()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+            MainActor.assumeIsolated { AppModel.shared.tick() }
+        }
+        if restoreInstances && LaunchOptions.value("--project") == nil { restoreSavedInstances() }
+        LaunchOptions.startSnapshots(model: self)
+    }
+
+    private var tickCount = 0
+    private func tick() {
+        tickCount += 1
+        for i in instances {
+            i.pollEvents()
+            if tickCount % 4 == 0 { i.pollStatusLine(into: plan) }
+            if i.terminal.isFocused {
+                if focusedInstanceID != i.id { focusedInstanceID = i.id }
+                i.markSeen()
+            }
+        }
+        if tickCount % 6 == 0 { system.sample(instances: instances) }
+        if tickCount % 4 == 0 {
+            pollGlobalStatus()
+            for (time, obj) in live.poll() { plan.ingest(statusJSON: obj, at: time) }
+        }
+        if tickCount % 10 == 0 { checkConflicts() }
+        if tickCount % 60 == 0 { activity.save() }
+        let waiting = instances.filter(\.needsAttention).count
+        NSApp.dockTile.badgeLabel = waiting > 0 ? "\(waiting)" : nil
+    }
+
+    @ObservationIgnored private var globalStatusDate: Date?
+    var trackingAllSessions = GlobalTracking.isEnabled
+
+    /// Status line input from Claude Code sessions outside Maestro (when tracking all sessions).
+    private func pollGlobalStatus() {
+        let path = AppPaths.globalStatus.path
+        guard let mtime = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
+              mtime != globalStatusDate,
+              let data = FileManager.default.contents(atPath: path),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        globalStatusDate = mtime
+        plan.ingest(statusJSON: obj, at: mtime)
+    }
+
+    func toggleTrackAllSessions() {
+        trackingAllSessions = GlobalTracking.toggleWithConfirmation()
+    }
+
+    // MARK: Windows
+
+    func config(_ id: UUID) -> WindowConfig { windowConfigs[id] ?? WindowConfig(projectPath: recentProjects.first) }
+
+    func update(_ id: UUID, _ change: (inout WindowConfig) -> Void) {
+        var c = config(id)
+        change(&c)
+        windowConfigs[id] = c
+        persistWindowConfigs()
+    }
+
+    private func persistWindowConfigs() {
+        if let data = try? JSONEncoder().encode(windowConfigs) {
+            UserDefaults.standard.set(data, forKey: "windowConfigs")
+        }
+    }
+
+    @ObservationIgnored private var launchOptionsApplied = false
+
+    func windowOpened(_ id: UUID) {
+        openWindows.insert(id)
+        if windowConfigs[id] == nil { update(id) { _ in } }
+    }
+
+    func migrateWindow(from old: UUID, to new: UUID) {
+        for i in instances where i.windowID == old { i.windowID = new }
+        if let oldConfig = windowConfigs[old] {
+            if windowConfigs[new]?.projectPath == nil || !instances(in: new).isEmpty { windowConfigs[new] = oldConfig }
+            windowConfigs[old] = nil
+            persistWindowConfigs()
+        }
+        openWindows.remove(old)
+        openWindows.insert(new)
+        nsWindows[old] = nil
+        saveInstances()
+    }
+
+    /// Called once the window's NSWindow exists.
+    func windowReady(_ id: UUID) {
+        openWindows.insert(id)
+        if !launchOptionsApplied {
+            launchOptionsApplied = true
+            LaunchOptions.apply(to: id, model: self)
+        }
+    }
+
+    func windowClosed(_ id: UUID) {
+        openWindows.remove(id)
+        nsWindows[id] = nil
+    }
+
+    func instances(in window: UUID) -> [ClaudeInstance] { instances.filter { $0.windowID == window } }
+
+    /// Instances whose window is closed: shown in every sidebar so they can be brought back.
+    var unplacedInstances: [ClaudeInstance] {
+        instances.filter { $0.windowID == nil || !openWindows.contains($0.windowID!) }
+    }
+
+    func windowTitle(_ id: UUID) -> String {
+        let c = config(id)
+        let project = c.projectPath.map { ($0 as NSString).lastPathComponent } ?? "No project"
+        return c.role == .dashboard ? "\(project) — Dashboard" : project
+    }
+
+    // MARK: Projects
+
+    func setProject(_ path: String, for window: UUID) {
+        update(window) { $0.projectPath = path }
+        recentProjects.removeAll { $0 == path }
+        recentProjects.insert(path, at: 0)
+        recentProjects = Array(recentProjects.prefix(12))
+        UserDefaults.standard.set(recentProjects, forKey: "recentProjects")
+    }
+
+    func chooseProject(for window: UUID) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.prompt = "Open Project"
+        if panel.runModal() == .OK, let url = panel.url { setProject(url.path, for: window) }
+    }
+
+    func project(_ path: String) -> ProjectContext {
+        if let m = projects[path] { return m }
+        let m = ProjectContext(root: path)
+        projects[path] = m
+        return m
+    }
+
+    // MARK: Instances
+
+    @discardableResult
+    func newInstance(in window: UUID, cwd: String? = nil, resume: SavedInstance? = nil) -> ClaudeInstance? {
+        guard let dir = cwd ?? resume?.cwd ?? config(window).projectPath else {
+            chooseProject(for: window)
+            guard config(window).projectPath != nil else { return nil }
+            return newInstance(in: window)
+        }
+        let n = (instances.filter { $0.cwd == dir }.count) + 1
+        let name = resume?.name ?? "\((dir as NSString).lastPathComponent) #\(n)"
+        let inst = ClaudeInstance(id: resume?.id ?? UUID(), name: name, cwd: dir, windowID: window,
+                                  resumeSessionID: resume?.sessionID,
+                                  fontSize: CGFloat(fontSize), extraArgs: claudeExtraArgs)
+        inst.onTurnFinished = { [weak self] inst, message in self?.notifyTurnFinished(inst, message: message) }
+        inst.onStatusChange = { [weak self] inst, old, since in self?.logSpan(inst, status: old, since: since) }
+        inst.onPermission = { [weak self] inst, tool, input in self?.logPermission(inst, tool: tool, input: input) }
+        inst.onSessionEnded = { [weak self] inst, sid, start in self?.summarize(inst, session: sid, start: start) }
+        instances.append(inst)
+        update(window) { $0.selectedInstanceID = inst.id }
+        saveInstances()
+        return inst
+    }
+
+    func close(_ inst: ClaudeInstance) {
+        logSpan(inst, status: inst.status, since: inst.statusSince)
+        summarize(inst, session: inst.currentSessionID, start: inst.sessionStarts[inst.currentSessionID] ?? inst.startedAt)
+        inst.terminate()
+        instances.removeAll { $0.id == inst.id }
+        saveInstances()
+    }
+
+    func move(_ inst: ClaudeInstance, to window: UUID) {
+        inst.windowID = window
+        update(window) { $0.selectedInstanceID = inst.id }
+        saveInstances()
+    }
+
+    func restart(_ inst: ClaudeInstance) {
+        guard let idx = instances.firstIndex(where: { $0.id == inst.id }) else { return }
+        let saved = SavedInstance(id: UUID(), name: inst.name, cwd: inst.cwd, windowID: inst.windowID, sessionID: inst.currentSessionID)
+        inst.terminate()
+        instances.remove(at: idx)
+        if let w = inst.windowID { newInstance(in: w, resume: saved) }
+    }
+
+    func focus(_ inst: ClaudeInstance) {
+        if let w = inst.windowID, let window = nsWindows[w] {
+            update(w) { $0.selectedInstanceID = inst.id }
+            window.makeKeyAndOrderFront(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async { inst.terminal.window?.makeFirstResponder(inst.terminal) }
+    }
+
+    /// Jump to the next instance that is waiting for you.
+    func focusNextWaiting() {
+        let waiting = instances.filter { $0.needsAttention || $0.status == .waiting }
+        guard !waiting.isEmpty else { NSSound.beep(); return }
+        let start = waiting.firstIndex { $0.id == focusedInstanceID }.map { $0 + 1 } ?? 0
+        focus(waiting[start % waiting.count])
+    }
+
+    func applyFontSize() {
+        for i in instances { TerminalTheme.apply(to: i.terminal, fontSize: CGFloat(fontSize)) }
+    }
+
+    // MARK: Persistence of running instances
+
+    func saveInstances() {
+        let saved = instances.filter { $0.status != .exited }.map {
+            SavedInstance(id: $0.id, name: $0.name, cwd: $0.cwd, windowID: $0.windowID, sessionID: $0.currentSessionID)
+        }
+        if let data = try? JSONEncoder().encode(saved) { try? data.write(to: AppPaths.savedInstances) }
+    }
+
+    private func restoreSavedInstances() {
+        guard let data = try? Data(contentsOf: AppPaths.savedInstances),
+              let saved = try? JSONDecoder().decode([SavedInstance].self, from: data), !saved.isEmpty else { return }
+        // Only resume sessions that actually have a transcript (Claude saves one after the first message).
+        for s in saved where FileManager.default.fileExists(atPath: s.cwd) {
+            let hasTranscript = UsageStore.transcriptExists(sessionID: s.sessionID)
+            let window = s.windowID ?? openWindows.first ?? UUID()
+            if hasTranscript { newInstance(in: window, resume: s) }
+            else { newInstance(in: window, cwd: s.cwd) }
+        }
+    }
+
+    func shutdown() {
+        for i in instances { logSpan(i, status: i.status, since: i.statusSince) }
+        activity.save()
+        saveInstances()
+        for i in instances { i.terminal.terminate() }
+    }
+
+    // MARK: Activity
+
+    private func logSpan(_ inst: ClaudeInstance, status: InstanceStatus, since: Date) {
+        let state: StatusSpan.State
+        switch status {
+        case .working: state = .working
+        case .waiting, .idle: state = .waiting
+        default: return
+        }
+        activity.addSpan(StatusSpan(instance: inst.id, name: inst.name, project: inst.cwd, state: state, start: since, end: Date()))
+    }
+
+    private func logPermission(_ inst: ClaudeInstance, tool: String, input: [String: Any]?) {
+        let (detail, rule) = PermissionRules.describe(tool: tool, input: input)
+        // The same request reported twice (hook + notification) within a few seconds counts once.
+        if let last = activity.permissions.last, last.instanceName == inst.name, last.rule == rule,
+           Date().timeIntervalSince(last.time) < 15 { return }
+        activity.addPermission(PermissionEvent(time: Date(), instanceName: inst.name, project: inst.cwd,
+                                               tool: tool, detail: detail, rule: rule))
+    }
+
+    @ObservationIgnored private var summarized: Set<String> = []
+
+    /// Writes what a session did and notifies you.
+    private func summarize(_ inst: ClaudeInstance, session sid: String, start: Date) {
+        guard !sid.isEmpty, summarized.insert(sid).inserted else { return }
+        let end = Date()
+        let tokens = usage.totals(sessions: [sid]).tokens
+        let files = Array(inst.filesBySession[sid] ?? []).sorted()
+        let lines = live.byID[sid]
+        guard tokens > 0 || !files.isEmpty || end.timeIntervalSince(start) > 120 else { return }
+        let cwd = inst.cwd, name = inst.name, title = usage.title(session: sid)
+        Task {
+            let since = ISO8601DateFormatter().string(from: start)
+            let log = await Git.run(["log", "--since=\(since)", "--format=%h"], in: cwd)
+            let commits = log.code == 0 ? log.out.split(separator: "\n").count : 0
+            let summary = SessionSummary(id: sid, instanceName: name, title: title, project: cwd, start: start, end: end,
+                                         tokens: tokens, files: files, commits: commits,
+                                         linesAdded: lines?.linesAdded ?? 0, linesRemoved: lines?.linesRemoved ?? 0)
+            self.activity.addSummary(summary)
+            self.notify(title: "\(name) — session finished",
+                        body: "\(Fmt.duration(summary.duration)) · \(Fmt.tokens(tokens)) tokens · \(files.count) files · \(commits) commits"
+                            + (summary.linesAdded + summary.linesRemoved > 0 ? " · +\(summary.linesAdded) −\(summary.linesRemoved)" : ""),
+                        instance: nil)
+        }
+    }
+
+    // MARK: Conflicts
+
+    struct FileConflict: Identifiable {
+        var file: String
+        var instances: [(name: String, id: UUID, time: Date)]
+        var id: String { file }
+    }
+
+    /// Files changed by two or more instances in the last 10 minutes.
+    var conflicts: [FileConflict] = []
+    @ObservationIgnored private var notifiedConflicts: Set<String> = []
+    static let conflictWindow: TimeInterval = 600
+
+    private func checkConflicts() {
+        let cutoff = Date().addingTimeInterval(-Self.conflictWindow)
+        var byFile: [String: [(name: String, id: UUID, time: Date)]] = [:]
+        for i in instances {
+            for (f, t) in i.recentEdits where t >= cutoff { byFile[f, default: []].append((i.name, i.id, t)) }
+        }
+        let found = byFile.filter { $0.value.count > 1 }
+            .map { FileConflict(file: $0.key, instances: $0.value.sorted { $0.time < $1.time }) }
+            .sorted { $0.file < $1.file }
+        if found.map(\.id) != conflicts.map(\.id) || found.map({ $0.instances.map(\.id) }) != conflicts.map({ $0.instances.map(\.id) }) {
+            conflicts = found
+        }
+        for c in found {
+            let key = c.file + "|" + c.instances.map(\.id.uuidString).sorted().joined()
+            guard notifiedConflicts.insert(key).inserted else { continue }
+            notify(title: "Same file changed by \(c.instances.count) instances",
+                   body: "\((c.file as NSString).lastPathComponent): " + c.instances.map(\.name).joined(separator: " and "),
+                   instance: c.instances.last?.id)
+        }
+    }
+
+    func conflicts(for inst: ClaudeInstance) -> [FileConflict] {
+        conflicts.filter { $0.instances.contains { $0.id == inst.id } }
+    }
+
+    // MARK: Notifications
+
+    private func notify(title: String, body: String, instance: UUID?) {
+        guard notificationsOn else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        if let instance { content.userInfo = ["instance": instance.uuidString] }
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
+
+    private func notifyTurnFinished(_ inst: ClaudeInstance, message: String?) {
+        guard notificationsOn else { return }
+        let isFrontAndFocused = NSApp.isActive && inst.terminal.isFocused
+        guard !isFrontAndFocused else { return }
+        let content = UNMutableNotificationContent()
+        content.title = inst.name
+        content.body = message ?? "Finished — waiting for you"
+        content.sound = .default
+        content.userInfo = ["instance": inst.id.uuidString]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
+    }
+}

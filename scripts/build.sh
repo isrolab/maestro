@@ -1,0 +1,21 @@
+#!/bin/sh
+# Builds Maestro (Release) into build/Release/Maestro.app
+set -e
+cd "$(dirname "$0")/.."
+command -v xcodegen >/dev/null || { echo "Install XcodeGen first: brew install xcodegen"; exit 1; }
+xcodegen generate -q
+# SwiftTerm ships a build-info plugin (writes version/terminfo source files only).
+xcodebuild -project Maestro.xcodeproj -scheme Maestro -configuration Release \
+  -derivedDataPath build/DerivedData -skipPackagePluginValidation build | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+rm -rf "build/Release" && mkdir -p build/Release
+cp -R "build/DerivedData/Build/Products/Release/Maestro.app" build/Release/
+echo "Built: $(pwd)/build/Release/Maestro.app"
+
+# scripts/build.sh --install : also copy to /Applications (quits the app first)
+if [ "$1" = "--install" ]; then
+  osascript -e 'quit app "Maestro"' 2>/dev/null || true
+  sleep 2
+  rm -rf "/Applications/Maestro.app"
+  ditto "build/Release/Maestro.app" "/Applications/Maestro.app"
+  echo "Installed: /Applications/Maestro.app"
+fi

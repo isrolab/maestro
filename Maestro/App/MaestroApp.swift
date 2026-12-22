@@ -1,0 +1,172 @@
+import SwiftUI
+import UserNotifications
+
+@main
+struct MaestroApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var model = AppModel.shared
+
+    var body: some Scene {
+        WindowGroup("Maestro", id: "workspace", for: UUID.self) { $windowID in
+            WindowIDResolver(windowID: $windowID)
+                .environment(model)
+        }
+        .defaultSize(width: 1500, height: 950)
+        .commands { MaestroCommands(model: model) }
+
+        Settings {
+            SettingsView().environment(model)
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
+        MainActor.assumeIsolated { AppModel.shared.start() }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated {
+            let running = AppModel.shared.instances.filter { $0.status != .exited }
+            guard !running.isEmpty else { return .terminateNow }
+            let working = running.filter { $0.status == .working }.count
+            let alert = NSAlert()
+            alert.messageText = "Quit and stop \(running.count) Claude instance\(running.count == 1 ? "" : "s")?"
+            alert.informativeText = (working > 0 ? "\(working) \(working == 1 ? "is" : "are") still working. " : "")
+                + (AppModel.shared.restoreInstances
+                   ? "Their conversations will be resumed the next time you open Maestro."
+                   : "Resuming on launch is off in Settings.")
+            alert.addButton(withTitle: "Quit")
+            alert.addButton(withTitle: "Cancel")
+            return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { AppModel.shared.shutdown() }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    // Clicking a notification focuses the instance.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler done: @escaping () -> Void) {
+        let id = response.notification.request.content.userInfo["instance"] as? String
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                if let id, let inst = AppModel.shared.instances.first(where: { $0.id.uuidString == id }) {
+                    AppModel.shared.focus(inst)
+                }
+            }
+            done()
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .sound])
+    }
+}
+
+/// The window that has keyboard focus, so menu commands act on it.
+struct FocusedWindowKey: FocusedValueKey { typealias Value = UUID }
+extension FocusedValues {
+    var maestroWindow: UUID? {
+        get { self[FocusedWindowKey.self] }
+        set { self[FocusedWindowKey.self] = newValue }
+    }
+}
+
+struct MaestroCommands: Commands {
+    let model: AppModel
+    @FocusedValue(\.maestroWindow) private var window
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button("New Claude Instance") {
+                if let window { model.newInstance(in: window) }
+            }
+            .keyboardShortcut("t", modifiers: .command)
+            .disabled(window == nil)
+
+            Button("New Dashboard Window") {
+                let id = UUID()
+                model.windowConfigs[id] = WindowConfig(role: .dashboard,
+                                                       projectPath: window.flatMap { model.config($0).projectPath } ?? model.recentProjects.first,
+                                                       showInspector: false)
+                model.update(id) { _ in }
+                openWindow(value: id)
+            }
+            .keyboardShortcut("n", modifiers: [.command, .option])
+
+            Button("Open Project…") { if let window { model.chooseProject(for: window) } }
+                .keyboardShortcut("o", modifiers: .command)
+                .disabled(window == nil)
+        }
+
+        CommandMenu("Instances") {
+            Button("Go to Next Waiting Instance") { model.focusNextWaiting() }
+                .keyboardShortcut("j", modifiers: .command)
+            Divider()
+            ForEach(1..<10) { n in
+                Button("Focus Pane \(n)") {
+                    if let window {
+                        let list = model.instances(in: window)
+                        if n <= list.count { model.focus(list[n - 1]) }
+                    }
+                }
+                .keyboardShortcut(KeyEquivalent(Character("\(n)")), modifiers: .command)
+            }
+            Divider()
+            Button("Bigger Text") { model.fontSize = min(model.fontSize + 1, 28); model.applyFontSize() }
+                .keyboardShortcut("+", modifiers: .command)
+            Button("Smaller Text") { model.fontSize = max(model.fontSize - 1, 8); model.applyFontSize() }
+                .keyboardShortcut("-", modifiers: .command)
+        }
+
+        CommandMenu("Layout") {
+            Button("Spread Windows Over All Screens") {
+                model.layouts.spreadOverScreens(model: model) { openWindow(value: $0) }
+            }
+            .keyboardShortcut("l", modifiers: [.command, .option])
+            Button("Save Current Arrangement…") { promptSaveLayout() }
+            Divider()
+            ForEach(model.layouts.presets) { p in
+                Menu(p.name) {
+                    Button("Open with Instances") { model.layouts.apply(p, model: model, openWindow: { openWindow(value: $0) }, spawnInstances: true) }
+                    Button("Open Windows Only") { model.layouts.apply(p, model: model, openWindow: { openWindow(value: $0) }, spawnInstances: false) }
+                    Divider()
+                    Button("Delete") { model.layouts.delete(p) }
+                }
+            }
+        }
+    }
+
+    private func promptSaveLayout() {
+        let alert = NSAlert()
+        alert.messageText = "Save the current window arrangement"
+        alert.informativeText = "Saves each window's screen, size, role and number of instances."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.placeholderString = NSScreen.screens.count > 1 ? "\(NSScreen.screens.count) screens" : "MacBook"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn {
+            let name = field.stringValue.isEmpty ? field.placeholderString ?? "Layout" : field.stringValue
+            model.layouts.saveCurrent(name: name, model: model)
+        }
+    }
+}
+
+/// Gives each window a stable id: the restored/opened value, or a new one stored back into
+/// the scene so macOS restores it next launch.
+struct WindowIDResolver: View {
+    @Binding var windowID: UUID?
+    @State private var fallback = UUID()
+    var body: some View {
+        WorkspaceWindow(windowID: windowID ?? fallback)
+            .onAppear { if windowID == nil { windowID = fallback } }
+    }
+}

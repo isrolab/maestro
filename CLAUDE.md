@@ -1,0 +1,49 @@
+# Maestro — notes for working on this repo
+
+Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs many Claude Code terminals
+(SwiftTerm) side by side with Git, Files, Activity and Usage panels. User-facing docs: `README.md`; history: `CHANGELOG.md`.
+
+## Build
+- `scripts/build.sh` → `build/Release/Maestro.app`; `--install` quits the running app and copies it to /Applications.
+- `xcodegen generate` makes `Maestro.xcodeproj` from `project.yml` (the .xcodeproj is not committed).
+- Target/scheme `Maestro`, module `Maestro`, identifier `com.isrolab.maestro`, product name "Maestro".
+- Icon: `scripts/make-icon.sh` (draws `scripts/make-icon.swift`, then sips to every size).
+
+## Gotchas
+- **Never run a Debug copy while the installed app runs.** Both share the same UserDefaults domain and
+  `~/Library/Application Support/Maestro/`. `HookSetup.install()` clears `events/` at launch, so two copies
+  break each other's instance status, and a debug `instances.json` gets resumed by the real app.
+  Test with `MAESTRO_SNAPSHOT_DIR=/dir` (PNG of each window every 3 s) only after quitting the user's app, and ask first.
+- Don't mention earlier names of the app anywhere (code, docs, commits).
+- Scripts in the support folder: `maestro-hook.sh`, `maestro-statusline.sh`, `maestro-settings.json`; env vars `MAESTRO_*`.
+  `GlobalTracking.isOurs` recognises our status line by the support-folder path (not the script name), and
+  `repointIfChanged()` rewrites it at launch when the script path changed (backup first). Rename scripts freely.
+- The name "Conductor" was rejected: an existing Mac app (conductor.build) does the same job.
+- "Track all sessions" (`GlobalTracking`) edits `~/.claude/settings.json` statusLine (backup:
+  `settings.json.maestro-backup`, original kept in `original-statusline.json`). Our statusline script always
+  chains to the user's original command. Honour `CLAUDE_CONFIG_DIR`.
+
+## Where the data comes from
+- **Hooks** (per instance, via `claude --settings maestro-settings.json`): SessionStart, UserPromptSubmit, Pre/PostToolUse,
+  Notification, PermissionRequest, Stop, SubagentStart, SessionEnd → appended to `$MAESTRO_EVENTS`; polled every 0.5 s.
+- **Status line stdin** (single-line JSON): `rate_limits.five_hour/seven_day {used_percentage, resets_at}`,
+  `context_window.used_percentage`, `cost.total_lines_added/removed` (cumulative per session), `session_id`.
+  Saved to `<events>.status`, `global-status.json` (sessions outside the app) and `sessions/<id>.json`.
+  The user's Max plan only reports `seven_day` (no `five_hour`), so the session bar can stay empty.
+- **Transcripts** `~/.claude/projects/**/*.jsonl`: assistant `usage`, system `turn_duration`, `compact_boundary`,
+  assistant `isApiErrorMessage` + `error`. Scanned incrementally by `UsageStore`.
+- Kept by the app: `plan-history.json` (weekly readings, 35 days), `activity.json` (spans, permission prompts,
+  session summaries, 30 days), `instances.json`, `layouts.json`.
+
+## Verified (2026-12-22)
+- Release build installed at /Applications/Maestro.app and launched; sidebar shows plan usage and the live weekly countdown.
+- Standalone checks: weekly forecast maths, permission-rule naming, LiveSessions reading real session files.
+- Debug run with simulated events: shared-file warnings, waiting timers, permission prompt rows, git line counts.
+
+## Not yet verified with real use
+PermissionRequest hook firing, session-end summaries, the Activity timeline with real instances,
+the pane-header context gauge / lines, layout presets across 3 screens.
+
+## Conventions
+- Commit only when asked; one commit per feature/fix. The .xcodeproj and build/ stay out of git.
+- Charts: Swift Charts; colours from `Palette` in `UsagePanel.swift` (working = green slot, waiting = orange, heatmap = blue).
