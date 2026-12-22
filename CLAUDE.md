@@ -30,6 +30,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   `settings.json.maestro-backup`, original kept in `original-statusline.json`). Our statusline script always
   chains to the user's original command. Honour `CLAUDE_CONFIG_DIR`.
 
+- Projects (Usage panel) are rolled up to the highest ancestor folder that is itself a session's
+  starting folder (`projectRoot` in `UsageStats.compute`). Only this Mac's ~/.claude is read (the user's Tothor
+  work is on a MacBook Pro, so it never shows here).
+
 ## Where the data comes from
 - **Hooks** (per instance, via `claude --settings maestro-settings.json`): SessionStart, UserPromptSubmit, Pre/PostToolUse,
   Notification, PermissionRequest, Stop, SubagentStart, SessionEnd → appended to `$MAESTRO_EVENTS`; polled every 0.5 s.

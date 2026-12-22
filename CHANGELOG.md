@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+- Tokens by project: subfolders count for the project above them where you started sessions
+  (KNE/v2/services/bff → KNE), in the Usage panel.
+
 ### Added
 - `--claude-args "<args>"` launch option: extra `claude` arguments (model, permission mode, a first prompt)
   for the instances started with `--instances`, without changing Settings.

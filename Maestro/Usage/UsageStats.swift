@@ -97,6 +97,23 @@ extension UsageStore {
         var byModel: [String: (Double, Int)] = [:]
         var families = Set<ModelFamily>()
         var recentTimes: [Date] = []
+        // A folder counts for the highest folder above it where you started sessions: work in
+        // KNE/v2/services/bff/src counts for KNE when KNE itself is a project.
+        let roots = Set(snap.sessions.values.map(\.project))
+        var rootCache: [String: String] = [:]
+        func projectRoot(_ path: String) -> String {
+            if let r = rootCache[path] { return r }
+            var best = path
+            var dir = path
+            while true {
+                let parent = (dir as NSString).deletingLastPathComponent
+                if parent == dir || parent.isEmpty || parent == "/" { break }
+                if roots.contains(parent), parent != NSHomeDirectory() { best = parent }
+                dir = parent
+            }
+            rootCache[path] = best
+            return best
+        }
 
         // Records are sorted by time: start at 30 days ago.
         var lo = 0, hi = snap.records.count
@@ -112,8 +129,9 @@ extension UsageStore {
                 let cur = d[fam] ?? (0, 0)
                 d[fam] = (0, cur.1 + r.tokens)
                 daily[day] = d
-                let p = byProject[r.project] ?? (0, 0)
-                byProject[r.project] = (0, p.1 + r.tokens)
+                let proj = projectRoot(r.project)
+                let p = byProject[proj] ?? (0, 0)
+                byProject[proj] = (0, p.1 + r.tokens)
                 let m = byModel[r.model] ?? (0, 0)
                 byModel[r.model] = (0, m.1 + r.tokens)
             }
