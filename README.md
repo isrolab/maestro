@@ -3,11 +3,13 @@
 A native macOS app (SwiftUI) to run as many Claude Code terminals as you want, side by side
 with live Git, file and usage panels. No browser, no web view.
 
+Runs on macOS 14 or later, on Apple silicon and Intel Macs (universal build). macOS only for now.
+
 ## Build & run
 
 ```sh
 brew install xcodegen        # once
-scripts/build.sh             # → build/Release/Maestro.app  (add --install to copy it to /Applications)
+scripts/build.sh             # → build/Release/Maestro.app, universal (add --install to copy it to /Applications)
 open "build/Release/Maestro.app"
 ```
 
@@ -82,7 +84,8 @@ Maestro/Views      SwiftUI views
 ```
 
 Project: XcodeGen spec `project.yml` → `Maestro.xcodeproj` (generated, not in git), target and scheme `Maestro`,
-app identifier `com.isrolab.maestro`.
+app identifier `com.isrolab.maestro`. Release builds are universal (`arm64 x86_64`), ad-hoc signed, not sandboxed,
+and carry no entitlements (no `get-task-allow`).
 
 Icon: `scripts/make-icon.sh` redraws it (`scripts/make-icon.swift`: a prompt chevron with an AI sparkle as its cursor) at every size.
 The other candidates are in `docs/design/icon-options.png` (`scripts/icon-variants.swift`).

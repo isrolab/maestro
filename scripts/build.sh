@@ -5,11 +5,11 @@ cd "$(dirname "$0")/.."
 command -v xcodegen >/dev/null || { echo "Install XcodeGen first: brew install xcodegen"; exit 1; }
 xcodegen generate -q
 # SwiftTerm ships a build-info plugin (writes version/terminfo source files only).
-xcodebuild -project Maestro.xcodeproj -scheme Maestro -configuration Release \
+xcodebuild -project Maestro.xcodeproj -scheme Maestro -configuration Release -destination "generic/platform=macOS" \
   -derivedDataPath build/DerivedData -skipPackagePluginValidation build | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
 rm -rf "build/Release" && mkdir -p build/Release
 cp -R "build/DerivedData/Build/Products/Release/Maestro.app" build/Release/
-echo "Built: $(pwd)/build/Release/Maestro.app"
+echo "Built: $(pwd)/build/Release/Maestro.app ($(lipo -archs build/Release/Maestro.app/Contents/MacOS/Maestro))"
 
 # scripts/build.sh --install : also copy to /Applications (quits the app first)
 if [ "$1" = "--install" ]; then

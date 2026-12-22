@@ -4,6 +4,7 @@
 
 ### App
 - Native macOS app **Maestro**, identifier `com.isrolab.maestro`, macOS 14+.
+- Universal build: runs on Apple silicon and Intel Macs. Ad-hoc signed, not sandboxed, no entitlements.
 - Icon: a prompt chevron `>` with an AI sparkle as its cursor (candidates in `docs/design/icon-options.png`).
 
 ### Features
