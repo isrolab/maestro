@@ -7,7 +7,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 - `scripts/build.sh` → `build/Release/Maestro.app`; `--install` quits the running app and copies it to /Applications.
 - Release is universal (`ARCHS: arm64 x86_64`, built with `-destination generic/platform=macOS`; without it xcodebuild
   builds only the host arch) and has `CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO`, so no `get-task-allow`.
-  Check with `lipo -archs` and `codesign -d --entitlements -`. Rosetta isn't installed on the dev Mac: x86_64 is untested.
+  Check with `lipo -archs` and `codesign -d --entitlements -`. Test the Intel slice with
+  `open --arch x86_64 -a /Applications/Maestro.app` (Rosetta is installed on the dev Mac).
 - macOS only. A Linux version would need a new UI (SwiftUI/AppKit/Charts don't exist there); deferred.
 - `xcodegen generate` makes `Maestro.xcodeproj` from `project.yml` (the .xcodeproj is not committed).
 - Target/scheme `Maestro`, module `Maestro`, identifier `com.isrolab.maestro`, product name "Maestro".
@@ -44,7 +45,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 ## Verified (2026-12-22)
 - Release build installed at /Applications/Maestro.app and launched; sidebar shows plan usage and the live weekly countdown.
 - Universal build (`x86_64 arm64`) with no entitlements, installed and launched on Apple silicon; at launch the global
-  statusLine was repointed to `maestro-statusline.sh` (backup written). The x86_64 slice has not been run.
+  statusLine was repointed to `maestro-statusline.sh` (backup written).
+- x86_64 slice run under Rosetta with `--instances 1`: window, sidebar plan usage, Git panel, terminal and `claude`
+  all work, same as arm64. Hooks not exercised (the test folder was left untrusted).
 - Standalone checks: weekly forecast maths, permission-rule naming, LiveSessions reading real session files.
 - Debug run with simulated events: shared-file warnings, waiting timers, permission prompt rows, git line counts.
 
