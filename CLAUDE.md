@@ -47,12 +47,19 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 - Universal build (`x86_64 arm64`) with no entitlements, installed and launched on Apple silicon; at launch the global
   statusLine was repointed to `maestro-statusline.sh` (backup written).
 - x86_64 slice run under Rosetta with `--instances 1`: window, sidebar plan usage, Git panel, terminal and `claude`
-  all work, same as arm64. Hooks not exercised (the test folder was left untrusted).
+  all work, same as arm64. Hooks: SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification
+  (`permission_prompt`), PostToolUse, Stop, and SessionEnd (SIGTERM to `claude`, reason `other`) all reach the events
+  file; the status line writes `<events>.status` and `sessions/<id>.json`; the pane shows "Waiting for you", title,
+  tokens and context gauge; SessionEnd produces a session summary in `activity.json`. SubagentStart not exercised.
+- How to test hooks: a folder Claude Code already trusts (else the trust prompt blocks hooks) and
+  `--instances 1 --claude-args "--model haiku --permission-mode default '<prompt needing a tool>'"`.
+  Afterwards remove the test's entries from `activity.json` and reset `instances.json`. A turn shows ~76k tokens
+  even on Haiku: that is Claude Code's own context (system prompt, tools, CLAUDE.md), mostly cache reads.
 - Standalone checks: weekly forecast maths, permission-rule naming, LiveSessions reading real session files.
 - Debug run with simulated events: shared-file warnings, waiting timers, permission prompt rows, git line counts.
 
 ## Not yet verified with real use
-PermissionRequest hook firing, session-end summaries, the Activity timeline with real instances,
+Permission prompts answered from Maestro ("Always allow…"), the Activity timeline with real instances,
 the pane-header context gauge / lines, layout presets across 3 screens.
 
 ## Conventions
