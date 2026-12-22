@@ -52,6 +52,23 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - Heatmap of when you work (weekday × hour, 4 weeks) with the hours where you hit a plan limit; API errors today; compactions.
 - Per instance: tokens, context %, CPU, RAM.
 
+**Usage bar (always on top)**
+- A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps, so your usage
+  stays in sight wherever you work:
+  - this week's % used, with a tick at how much of the 7-day window has passed (fill left of the tick = under pace);
+  - the live reset countdown in hours (`72:24:14`), the forecast at the reset, and the share of each of the
+    window's 8 days (Fri … Fri), today outlined;
+  - Claude worked / waited for you today, across every session (from the transcripts: time spent on turns, and
+    time between a reply and your next prompt in the same session);
+  - tokens today / 5 h / 7 d / 30 d, output and cache hits, sessions, compactions, API errors;
+  - the top 3 models and projects (30 days), plus ● the project you're working in now;
+  - the Mac's CPU and RAM, live.
+- Projects are grouped by the folder you started Claude in: work in `KNE/v2/services/bff` counts for KNE.
+  Only this Mac's transcripts are read, so projects you work on on another Mac don't appear.
+- Window ▸ Show or Hide Usage Bar (⌥⌘U). On by default; it stays even when every Maestro window is closed
+  (Maestro itself must be running). Drag it anywhere; it never takes focus. Right-click (or Control-click):
+  choose sections, background opacity, hide.
+
 **Activity panel**
 - Today: time Claude worked vs. time it waited for you; who is waiting now and for how long.
 - Timeline of today per instance (working / waiting for you).

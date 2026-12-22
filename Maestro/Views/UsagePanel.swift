@@ -87,10 +87,7 @@ struct UsagePanel: View {
         }
     }
 
-    private func cacheHit(_ t: UsageTotals) -> Double {
-        let inTotal = t.input + t.cacheRead + t.cacheWrite
-        return inTotal == 0 ? 0 : Double(t.cacheRead) / Double(inTotal)
-    }
+    private func cacheHit(_ t: UsageTotals) -> Double { t.cacheHitRate }
 
     // MARK: Live instances
 

@@ -2,11 +2,15 @@
 
 ## Unreleased
 
+### Added
+- Usage bar: a half-transparent, always-on-top strip with plan usage (week, pace, reset countdown in hours,
+  forecast, the window's 8 days), Claude worked / waited today across all sessions, token totals, the top models
+  and projects plus the current one, and live CPU / RAM. Window ▸ Show or Hide Usage Bar (⌥⌘U); right-click for
+  sections and opacity.
+
 ### Changed
 - Tokens by project: subfolders count for the project above them where you started sessions
-  (KNE/v2/services/bff → KNE), in the Usage panel.
-
-### Added
+  (KNE/v2/services/bff → KNE), in the Usage panel too.
 - `--claude-args "<args>"` launch option: extra `claude` arguments (model, permission mode, a first prompt)
   for the instances started with `--instances`, without changing Settings.
 

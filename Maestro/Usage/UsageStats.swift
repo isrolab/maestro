@@ -57,6 +57,8 @@ struct UsageStats {
     var hourly: [HourPoint] = []
     var byProject: [NamedValue] = []
     var byModel: [NamedValue] = []
+    /// The project with the latest activity (30-day total), to show even when it isn't in the top.
+    var currentProject: NamedValue?
     var tools7d: [NamedValue] = []
     var editedFiles7d = 0
     var sessions: [SessionInfo] = []
@@ -67,6 +69,10 @@ struct UsageStats {
     var turns7d = TurnStats(project: "", count: 0, average: 0, median: 0, longest: 0)
     /// Per project, last 7 days, slowest first.
     var turnsByProject: [TurnStats] = []
+    /// Today, every session (from the transcripts): time Claude spent on turns, and time between the end
+    /// of a turn and your next prompt in the same session.
+    var workedToday: Double = 0
+    var waitedToday: Double = 0
     var errorsToday: [APIErrorRecord] = []
     var errors7d = 0
     var compactions7d = 0
@@ -172,6 +178,11 @@ extension UsageStore {
         }
         st.byProject = byProject.map { NamedValue(name: ($0.key as NSString).lastPathComponent, value: Double($0.value.1), count: $0.value.1) }
             .sorted { $0.value > $1.value }
+        if let last = snap.records.last, project == nil {
+            let root = projectRoot(last.project)
+            st.currentProject = NamedValue(name: (root as NSString).lastPathComponent,
+                                           value: Double(byProject[root]?.1 ?? 0), count: byProject[root]?.1 ?? 0)
+        }
         st.byModel = byModel.map { NamedValue(name: ModelNames.display($0.key), value: Double($0.value.1), count: $0.value.1) }
             .sorted { $0.value > $1.value }
 
@@ -214,6 +225,16 @@ extension UsageStore {
         let turns7d = snap.turns.filter { $0.time >= t7d && (project == nil || $0.project == project) }
         st.turns7d = turnStats("", turns7d.map(\.seconds))
         st.turnsToday = turnStats("", turns7d.filter { $0.time >= startToday }.map(\.seconds))
+        // A turn record is written when the turn ends: it covers [time - seconds, time].
+        for (_, turns) in Dictionary(grouping: turns7d.filter { $0.time >= startToday }, by: \.session) {
+            var prevEnd: Date?
+            for t in turns.sorted(by: { $0.time < $1.time }) {
+                let start = t.time.addingTimeInterval(-t.seconds)
+                st.workedToday += t.time.timeIntervalSince(max(start, startToday))
+                if let prevEnd, start > prevEnd { st.waitedToday += start.timeIntervalSince(max(prevEnd, startToday)) }
+                prevEnd = t.time
+            }
+        }
         st.turnsByProject = Dictionary(grouping: turns7d, by: { ($0.project as NSString).lastPathComponent })
             .map { turnStats($0.key, $0.value.map(\.seconds)) }
             .sorted { $0.average > $1.average }

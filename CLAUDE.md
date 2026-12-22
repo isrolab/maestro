@@ -30,7 +30,13 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   `settings.json.maestro-backup`, original kept in `original-statusline.json`). Our statusline script always
   chains to the user's original command. Honour `CLAUDE_CONFIG_DIR`.
 
-- Projects (Usage panel) are rolled up to the highest ancestor folder that is itself a session's
+- Usage bar (`Views/UsageBar.swift`): an `NSPanel` (level `.statusBar`, all Spaces, full-screen auxiliary,
+  never key). Don't use `NSHostingView.sizingOptions` to size it: with `.preferredContentSize` SwiftUI and AppKit
+  resize each other until the stack overflows (crashed 2026-12-22). The view reports its size and
+  `UsageBarController.fit` resizes the panel, keeping the top-left corner. Its right-click menu is AppKit
+  (`UsageBarMenu`, opened from `UsageBarPanel.sendEvent`): SwiftUI `.contextMenu` never opens in a panel that
+  can't become key. Menu and view share the `usageBar*` defaults.
+- Projects (Usage panel and bar) are rolled up to the highest ancestor folder that is itself a session's
   starting folder (`projectRoot` in `UsageStats.compute`). Only this Mac's ~/.claude is read (the user's Tothor
   work is on a MacBook Pro, so it never shows here).
 

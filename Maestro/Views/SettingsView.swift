@@ -57,6 +57,12 @@ enum Fmt {
         return "\(s / 86400) d \((s % 86400) / 3600) h"
     }
 
+    /// Live countdown in hours, even past a day: 76:12:09
+    static func hoursCountdown(_ t: TimeInterval) -> String {
+        let s = Int(max(0, t))
+        return String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+    }
+
     /// Live countdown: 3d 04:12:09 or 04:12:09
     static func countdown(_ t: TimeInterval) -> String {
         let s = Int(max(0, t))
