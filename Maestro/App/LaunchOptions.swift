@@ -5,6 +5,8 @@ import AppKit
 /// --project <path>     project folder for the first window
 /// --instances <n>      start n Claude instances there
 /// --panel git|files|usage, --role terminals|dashboard
+/// --claude-args "<args>" extra `claude` arguments for those instances only (shell syntax), e.g. for tests:
+///                      --claude-args "--model haiku --permission-mode default 'Create hello.txt'"
 /// MAESTRO_SNAPSHOT_DIR=<dir> (env) writes a PNG of each window every few seconds (for debugging).
 enum LaunchOptions {
     static func value(_ name: String) -> String? {
@@ -22,7 +24,8 @@ enum LaunchOptions {
         }
         if let r = value("--role"), let role = WindowRole(rawValue: r) { model.update(window) { $0.role = role } }
         let n = Int(value("--instances") ?? "0") ?? 0
-        for _ in 0..<n { model.newInstance(in: window) }
+        let claudeArgs = value("--claude-args") ?? ""
+        for _ in 0..<n { model.newInstance(in: window, launchArgs: claudeArgs) }
     }
 
     /// `cacheDisplay` doesn't capture the terminal's background (SwiftTerm draws it outside `draw(_:)`),

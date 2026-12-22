@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- `--claude-args "<args>"` launch option: extra `claude` arguments (model, permission mode, a first prompt)
+  for the instances started with `--instances`, without changing Settings.
+
 ### Fixed
 - Debug snapshots (`MAESTRO_SNAPSHOT_DIR`) showed the terminal and sidebar as white with faint text: those areas
   were transparent in the PNG. Snapshots are now laid over the terminal background colour. The app itself was not affected.

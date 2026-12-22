@@ -220,17 +220,19 @@ final class AppModel {
     // MARK: Instances
 
     @discardableResult
-    func newInstance(in window: UUID, cwd: String? = nil, resume: SavedInstance? = nil) -> ClaudeInstance? {
+    /// `launchArgs`: extra `claude` arguments for this instance only, after the ones from Settings (see `--claude-args`).
+    func newInstance(in window: UUID, cwd: String? = nil, resume: SavedInstance? = nil, launchArgs: String = "") -> ClaudeInstance? {
         guard let dir = cwd ?? resume?.cwd ?? config(window).projectPath else {
             chooseProject(for: window)
             guard config(window).projectPath != nil else { return nil }
-            return newInstance(in: window)
+            return newInstance(in: window, launchArgs: launchArgs)
         }
         let n = (instances.filter { $0.cwd == dir }.count) + 1
         let name = resume?.name ?? "\((dir as NSString).lastPathComponent) #\(n)"
         let inst = ClaudeInstance(id: resume?.id ?? UUID(), name: name, cwd: dir, windowID: window,
                                   resumeSessionID: resume?.sessionID,
-                                  fontSize: CGFloat(fontSize), extraArgs: claudeExtraArgs)
+                                  fontSize: CGFloat(fontSize),
+                                  extraArgs: [claudeExtraArgs, launchArgs].filter { !$0.isEmpty }.joined(separator: " "))
         inst.onTurnFinished = { [weak self] inst, message in self?.notifyTurnFinished(inst, message: message) }
         inst.onStatusChange = { [weak self] inst, old, since in self?.logSpan(inst, status: old, since: since) }
         inst.onPermission = { [weak self] inst, tool, input in self?.logPermission(inst, tool: tool, input: input) }

@@ -19,7 +19,12 @@ Or from the command line, straight into a project with 4 instances:
 open -a "build/Release/Maestro.app" --args --project ~/Code/myapp --instances 4
 ```
 
-Options: `--project <path>`, `--instances <n>`, `--panel git|files|usage`, `--role terminals|dashboard`.
+Options: `--project <path>`, `--instances <n>`, `--panel git|files|usage`, `--role terminals|dashboard`,
+`--claude-args "<args>"` (extra `claude` arguments for those instances only, after the ones from Settings), e.g.
+
+```sh
+open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--model haiku 'Summarise the README'"
+```
 
 ## What it does
 
