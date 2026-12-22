@@ -7,6 +7,9 @@ final class SystemMonitor {
     private(set) var physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
     private(set) var usedMemory: UInt64 = 0
     private(set) var load1: Double = 0
+    /// Whole-machine CPU use since the previous sample, 0…1.
+    private(set) var cpuFraction: Double = 0
+    @ObservationIgnored private var lastTicks: (busy: UInt64, total: UInt64)?
     let cores = ProcessInfo.processInfo.activeProcessorCount
     @ObservationIgnored private var lastCPU: [pid_t: (UInt64, Date)] = [:]
 
@@ -55,6 +58,22 @@ final class SystemMonitor {
     private func sampleMachine() {
         var loads = [Double](repeating: 0, count: 3)
         if getloadavg(&loads, 3) > 0 { load1 = loads[0] }
+        var cpu = host_cpu_load_info()
+        var cpuCount = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
+        let cr = withUnsafeMutablePointer(to: &cpu) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(cpuCount)) {
+                host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, $0, &cpuCount)
+            }
+        }
+        if cr == KERN_SUCCESS {
+            let t = cpu.cpu_ticks   // user, system, idle, nice
+            let busy = UInt64(t.0) + UInt64(t.1) + UInt64(t.3)
+            let total = busy + UInt64(t.2)
+            if let last = lastTicks, total > last.total {
+                cpuFraction = Double(busy &- last.busy) / Double(total - last.total)
+            }
+            lastTicks = (busy, total)
+        }
         var stats = vm_statistics64()
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
         let kr = withUnsafeMutablePointer(to: &stats) {

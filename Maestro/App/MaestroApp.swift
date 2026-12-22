@@ -126,6 +126,12 @@ struct MaestroCommands: Commands {
                 .keyboardShortcut("-", modifiers: .command)
         }
 
+        CommandGroup(before: .windowList) {
+            Button("Show or Hide Usage Bar") { UsageBarController.shared.toggle() }
+                .keyboardShortcut("u", modifiers: [.command, .option])
+            Divider()
+        }
+
         CommandMenu("Layout") {
             Button("Spread Windows Over All Screens") {
                 model.layouts.spreadOverScreens(model: model) { openWindow(value: $0) }

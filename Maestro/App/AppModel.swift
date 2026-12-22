@@ -86,6 +86,7 @@ final class AppModel {
         }
         if restoreInstances && LaunchOptions.value("--project") == nil { restoreSavedInstances() }
         LaunchOptions.startSnapshots(model: self)
+        UsageBarController.shared.restore()
     }
 
     private var tickCount = 0
