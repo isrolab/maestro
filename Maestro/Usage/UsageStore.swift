@@ -78,6 +78,8 @@ struct UsageSnapshot: Sendable {
     var files = 0
     var lastScan: Date?
     var scanSeconds: Double = 0
+    /// New lines were read in this scan.
+    var changed = true
 }
 
 /// Totals over a set of records.
@@ -117,7 +119,8 @@ final class UsageStore {
             let snap = await scanner.scan()
             self.snapshot = snap
             self.isIndexing = false
-            self.version += 1
+            // Only when something was read: `version` keys the stats cache and re-renders every usage view.
+            if snap.changed { self.version += 1 }
         }
     }
 
@@ -138,7 +141,7 @@ final class UsageStore {
         var t = UsageTotals()
         let recs = snapshot.records
         for r in recs[firstIndex(since: since)...] {
-            if let project, r.project != project { continue }
+            if !inProject(r.project, project) { continue }
             if let sessions, !sessions.contains(r.session) { continue }
             t.add(r)
         }
@@ -254,7 +257,8 @@ final class TranscriptScanner: @unchecked Sendable {
             var offset = offsets[url.path] ?? 0
             if size < offset { offset = 0 }           // file rewritten
             guard size > offset else { continue }
-            if let consumed = read(url, from: offset, to: size) {
+            // 0 = only a partial last line so far: nothing new yet.
+            if let consumed = read(url, from: offset, to: size), consumed > 0 {
                 offsets[url.path] = offset + consumed
                 changed = true
             }
@@ -270,7 +274,8 @@ final class TranscriptScanner: @unchecked Sendable {
         }
         return UsageSnapshot(records: sorted, sessionTotals: sessionTotals, tools: tools, sessions: sessions,
                              turns: turns, compactions: compactions, errors: errors,
-                             files: fileCount, lastScan: Date(), scanSeconds: Date().timeIntervalSince(started))
+                             files: fileCount, lastScan: Date(), scanSeconds: Date().timeIntervalSince(started),
+                             changed: changed)
     }
 
     /// Reads complete lines in [from, to); returns bytes consumed.

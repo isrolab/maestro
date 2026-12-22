@@ -82,6 +82,8 @@ final class GitModel {
     var isBusy = false
     @ObservationIgnored private var refreshing = false
     @ObservationIgnored private var pending = false
+    /// The project's folder inside the repository ("" at the top, "app/" in a subfolder).
+    @ObservationIgnored private var prefix = ""
 
     init(root: String) { self.root = root }
 
@@ -100,11 +102,15 @@ final class GitModel {
     }
 
     private func load() async {
-        let status = await Git.run(["status", "--porcelain=v1", "-b"], in: root)
+        // The project can be a subfolder of the repository. Paths are kept relative to the project (as the
+        // Files panel and every git command run in it expect), and only the project's changes are listed:
+        // `status` limited to "." with the subfolder prefix removed, `diff --relative`.
+        let status = await Git.run(["status", "--porcelain=v1", "-b", "--", "."], in: root)
         guard status.code == 0 else { isRepo = false; lastRefresh = Date(); return }
         isRepo = true
-        async let unstagedNum = Git.run(["diff", "--numstat"], in: root)
-        async let stagedNum = Git.run(["diff", "--cached", "--numstat"], in: root)
+        prefix = await Git.run(["rev-parse", "--show-prefix"], in: root).out.trimmingCharacters(in: .newlines)
+        async let unstagedNum = Git.run(["diff", "--relative", "--numstat"], in: root)
+        async let stagedNum = Git.run(["diff", "--cached", "--relative", "--numstat"], in: root)
         async let br = Git.run(["for-each-ref", "refs/heads", "--sort=-committerdate",
                                 "--format=%(refname:short)%1f%(upstream:short)%1f%(upstream:track)%1f%(committerdate:relative)%1f%(HEAD)"], in: root)
         async let log = Git.run(["log", "-n", "150", "--date=relative",
@@ -160,6 +166,7 @@ final class GitModel {
             var path = String(line.dropFirst(3))
             if let r = path.range(of: " -> ") { path = String(path[r.upperBound...]) }
             if path.hasPrefix("\""), path.hasSuffix("\"") { path = String(path.dropFirst().dropLast()) }
+            if !prefix.isEmpty, path.hasPrefix(prefix) { path = String(path.dropFirst(prefix.count)) }
             if x == "?" {
                 list.append(GitFileChange(path: path, code: "?", staged: false))
                 continue
@@ -219,37 +226,45 @@ final class GitModel {
             .sorted { $0.path < $1.path }
     }
 
-    func commitMessage(_ commit: GitCommit) async -> String {
-        await Git.run(["show", "-s", "--format=%B%n%an <%ae>%n%ad", "--date=format:%Y-%m-%d %H:%M", commit.hash], in: root).out
-    }
-
     func diff(of commit: GitCommit, path: String) async -> String {
-        await Git.run(["show", "--format=", commit.hash, "--", path], in: root).out
+        // Commit file paths are relative to the repository's top, not to the project folder.
+        await Git.run(["show", "--format=", commit.hash, "--", ":(top)" + path], in: root).out
     }
 
     // MARK: Actions
 
     func stage(_ c: GitFileChange) { act(["add", "--", c.path]) }
     func unstage(_ c: GitFileChange) { act(["restore", "--staged", "--", c.path]) }
-    func stageAll() { act(["add", "-A"]) }
-    func unstageAll() { act(["reset", "-q"]) }
-    func commit(message: String) { act(["commit", "-m", message], show: true) }
+    func stageAll() { act(["add", "-A", "--", "."]) }
+    func unstageAll() { act(["reset", "-q", "--", "."]) }
+    /// Returns whether the commit succeeded, so the message is kept when it fails (hook, missing identity…).
+    func commit(message: String) async -> Bool { await actNow(["commit", "-m", message], show: true) }
     func checkout(_ b: GitBranch) { act(["switch", b.name], show: true) }
     func fetch() { act(["fetch", "--all", "--prune"], show: true) }
     func pull() { act(["pull", "--ff-only"], show: true) }
-    func push() { act(upstream.isEmpty ? ["push", "-u", "origin", branch] : ["push"], show: true) }
+    func push() {
+        if upstream.isEmpty && branch.hasPrefix("HEAD") {
+            actionOutput = "Not on a branch (detached HEAD): switch to a branch before pushing."
+            return
+        }
+        act(upstream.isEmpty ? ["push", "-u", "origin", branch] : ["push"], show: true)
+    }
 
     private func act(_ args: [String], show: Bool = false) {
+        Task { await actNow(args, show: show) }
+    }
+
+    @discardableResult
+    private func actNow(_ args: [String], show: Bool = false) async -> Bool {
         isBusy = true
-        Task {
-            let r = await Git.run(args, in: root)
-            isBusy = false
-            let text = (r.out + r.err).trimmingCharacters(in: .whitespacesAndNewlines)
-            if show || r.code != 0 {
-                actionOutput = "$ git \(args.joined(separator: " "))\n" + (text.isEmpty ? "(done)" : text)
-            }
-            refresh()
+        let r = await Git.run(args, in: root)
+        isBusy = false
+        let text = (r.out + r.err).trimmingCharacters(in: .whitespacesAndNewlines)
+        if show || r.code != 0 {
+            actionOutput = "$ git \(args.joined(separator: " "))\n" + (text.isEmpty ? "(done)" : text)
         }
+        refresh()
+        return r.code == 0
     }
 }
 

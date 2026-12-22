@@ -1,6 +1,6 @@
 import Foundation
 
-/// A stretch of time an Maestro instance spent in one state.
+/// A stretch of time a Maestro instance spent in one state.
 struct StatusSpan: Codable, Identifiable {
     enum State: String, Codable { case working, waiting }
     var instance: UUID

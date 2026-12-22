@@ -6,7 +6,7 @@ enum InstanceStatus: String, Codable {
     case starting      // process launched, no hook event yet
     case working       // a prompt is being processed / tools are running
     case waiting       // Claude finished or asks for something: your turn
-    case idle          // your turn, and you've already looked at it
+    case idle          // session started, no prompt yet
     case shell         // claude exited; the pane is a plain shell
     case exited        // the whole process is gone
 

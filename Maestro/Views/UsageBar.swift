@@ -2,9 +2,10 @@ import SwiftUI
 import AppKit
 
 /// A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps:
-/// plan usage (5-hour session and week, pace, live reset countdowns, share per day), token totals, the top
-/// models and projects. Same data as the Usage panel. Window ▸ Usage Bar (⌥⌘U) shows or hides it;
-/// drag it anywhere, right-click for opacity and sections.
+/// plan usage (5-hour session and week, pace, live reset countdowns, share per day), Claude worked / waited,
+/// token totals, the top models and projects, CPU / RAM, and which computers the figures cover; one or two rows.
+/// Same data as the Usage panel. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
+/// sections, rows and opacity.
 @MainActor
 final class UsageBarController {
     static let shared = UsageBarController()
@@ -196,8 +197,8 @@ struct UsageBarView: View {
     @AppStorage("usageBarTwoRows") private var twoRows = false
 
     var body: some View {
-        // Totals and the forecast refresh every 30 s (and whenever new transcripts are read);
-        // the countdown ticks every second on its own.
+        // Totals refresh every 30 s (and whenever new transcript lines are read);
+        // the countdowns tick every second on their own.
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
             let usage = model.usage
             let _ = usage.version
@@ -262,25 +263,27 @@ struct UsageBarView: View {
 
     @ViewBuilder private func plan(now: Date) -> some View {
         let plan = model.plan
-        if let week = plan.week, !week.hasReset {
-            HStack(alignment: .center, spacing: 16) {
-                let est = estimatedSession(now: now)
-                sessionGauge(plan.session, estimate: est)
-                sessionCountdown(plan.session, estimate: est)
+        let est = estimatedSession(now: now)
+        HStack(alignment: .center, spacing: 16) {
+            // The session doesn't depend on the week: it stays while the week waits for a fresh reading.
+            sessionGauge(plan.session, estimate: est)
+            sessionCountdown(plan.session, estimate: est)
+            if let week = plan.week, !week.hasReset {
                 weekGauge(week)
                 countdown(week)
                 if showDays, let f = plan.history.forecast(for: week, now: now,
                                                            tokens: { model.usage.tokens(from: $0, to: $1) }) {
                     days(f, week: week)
                 }
-            }
-            .help(plan.updatedAt.map { "Plan usage updated \(Fmt.since($0))" } ?? "")
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Plan usage").font(.caption.bold())
-                Text("Shows after a Claude Code reply").font(.caption2).foregroundStyle(.white.opacity(0.7))
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("This week").font(.caption).foregroundStyle(.white.opacity(0.75))
+                    Text("—").font(.system(size: 15, weight: .semibold))
+                    Text("shows after a Claude Code reply").font(.caption2).foregroundStyle(.white.opacity(0.7))
+                }
             }
         }
+        .help(plan.updatedAt.map { "Plan usage updated \(Fmt.since($0))" } ?? "")
     }
 
     private func weekGauge(_ w: LimitWindow) -> some View {
@@ -302,8 +305,9 @@ struct UsageBarView: View {
               + "Fill left of the tick = under pace (you'd finish the week below 100%); past it = ahead of pace.")
     }
 
-    /// The current 5-hour session window, worked out from your activity: it starts at the first message after a
-    /// gap of 5 hours or more (as Claude counts sessions). Used when the plan reports no 5-hour limit.
+    /// The current 5-hour session window, worked out from your activity (`UsageStats.windowStart`): it starts at
+    /// the first message after a gap of 5 hours or more, or 5 hours after the previous window started when you
+    /// work without such a gap. Used when the plan reports no 5-hour limit.
     struct SessionEstimate { var start: Date; var end: Date; var tokens: Int; var calls: Int }
 
     private func estimatedSession(now: Date) -> SessionEstimate? {
@@ -337,7 +341,7 @@ struct UsageBarView: View {
             note = "≈ \(Int(gone * 100))% of 5 h gone · \(e.calls) calls"
             help = "Your plan reports no 5-hour limit, so there is no % to show. This is the current 5-hour window "
                 + "worked out from your activity: it started at \(e.start.formatted(date: .omitted, time: .shortened)) "
-                + "(first message after a 5-hour gap). Bar: time gone. Value: tokens used in it."
+                + "(first message after a 5-hour gap, or 5 hours after the previous window started). Bar: time gone. Value: tokens used in it."
         } else {
             value = "—"; fill = 0; marker = 0
             note = "starts with your next message"
@@ -388,7 +392,7 @@ struct UsageBarView: View {
         }
     }
 
-    /// Every day of the window, from the day it started to the day it resets (8 days: Fri … Fri);
+    /// Every day of the window, from the day it started to the day it resets (8 days, e.g. Fri … Fri);
     /// days still to come are empty, today is highlighted.
     private func days(_ f: WeekForecast, week: LimitWindow) -> some View {
         let cal = Calendar.current

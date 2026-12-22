@@ -14,7 +14,10 @@ enum PermissionRules {
         switch tool {
         case "Bash":
             let cmd = (input?["command"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let words = cmd.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init)
+            // "cd sub && npm test": the rule is for the command that runs, not for the cd before it.
+            let segments = cmd.components(separatedBy: "&&").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let main = segments.first { !$0.hasPrefix("cd ") && $0 != "cd" } ?? cmd
+            let words = main.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init)
                 .drop { $0.contains("=") && !$0.hasPrefix("-") }     // skip FOO=bar prefixes
             guard let first = words.first else { return (cmd, "Bash") }
             var prefix = first

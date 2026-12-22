@@ -50,7 +50,7 @@ struct WorkspaceWindow: View {
             ContentUnavailableView {
                 Label("Choose a project folder", systemImage: "folder.badge.plus")
             } description: {
-                Text("Claude instances start in this folder, and the Git, Files and Usage panels follow it.")
+                Text("Claude instances start in this folder, and the Git, Files, Activity and Usage panels follow it.")
             } actions: {
                 Button("Open Project…") { model.chooseProject(for: windowID) }
                     .buttonStyle(.borderedProminent)
@@ -111,7 +111,7 @@ struct WorkspaceWindow: View {
                 Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
                     Label("Panels", systemImage: "sidebar.right")
                 }
-                .help("Show or hide Git, Files and Usage")
+                .help("Show or hide Git, Files, Activity and Usage")
             }
         }
     }

@@ -33,7 +33,6 @@ func withTile(_ ctx: CGContext, _ colors: [UInt32], _ content: () -> Void) {
     ctx.addPath(tile); ctx.clip()
     ctx.drawLinearGradient(grad(colors), start: CGPoint(x: 200, y: 924), end: CGPoint(x: 824, y: 100), options: [])
     content()
-    ctx.drawLinearGradient(grad([0xffffff, 0xffffff]).self, start: .zero, end: .zero, options: [])
     let hl = CGGradient(colorsSpace: space, colors: [rgb(0xffffff, 0.10), rgb(0xffffff, 0)] as CFArray, locations: [0, 1])!
     ctx.drawLinearGradient(hl, start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 660), options: [])
     ctx.restoreGState()
@@ -200,7 +199,7 @@ func chip(_ ctx: CGContext) {
 let dir = CommandLine.arguments[1]
 let current = NSImage(contentsOfFile: CommandLine.arguments[2])!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
 let variants: [(String, String, (CGContext) -> Void)] = [
-    ("A", "Current — dial + sparkle", { $0.draw(current, in: CGRect(x: 0, y: 0, width: 1024, height: 1024)) }),
+    ("A", "Previous — dial + sparkle", { $0.draw(current, in: CGRect(x: 0, y: 0, width: 1024, height: 1024)) }),
     ("B", "Panes — 4 terminals", panes), ("C", "Radar — instances as blips", radar), ("D", "Orbit — agents around a core", orbit),
     ("E", "Prompt — light & minimal", prompt), ("F", "Three screens", screens), ("G", "Chip — AI processor", chip),
 ]

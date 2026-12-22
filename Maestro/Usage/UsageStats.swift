@@ -27,7 +27,9 @@ struct NamedValue: Identifiable {
     var name: String
     var value: Double
     var count: Int = 0
-    var id: String { name }
+    /// Unique key (full path, model id); two projects or models can share a display name.
+    var key: String = ""
+    var id: String { key.isEmpty ? name : key }
 }
 
 struct HeatCell: Identifiable {
@@ -75,16 +77,28 @@ struct UsageStats {
     var errors7d = 0
     var compactions7d = 0
     var autoCompactions7d = 0
-    /// Start of the current 5-hour window, estimated as the first message after a 5h gap.
+    /// Start of the current 5-hour window, estimated: the first message after a gap of 5 h or more; with no such
+    /// gap, a new window starts at the first message 5 h or more after the previous window's start.
     var windowStart: Date?
+}
+
+/// A record belongs to a project when it was made in the project's folder or in one of its subfolders
+/// (sessions started in KNE/v2/services/bff count for KNE). nil = every project.
+func inProject(_ path: String, _ project: String?) -> Bool {
+    guard let project else { return true }
+    return path == project || path.hasPrefix(project.hasSuffix("/") ? project : project + "/")
 }
 
 extension UsageStore {
     func stats(project: String?) -> UsageStats {
-        let key = "\(version)|\(project ?? "*")|\(Int(Date().timeIntervalSince1970 / 60))"
+        // One entry per project (the bar, each panel and the Activity panel ask for different ones),
+        // recomputed when new transcript lines arrive or the minute changes.
+        let stamp = "\(version)|\(Int(Date().timeIntervalSince1970 / 60))"
+        let key = "\(stamp)|\(project ?? "*")"
         if let c = statsCache[key] { return c }
         let s = Self.compute(snapshot, project: project)
-        statsCache = [key: s]
+        statsCache = statsCache.filter { $0.key.hasPrefix(stamp + "|") }
+        statsCache[key] = s
         return s
     }
 
@@ -99,6 +113,7 @@ extension UsageStore {
         var hourly: [Date: (Int, Double)] = [:]
         var byProject: [String: (Double, Int)] = [:]
         var byModel: [String: (Double, Int)] = [:]
+        var displayNames: [String: String] = [:]
         var families = Set<ModelFamily>()
         var recentTimes: [Date] = []
         // A folder counts for the highest folder above it where you started sessions: work in
@@ -123,7 +138,7 @@ extension UsageStore {
         var lo = 0, hi = snap.records.count
         while lo < hi { let mid = (lo + hi) / 2; if snap.records[mid].time < start30 { lo = mid + 1 } else { hi = mid } }
         for r in snap.records[lo...] {
-            if let project, r.project != project { continue }
+            if !inProject(r.project, project) { continue }
             do {
                 st.last30d.add(r)
                 let day = cal.startOfDay(for: r.time)
@@ -136,8 +151,10 @@ extension UsageStore {
                 let proj = projectRoot(r.project)
                 let p = byProject[proj] ?? (0, 0)
                 byProject[proj] = (0, p.1 + r.tokens)
-                let m = byModel[r.model] ?? (0, 0)
-                byModel[r.model] = (0, m.1 + r.tokens)
+                // By display name: "claude-sonnet-4-5" and "claude-sonnet-4-5-20250929" are the same model.
+                let model = displayNames[r.model] ?? { let d = ModelNames.display(r.model); displayNames[r.model] = d; return d }()
+                let m = byModel[model] ?? (0, 0)
+                byModel[model] = (0, m.1 + r.tokens)
             }
             if r.time >= t7d { st.last7d.add(r) }
             if r.time >= startToday {
@@ -146,11 +163,13 @@ extension UsageStore {
                 let cur = hourly[h] ?? (0, 0)
                 hourly[h] = (cur.0 + r.tokens, 0)
             }
-            if r.time >= now.addingTimeInterval(-10 * 3600) { recentTimes.append(r.time) }
+            // Two days back, so a long stretch without a 5-hour gap chains from its real start.
+            if r.time >= now.addingTimeInterval(-48 * 3600) { recentTimes.append(r.time) }
             if r.time >= t5h { st.last5h.add(r) }
         }
 
-        // Current 5h window: starts at the first message that follows a gap of 5h or more.
+        // Current 5h window: starts at the first message that follows a gap of 5h or more, or that comes 5h or
+        // more after the previous window started.
         recentTimes.sort()
         var start: Date?
         for (i, t) in recentTimes.enumerated() {
@@ -174,15 +193,15 @@ extension UsageStore {
             let v = hourly[hour] ?? (0, 0)
             st.hourly.append(HourPoint(hour: hour, tokens: v.0))
         }
-        st.byProject = byProject.map { NamedValue(name: ($0.key as NSString).lastPathComponent, value: Double($0.value.1), count: $0.value.1) }
+        st.byProject = byProject.map { NamedValue(name: ($0.key as NSString).lastPathComponent, value: Double($0.value.1), count: $0.value.1, key: $0.key) }
             .sorted { $0.value > $1.value }
-        st.byModel = byModel.map { NamedValue(name: ModelNames.display($0.key), value: Double($0.value.1), count: $0.value.1) }
+        st.byModel = byModel.map { NamedValue(name: $0.key, value: Double($0.value.1), count: $0.value.1) }
             .sorted { $0.value > $1.value }
 
         var tools: [String: Int] = [:]
         var edited = Set<String>()
         for t in snap.tools where t.time >= t7d {
-            if let project, t.project != project { continue }
+            if !inProject(t.project, project) { continue }
             tools[t.name, default: 0] += 1
             if let f = t.file, ["Edit", "Write", "MultiEdit", "NotebookEdit"].contains(t.name) { edited.insert(f) }
         }
@@ -196,12 +215,12 @@ extension UsageStore {
             ((cal.component(.weekday, from: d) + 5) % 7, cal.component(.hour, from: d))
         }
         for r in snap.records[lo...] where r.time >= start28 {
-            if let project, r.project != project { continue }
+            if !inProject(r.project, project) { continue }
             let (w, h) = slot(r.time)
             heat[w][h] += r.tokens
         }
         for e in snap.errors where e.time >= start28 && e.isLimit {
-            if let project, e.project != project { continue }
+            if !inProject(e.project, project) { continue }
             let (w, h) = slot(e.time)
             hits[w][h] += 1
         }
@@ -215,7 +234,7 @@ extension UsageStore {
                              median: sorted.isEmpty ? 0 : sorted[sorted.count / 2],
                              longest: sorted.last ?? 0)
         }
-        let turns7d = snap.turns.filter { $0.time >= t7d && (project == nil || $0.project == project) }
+        let turns7d = snap.turns.filter { $0.time >= t7d && inProject($0.project, project) }
         st.turns7d = turnStats("", turns7d.map(\.seconds))
         st.turnsToday = turnStats("", turns7d.filter { $0.time >= startToday }.map(\.seconds))
         // A turn record is written when the turn ends: it covers [time - seconds, time].
@@ -232,14 +251,14 @@ extension UsageStore {
             .map { turnStats($0.key, $0.value.map(\.seconds)) }
             .sorted { $0.average > $1.average }
 
-        let errors7d = snap.errors.filter { $0.time >= t7d && (project == nil || $0.project == project) }
+        let errors7d = snap.errors.filter { $0.time >= t7d && inProject($0.project, project) }
         st.errors7d = errors7d.count
         st.errorsToday = errors7d.filter { $0.time >= startToday }.reversed()
-        let comp7d = snap.compactions.filter { $0.time >= t7d && (project == nil || $0.project == project) }
+        let comp7d = snap.compactions.filter { $0.time >= t7d && inProject($0.project, project) }
         st.compactions7d = comp7d.count
         st.autoCompactions7d = comp7d.filter(\.automatic).count
 
-        st.sessions = snap.sessions.values.filter { project == nil || $0.project == project }
+        st.sessions = snap.sessions.values.filter { inProject($0.project, project) }
             .sorted { $0.last > $1.last }
         return st
     }
