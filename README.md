@@ -73,6 +73,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 **Usage bar (always on top)**
 - A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps, so your usage
   stays in sight wherever you work:
+  - the account: plan and list price, name, email, until when the login is valid;
   - this 5-hour session and this week: % used, with a tick at how much of the window has passed (fill left of the
     tick = under pace), and each one's live reset countdown in hours (`72:24:14`). When your plan reports no
     5-hour limit, the session shows the current 5-hour window worked out from your activity (it starts at your
@@ -91,7 +92,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
   Only this Mac's transcripts are read, so projects you work on on another Mac don't appear.
 - Window ▸ Show or Hide Usage Bar (⌥⌘U). On by default; it stays even when every Maestro window is closed
   (Maestro itself must be running). Drag it anywhere; it never takes focus. Right-click (or Control-click):
-  choose sections, one or two rows, background opacity, hide. When one row is wider than the screen, the bar
+  choose sections (the session and the week separately), one or two rows, background opacity, hide. When one row is wider than the screen, the bar
   switches to two rows until you pick a layout yourself.
 
 **Activity panel** ("This project" or "All projects")

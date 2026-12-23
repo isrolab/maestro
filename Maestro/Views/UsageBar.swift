@@ -21,7 +21,16 @@ final class UsageBarController {
 
     var isVisible: Bool { panel?.isVisible == true }
 
-    func restore() { if Self.enabled { show() } }
+    func restore() {
+        // "Plan Usage" used to be one switch for both the session and the week.
+        let d = UserDefaults.standard
+        if let plan = d.object(forKey: "usageBarShowPlan") as? Bool {
+            if d.object(forKey: "usageBarShowSession") == nil { d.set(plan, forKey: "usageBarShowSession") }
+            if d.object(forKey: "usageBarShowWeek") == nil { d.set(plan, forKey: "usageBarShowWeek") }
+            d.removeObject(forKey: "usageBarShowPlan")
+        }
+        if Self.enabled { show() }
+    }
     func toggle() { isVisible ? hide() : show() }
 
     func show() {
@@ -123,7 +132,8 @@ final class UsageBarPanel: NSPanel {
 final class UsageBarMenu: NSObject {
     static let shared = UsageBarMenu()
     static let sections: [(title: String, key: String)] = [
-        ("Account", "usageBarShowAccount"), ("Plan Usage", "usageBarShowPlan"), ("Share per Day", "usageBarShowDays"),
+        ("Account", "usageBarShowAccount"), ("This Session", "usageBarShowSession"),
+        ("This Week", "usageBarShowWeek"), ("Share per Day", "usageBarShowDays"),
         ("Claude Worked / Waited", "usageBarShowActivity"), ("Tokens", "usageBarShowTokens"),
         ("Top Models and Projects", "usageBarShowTop"), ("RAM and CPU", "usageBarShowSystem"),
         ("Computers", "usageBarShowComputers"),
@@ -138,7 +148,7 @@ final class UsageBarMenu: NSObject {
             item.target = self
             item.representedObject = s.key
             item.state = (d.object(forKey: s.key) as? Bool ?? true) ? .on : .off
-            if s.key == "usageBarShowDays" { item.isEnabled = d.object(forKey: "usageBarShowPlan") as? Bool ?? true }
+            if s.key == "usageBarShowDays" { item.isEnabled = d.object(forKey: "usageBarShowWeek") as? Bool ?? true }
             menu.addItem(item)
         }
         menu.addItem(.separator())
@@ -216,7 +226,8 @@ struct UsageBarView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("usageBarOpacity") private var opacity = 0.5
     @AppStorage("usageBarShowAccount") private var showAccount = true
-    @AppStorage("usageBarShowPlan") private var showPlan = true
+    @AppStorage("usageBarShowSession") private var showSession = true
+    @AppStorage("usageBarShowWeek") private var showWeek = true
     @AppStorage("usageBarShowDays") private var showDays = true
     @AppStorage("usageBarShowTokens") private var showTokens = true
     @AppStorage("usageBarShowTop") private var showTop = true
@@ -263,7 +274,8 @@ struct UsageBarView: View {
     private func row1(_ st: UsageStats, now: Date) -> [AnyView] {
         var v: [AnyView] = []
         if showAccount, let i = model.account.info { v.append(AnyView(account(i, now: now))) }
-        if showPlan { v.append(AnyView(plan(now: now))) }
+        if showSession { v.append(AnyView(session(now: now))) }
+        if showWeek { v.append(AnyView(week(now: now))) }
         if showActivity { v.append(AnyView(activity(st))) }
         return v
     }
@@ -291,13 +303,22 @@ struct UsageBarView: View {
 
     // MARK: Plan usage
 
-    @ViewBuilder private func plan(now: Date) -> some View {
+    /// The 5-hour session and its countdown. It doesn't depend on the week: it stays while the week waits
+    /// for a fresh reading.
+    private func session(now: Date) -> some View {
         let plan = model.plan
         let est = estimatedSession(now: now)
-        HStack(alignment: .center, spacing: 16) {
-            // The session doesn't depend on the week: it stays while the week waits for a fresh reading.
+        return HStack(alignment: .center, spacing: 16) {
             sessionGauge(plan.session, estimate: est)
             sessionCountdown(plan.session, estimate: est)
+        }
+        .help(plan.updatedAt.map { "Plan usage updated \(Fmt.since($0))" } ?? "")
+    }
+
+    /// This week: gauge, countdown and the week's days.
+    @ViewBuilder private func week(now: Date) -> some View {
+        let plan = model.plan
+        HStack(alignment: .center, spacing: 16) {
             if let week = plan.week, !week.hasReset {
                 weekGauge(week)
                 countdown(week)
