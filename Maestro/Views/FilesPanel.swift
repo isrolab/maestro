@@ -61,6 +61,7 @@ struct FilesPanel: View {
                 VStack(spacing: 0) {
                     TextField("Filter files", text: $filter)
                         .textFieldStyle(.roundedBorder)
+                        .help("Type part of a file name to find it")
                         .padding(8)
                     if filter.isEmpty {
                         List(files.tree, children: \.children) { node in

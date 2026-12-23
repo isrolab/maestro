@@ -109,6 +109,26 @@ Permission prompts answered from Maestro ("Always allow…"), the Activity timel
 the pane-header context gauge / lines, layout presets across 3 screens.
 Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with git on a test repo, not in the panel.
 
+## iOS app, account, demo, guide (2026-12-23)
+- Target `MaestroMobile` (iOS 17, iPhone + iPad, bundle `com.isrolab.maestro.mobile`) shares `Shared/` with the Mac
+  app. The Mac (not sandboxed, no entitlement needed) writes `~/Library/Mobile Documents/com~apple~CloudDocs/Maestro/
+  <computer>.json` every 60 s (`DashboardExport`); the iOS app reads the folder through a security-scoped bookmark
+  picked once (no iCloud container, so no CloudKit/entitlement setup). Signing teams on this Mac: personal 2Z87S5B86F,
+  company 56FJB48UY9; the user has a paid membership (which team: ask). No real device has been installed yet.
+- Account (`ClaudeAccount`): `claude auth status --json` through the login shell, plus `oauthAccount` in
+  `~/.claude.json` (honour `CLAUDE_CONFIG_DIR`). The user's plan "Ultra" is `max` / `max_20x` there. Sign in/out
+  only through `claude auth login|logout`; never touch credentials. List prices are hard-coded (claude.com/pricing).
+- Settings opens with `@Environment(\.openSettings)`; `showSettingsWindow:` does nothing on macOS 14+.
+- Demo/screenshots: `scripts/demo/make-demo.py <home>` builds a fake home (acme-shop repo, 30 days of transcripts,
+  account Sam Rivera, a fake `claude` that plays 4 roles), `scripts/demo/run-demo.sh <home>` runs the installed app on
+  it (HOME + CFFIXED_USER_HOME + ZDOTDIR; UserDefaults are NOT redirected, so it saves and restores them). Quit the
+  user's Maestro first (the script refuses otherwise) and relaunch it afterwards. Transcript records must be compact
+  JSON: the scanner matches `"type":"assistant"` byte for byte.
+- Snapshot mode draws the sidebar with `.inset` (the `.sidebar` style's vibrancy can't be captured).
+- Guide: `docs/guide/guide.html` + `img/`; `docs/guide/render.sh` inlines the images (headless Chrome printed before
+  file images loaded) and prints `docs/Maestro-User-Guide.pdf` with a throwaway Chrome profile.
+
 ## Conventions
-- Commit only when asked; one commit per feature/fix. The .xcodeproj and build/ stay out of git.
+- Claude decides when to commit (one commit per feature/fix, then push). Before every commit: document the change
+  (README, CHANGELOG, this file, docs/guide when the UI changes) and re-check the existing docs against the code. The .xcodeproj and build/ stay out of git.
 - Charts: Swift Charts; colours from `Palette` in `UsagePanel.swift` (working = green slot, waiting = orange, heatmap = blue).

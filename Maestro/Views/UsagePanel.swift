@@ -13,6 +13,7 @@ struct UsagePanel: View {
         let st = usage.stats(project: allProjects ? nil : projectPath)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                AccountSummary()
                 PlanUsageView()
                 Divider()
                 HStack {
@@ -22,6 +23,7 @@ struct UsagePanel: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    .help("This project: tokens and sessions in this folder and its subfolders. All projects: everything on this Mac")
                     .fixedSize()
                     Spacer()
                     if usage.isIndexing {
@@ -127,6 +129,7 @@ struct UsagePanel: View {
                 Text("Tokens per day, last 30 days").font(.headline)
                 Spacer()
                 Toggle("Table", isOn: $showTable).toggleStyle(.switch).controlSize(.mini)
+                    .help("Show the figures as a table instead of a chart")
             }
             if showTable {
                 dailyTable(st)

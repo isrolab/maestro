@@ -4,6 +4,7 @@ struct WorkspaceWindow: View {
     let windowID: UUID
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     private var config: WindowConfig { model.config(windowID) }
 
@@ -23,6 +24,16 @@ struct WorkspaceWindow: View {
         .navigationTitle(model.windowTitle(windowID))
         .toolbar { toolbar }
         .focusedSceneValue(\.maestroWindow, windowID)
+        .task {
+            if LaunchOptions.takeOpenSettings() {
+                try? await Task.sleep(for: .seconds(2))
+                openSettings()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .maestroOpenSettings)) { _ in
+            // Every window gets it; opening Settings twice just brings it forward.
+            openSettings()
+        }
         .background(WindowAccessor { window in
             guard model.nsWindows[windowID] !== window else { return }
             // SwiftUI can hand the same window a different (restored) id after the first render.
@@ -54,9 +65,11 @@ struct WorkspaceWindow: View {
             } actions: {
                 Button("Open Project…") { model.chooseProject(for: windowID) }
                     .buttonStyle(.borderedProminent)
+                    .help("Choose the folder Claude works in (⌘O)")
                 ForEach(model.recentProjects.prefix(5), id: \.self) { p in
                     Button((p as NSString).abbreviatingWithTildeInPath) { model.setProject(p, for: windowID) }
                         .buttonStyle(.link)
+                        .help("Open this recent project")
                 }
             }
         }
@@ -73,7 +86,7 @@ struct WorkspaceWindow: View {
             } label: {
                 Label(config.projectPath.map { ($0 as NSString).lastPathComponent } ?? "Project", systemImage: "folder")
             }
-            .help("Project folder for this window")
+            .help("Project folder for this window: new instances start there and the panels follow it. Click to switch or open another")
         }
         ToolbarItemGroup(placement: .primaryAction) {
             let waiting = model.instances.filter(\.needsAttention).count
@@ -90,7 +103,7 @@ struct WorkspaceWindow: View {
                 Label("Dashboard", systemImage: "rectangle.3.group").tag(WindowRole.dashboard)
             }
             .pickerStyle(.segmented)
-            .help("Terminals, or a full-window dashboard (good for a side screen)")
+            .help("Terminals: Claude instances side by side. Dashboard: Git, Files, Activity and Usage across the whole window (good for a side screen)")
 
             if config.role == .terminals {
                 Picker("Layout", selection: Binding(get: { config.layout }, set: { l in model.update(windowID) { $0.layout = l } })) {
@@ -98,6 +111,7 @@ struct WorkspaceWindow: View {
                     Label("Tabs", systemImage: "rectangle.stack").tag(PaneLayout.tabs)
                 }
                 .pickerStyle(.segmented)
+                .help("Grid: every instance visible at once. Tabs: one instance at a time, ⌘1…⌘9 to switch")
                 Menu {
                     Picker("Columns", selection: Binding(get: { config.columns }, set: { c in model.update(windowID) { $0.columns = c } })) {
                         Text("Automatic").tag(0)
@@ -106,12 +120,13 @@ struct WorkspaceWindow: View {
                     .pickerStyle(.inline)
                 } label: { Label("Columns", systemImage: "rectangle.split.3x1") }
                     .disabled(config.layout != .grid)
+                    .help("Number of columns in the grid (Automatic fits the window)")
                 Button { model.newInstance(in: windowID) } label: { Label("New Instance", systemImage: "plus") }
                     .help("Start a new Claude instance in this project (⌘T)")
                 Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
                     Label("Panels", systemImage: "sidebar.right")
                 }
-                .help("Show or hide Git, Files, Activity and Usage")
+                .help("Show or hide the side panels: Git, Files, Activity and Usage")
             }
         }
     }
@@ -142,6 +157,7 @@ struct InspectorView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .help("Git: changes, commits, branches. Files: the project's files and live changes. Activity: who works, who waits, permission prompts. Usage: plan limits and tokens")
             .padding(8)
             Divider()
             if let path = config.projectPath {

@@ -123,7 +123,7 @@ final class UsageBarPanel: NSPanel {
 final class UsageBarMenu: NSObject {
     static let shared = UsageBarMenu()
     static let sections: [(title: String, key: String)] = [
-        ("Plan Usage", "usageBarShowPlan"), ("Share per Day", "usageBarShowDays"),
+        ("Account", "usageBarShowAccount"), ("Plan Usage", "usageBarShowPlan"), ("Share per Day", "usageBarShowDays"),
         ("Claude Worked / Waited", "usageBarShowActivity"), ("Tokens", "usageBarShowTokens"),
         ("Top Models and Projects", "usageBarShowTop"), ("RAM and CPU", "usageBarShowSystem"),
         ("Computers", "usageBarShowComputers"),
@@ -160,6 +160,26 @@ final class UsageBarMenu: NSObject {
         opacity.submenu = sub
         menu.addItem(opacity)
         menu.addItem(.separator())
+        let account = NSMenuItem(title: "Account", action: nil, keyEquivalent: "")
+        let accountMenu = NSMenu()
+        if let i = AppModel.shared.account.info, i.loggedIn {
+            let who = NSMenuItem(title: [i.email, AppModel.shared.account.planLabel].filter { !$0.isEmpty }.joined(separator: " · "),
+                                 action: nil, keyEquivalent: "")
+            who.isEnabled = false
+            accountMenu.addItem(who)
+            accountMenu.addItem(.separator())
+        }
+        for (title, url) in [("Billing and Subscription…", AccountLinks.billing), ("Usage Limits on claude.ai…", AccountLinks.usage)] {
+            let item = NSMenuItem(title: title, action: #selector(openLink(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = url
+            accountMenu.addItem(item)
+        }
+        let details = NSMenuItem(title: "Account Details, Sign Out, Switch Account…", action: #selector(openAccount), keyEquivalent: "")
+        details.target = self
+        accountMenu.addItem(details)
+        account.submenu = accountMenu
+        menu.addItem(account)
         let open = NSMenuItem(title: "Open Maestro", action: #selector(openApp), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
@@ -178,6 +198,14 @@ final class UsageBarMenu: NSObject {
     @objc private func setOpacity(_ item: NSMenuItem) {
         if let v = item.representedObject as? Double { UserDefaults.standard.set(v, forKey: "usageBarOpacity") }
     }
+    @objc private func openLink(_ item: NSMenuItem) {
+        if let url = item.representedObject as? URL { NSWorkspace.shared.open(url) }
+    }
+    @objc private func openAccount() {
+        UserDefaults.standard.set(SettingsTab.account.rawValue, forKey: "settingsTab")
+        NSApp.activate(ignoringOtherApps: true)
+        NotificationCenter.default.post(name: .maestroOpenSettings, object: nil)
+    }
     @objc private func openApp() { NSApp.activate(ignoringOtherApps: true) }
     @objc private func hideBar() { UsageBarController.shared.hide() }
 }
@@ -187,6 +215,7 @@ final class UsageBarMenu: NSObject {
 struct UsageBarView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("usageBarOpacity") private var opacity = 0.5
+    @AppStorage("usageBarShowAccount") private var showAccount = true
     @AppStorage("usageBarShowPlan") private var showPlan = true
     @AppStorage("usageBarShowDays") private var showDays = true
     @AppStorage("usageBarShowTokens") private var showTokens = true
@@ -233,6 +262,7 @@ struct UsageBarView: View {
     /// Plan usage and Claude's time on the first row; tokens, top lists, machine and computers on the second.
     private func row1(_ st: UsageStats, now: Date) -> [AnyView] {
         var v: [AnyView] = []
+        if showAccount, let i = model.account.info { v.append(AnyView(account(i, now: now))) }
         if showPlan { v.append(AnyView(plan(now: now))) }
         if showActivity { v.append(AnyView(activity(st))) }
         return v
@@ -433,6 +463,44 @@ struct UsageBarView: View {
         .frame(height: 40, alignment: .bottom)
     }
 
+    // MARK: Account
+
+    /// Plan, list price, who is signed in and until when.
+    private func account(_ i: ClaudeAccount.Info, now: Date) -> some View {
+        let acc = model.account
+        let expiresSoon = i.loginExpiresAt.map { $0.timeIntervalSince(now) < 3 * 86400 } ?? false
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(i.loggedIn ? [acc.planLabel, acc.shortPrice].compactMap { $0 }.joined(separator: " · ") : "Account")
+                .font(.caption).foregroundStyle(.white.opacity(0.75))
+            Text(i.loggedIn ? (i.name.isEmpty ? i.email : i.name) : "Signed out")
+                .font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                .foregroundStyle(i.loggedIn ? Color.white : Color.orange)
+            Group {
+                if i.loggedIn, let d = i.loginExpiresAt {
+                    Text(i.email.isEmpty ? "" : i.email + " · ") + Text("login until ") + Text(d, format: .dateTime.day().month(.abbreviated))
+                } else {
+                    Text(i.loggedIn ? i.email : "right-click › Account")
+                }
+            }
+            .font(.caption2).foregroundStyle(expiresSoon ? Color.orange : Color.white.opacity(0.7))
+        }
+        .fixedSize()
+        .help(accountHelp(i))
+    }
+
+    private func accountHelp(_ i: ClaudeAccount.Info) -> String {
+        guard i.loggedIn else { return "Claude Code is signed out on this Mac. Right-click › Account to sign in from Settings." }
+        var lines = ["The Claude account Claude Code uses on this Mac: \(model.account.planLabel)"
+                     + (i.planTier.isEmpty ? "" : " (\(i.planTier))") + ", \(i.email)."]
+        if let p = model.account.listPrice { lines.append("List price: \(p) (claude.com/pricing, not your bill).") }
+        if !i.organization.isEmpty { lines.append("Organization: \(i.organization)" + (i.role.isEmpty ? "" : ", \(i.role)") + ".") }
+        if let d = i.loginExpiresAt {
+            lines.append("Login valid until \(d.formatted(date: .long, time: .shortened)); after that Claude Code asks you to sign in again.")
+        }
+        lines.append("Right-click › Account for billing, usage limits, sign out and switching account.")
+        return lines.joined(separator: "\n")
+    }
+
     // MARK: Claude worked / waited, RAM and CPU
 
     private func activity(_ st: UsageStats) -> some View {
@@ -457,7 +525,7 @@ struct UsageBarView: View {
               + "Plan usage (%) comes from your Claude account, so it includes every computer and claude.ai.")
     }
 
-    private static let computerName = Host.current().localizedName ?? "This Mac"
+    private static let computerName = DashboardExport.computerName
 
     private var system: some View {
         let sys = model.system
