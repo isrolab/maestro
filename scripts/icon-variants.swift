@@ -1,5 +1,6 @@
 // Renders the icon candidates compared in docs/design/icon-options.png (A = the previous icon, passed as a PNG).
 // Usage: swift scripts/icon-variants.swift <out-dir> <previous-icon.png>
+// The previous icon is only in the sheet now: crop tile A from it (see CLAUDE.md, "Icon").
 import AppKit
 
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
