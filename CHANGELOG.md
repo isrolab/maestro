@@ -21,6 +21,7 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- Usage bar: the session and the week can be shown or hidden separately (they were one "Plan Usage" switch).
 - Tokens by project: subfolders count for the project above them where you started sessions
   (acme-shop/web/services/api → acme-shop). "This project" in the Usage panel includes its subfolders too.
 - Tokens by model: names that differ only by a date suffix are one row.
