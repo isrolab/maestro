@@ -13,6 +13,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 - `xcodegen generate` makes `Maestro.xcodeproj` from `project.yml` (the .xcodeproj is not committed).
 - Target/scheme `Maestro`, module `Maestro`, identifier `com.isrolab.maestro`, product name "Maestro".
 - Icon: `scripts/make-icon.sh` (draws `scripts/make-icon.swift`, then sips to every size).
+  `docs/design/icon-options.png` comes from `scripts/icon-variants.swift`; its tile A (the previous icon) is not in
+  git any more: to regenerate the sheet, crop it from the sheet itself (360 px at x 30, y 50) and clip it to the tile.
 
 ## Gotchas
 - **Never run a Debug copy while the installed app runs.** Both share the same UserDefaults domain and
