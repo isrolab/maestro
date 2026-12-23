@@ -3,7 +3,11 @@
 A native macOS app (SwiftUI) to run as many Claude Code terminals as you want, side by side
 with live Git, file and usage panels. No browser, no web view.
 
-Runs on macOS 14 or later, on Apple silicon and Intel Macs (universal build). macOS only for now.
+Runs on macOS 14 or later, on Apple silicon and Intel Macs (universal build). A companion app for iPhone and iPad
+(iOS 17+) shows the usage figures away from the Mac.
+
+**User guide:** [docs/Maestro-User-Guide.pdf](docs/Maestro-User-Guide.pdf) explains every panel, button and menu,
+with the flows of a working day on a demo project. Every button also has a tooltip.
 
 ## Build & run
 
@@ -19,8 +23,8 @@ Or from the command line, straight into a project with 4 instances:
 open -a "build/Release/Maestro.app" --args --project ~/Code/myapp --instances 4
 ```
 
-Options: `--project <path>`, `--instances <n>`, `--panel git|files|activity|usage`, `--role terminals|dashboard`
-(lowercase), `--claude-args "<args>"` (extra `claude` arguments for those instances only, after the ones from
+Options: `--project <path>`, `--instances <n>`, `--panel git|files|activity|usage`, `--role terminals|dashboard`,
+`--layout grid|tabs`, `--open-settings [general|account|devices]` (lowercase), `--claude-args "<args>"` (extra `claude` arguments for those instances only, after the ones from
 Settings). The other options only work together with `--project`. A launch with `--project` doesn't resume the
 previous run's instances; they are kept and resumed at the next normal launch. E.g.
 
@@ -102,12 +106,27 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
   adds the rule to the project's `.claude/settings.local.json` after asking. For `cd dir && cmd` the rule is for `cmd`.
 - The 15 latest finished sessions (right-click: resume in a new instance, copy the session ID).
 
-**Settings (⌘,)**
-- Terminal text size, extra `claude` arguments for every new instance, resume instances at the next launch,
+**Settings (⌘,)**: three tabs.
+- **General**: terminal text size, extra `claude` arguments for every new instance, resume instances at the next launch,
   notifications.
 - "Track plan usage from all my Claude Code sessions": also reads plan usage from Claude Code sessions outside
   Maestro, by pointing the `statusLine` in `~/.claude/settings.json` to Maestro's script (a backup,
   `settings.json.maestro-backup`, is written first; your own status line still runs). Turning it off restores yours.
+- **Account**: the Claude account Claude Code uses on this Mac (from `claude auth status` and `~/.claude.json`):
+  name, email, plan and tier, public list price, organisation, role, sign-in method, subscriber since, extra usage,
+  login expiry. Sign Out… (`claude auth logout`, after confirming), Switch Account… / Sign In… (runs
+  `claude auth login` in a small terminal), links to billing and usage on claude.ai. The Usage panel shows a one-line
+  summary with the same actions, and the usage bar an Account section (plan, price, name, email, login expiry) with an
+  Account submenu in its right-click menu.
+- **iPhone & iPad**: share this Mac's usage figures with the iOS app (on by default).
+
+**iPhone and iPad**
+- `MaestroMobile`: a dashboard of the usage bar's figures (session, week, pace, countdowns, forecast, days, today,
+  tokens, top models and projects, tokens per day, each Mac and its instances). It doesn't run instances.
+- The Mac writes `iCloud Drive/Maestro/<computer>.json` every minute (figures and names only: no code, prompts or
+  conversations). On the device, pick that folder once. Several Macs are added up; plan usage uses the freshest one.
+- `scripts/build-ios.sh` builds it for the simulator; `scripts/build-ios.sh --device <TEAMID>` installs it on a
+  connected iPhone or iPad (needs an Apple developer team signed in to Xcode).
 
 **Screens**
 - One window per screen; each window has its own project, layout and role. Role "Dashboard" shows Git, Files, Activity and Usage side by side: meant for your third screen (⌥⌘N opens one).
@@ -135,7 +154,13 @@ Maestro/Usage      transcript scanner, stats, plan usage and its history/forecas
 Maestro/Activity   activity log, live session data, permission rules
 Maestro/Layouts    saved window arrangements
 Maestro/System     CPU/RAM sampling
+Maestro/Account    Claude account (auth status, profile, sign in/out)
+Maestro/Sync       export of the usage figures to iCloud Drive for the iOS app
 Maestro/Views      SwiftUI views
+Shared             DashboardSnapshot (the exported file's format), used by both apps
+MaestroMobile      iPhone/iPad app
+scripts/demo       demo home (fake project, fake claude) used for the guide's screenshots
+docs/guide         the user guide's source (HTML + images); render.sh prints it to docs/Maestro-User-Guide.pdf
 ```
 
 Project: XcodeGen spec `project.yml` → `Maestro.xcodeproj` (generated, not in git), target and scheme `Maestro`,

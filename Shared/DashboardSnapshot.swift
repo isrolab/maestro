@@ -1,0 +1,129 @@
+import Foundation
+
+/// What a Mac running Maestro shares with the iPhone and iPad app: the usage bar's figures, written every
+/// minute to iCloud Drive › Maestro › <computer>.json. Compiled into both apps (Mac writes, iOS reads).
+/// Only figures and names: no code, prompts or conversations.
+struct DashboardSnapshot: Codable, Equatable {
+    static let currentVersion = 1
+    static let folderName = "Maestro"
+
+    var version = DashboardSnapshot.currentVersion
+    var generatedAt: Date
+    var computer: String
+
+    var account: Account?
+    /// Plan usage reported by Claude Code (the same for every computer of the account).
+    var planUpdatedAt: Date?
+    var week: Limit?
+    var session: Limit?
+    /// The current 5-hour window estimated from this Mac's activity, when the plan reports no session limit.
+    var sessionEstimate: SessionEstimate?
+    var forecast: Forecast?
+    var weekDays: [DayShare] = []
+
+    var workedToday: Double = 0
+    var waitedToday: Double = 0
+    var today: Tokens
+    var last5h: Tokens
+    var last7d: Tokens
+    var last30d: Tokens
+    var outputToday = 0
+    var cacheHitToday: Double = 0
+    var sessions = 0
+    var activeSessions24h = 0
+    var compactions7d = 0
+    var errors7d = 0
+    var errorsToday = 0
+    var topModels: [Named] = []
+    var topProjects: [Named] = []
+    var tokensPerDay: [DayTokens] = []
+    var system: System?
+    var instances: [Instance] = []
+
+    struct Account: Codable, Equatable {
+        var plan: String
+        var name: String
+        var email: String
+        var signedIn: Bool
+    }
+
+    struct Limit: Codable, Equatable {
+        var usedPercent: Double
+        var resetsAt: Date
+        var length: TimeInterval
+        var start: Date { resetsAt.addingTimeInterval(-length) }
+        func elapsedFraction(at now: Date = Date()) -> Double { min(1, max(0, now.timeIntervalSince(start) / length)) }
+        func hasReset(at now: Date = Date()) -> Bool { now >= resetsAt }
+    }
+
+    struct SessionEstimate: Codable, Equatable {
+        var start: Date
+        var end: Date
+        var tokens: Int
+        var calls: Int
+    }
+
+    struct Forecast: Codable, Equatable {
+        var ratePerHour: Double
+        var projectedAtReset: Double
+        var runsOutAt: Date?
+    }
+
+    struct DayShare: Codable, Equatable {
+        var day: Date
+        var percent: Double?
+        var estimated: Bool
+    }
+
+    struct Tokens: Codable, Equatable {
+        var tokens: Int
+        var calls: Int
+        static let zero = Tokens(tokens: 0, calls: 0)
+    }
+
+    struct Named: Codable, Equatable {
+        var name: String
+        var tokens: Double
+    }
+
+    struct DayTokens: Codable, Equatable {
+        var day: Date
+        var tokens: Int
+    }
+
+    struct System: Codable, Equatable {
+        var cpu: Double
+        var load1: Double
+        var cores: Int
+        var memory: Double
+        var usedMemory: UInt64
+        var physicalMemory: UInt64
+    }
+
+    struct Instance: Codable, Equatable {
+        var name: String
+        var status: String
+        var project: String
+        var since: Date
+        var tokens: Int
+    }
+
+    static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .iso8601
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return e
+    }()
+
+    static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }()
+
+    /// File name for a computer: its name with only safe characters.
+    static func fileName(for computer: String) -> String {
+        let safe = computer.map { $0.isLetter || $0.isNumber || $0 == "-" ? $0 : "-" }
+        return String(safe).trimmingCharacters(in: CharacterSet(charactersIn: "-")) + ".json"
+    }
+}

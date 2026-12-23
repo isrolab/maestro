@@ -3,6 +3,15 @@
 ## Unreleased
 
 ### Added
+- User guide (docs/Maestro-User-Guide.pdf) and a tooltip on every button, badge and figure.
+- Account: Settings › Account shows the signed-in Claude account (name, email, plan and tier, list price,
+  organisation, role, login expiry…), with Sign Out…, Switch Account… / Sign In… and claude.ai links; a summary line
+  at the top of the Usage panel; an Account section in the usage bar (plan, list price, name, email, login expiry)
+  and an Account submenu in its right-click menu (billing, usage limits, account details).
+- iPhone and iPad app: a dashboard of the usage figures, fed by a file each Mac writes to iCloud Drive › Maestro
+  every minute (Settings › iPhone & iPad). `scripts/build-ios.sh`.
+- Settings in tabs: General, Account, iPhone & iPad.
+- Launch options `--layout grid|tabs` and `--open-settings [tab]`.
 - Usage bar: a half-transparent, always-on-top strip with plan usage (5-hour session and week, pace, reset
   countdowns in hours, the week's 8 days), Claude worked / waited today across all sessions, token totals, the top 3
   models and projects, live CPU / RAM, and which computers the figures cover. One or two rows. Without a 5-hour
@@ -20,6 +29,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Narrow panes: the pane header's items, the shared-file badge, the context % and the Git panel's "no upstream"
+  wrapped onto several lines; they shorten or stay on one line now.
 - Turning "Track all sessions" on or off cleared every running instance's events file, so their status,
   notifications and permission logging stopped.
 - Git panel in a project that is a subfolder of a repository: paths were the repository's, so staging, diffs,

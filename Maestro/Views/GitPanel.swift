@@ -67,12 +67,12 @@ struct GitPanel: View {
                 .help("Current branch — choose another to switch")
                 if git.ahead > 0 { Text("↑\(git.ahead)").help("Commits not pushed yet") }
                 if git.behind > 0 { Text("↓\(git.behind)").foregroundStyle(.orange).help("Commits to pull") }
-                if git.upstream.isEmpty { Text("no upstream").font(.caption).foregroundStyle(.secondary) }
+                if git.upstream.isEmpty { Text("no upstream").font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize().help("This branch has no remote branch to push to or pull from") }
                 Spacer()
                 if git.isBusy { ProgressView().controlSize(.small) }
-                Button { git.fetch() } label: { Image(systemName: "arrow.clockwise") }.help("Fetch")
-                Button { git.pull() } label: { Image(systemName: "arrow.down") }.help("Pull (fast-forward only)")
-                Button { git.push() } label: { Image(systemName: "arrow.up") }.help("Push")
+                Button { git.fetch() } label: { Image(systemName: "arrow.clockwise") }.help("Fetch: download the remote's new commits without changing your files")
+                Button { git.pull() } label: { Image(systemName: "arrow.down") }.help("Pull: bring in the remote's commits (fast-forward only, never merges)")
+                Button { git.push() } label: { Image(systemName: "arrow.up") }.help("Push: send your commits to the remote")
             }
             .buttonStyle(.borderless)
             HStack(spacing: 10) {
@@ -100,11 +100,13 @@ struct GitPanel: View {
                     TextField("Commit message", text: $commitMessage, axis: .vertical)
                         .lineLimit(1...4)
                         .textFieldStyle(.roundedBorder)
+                        .help("Describe the change; the message is kept if the commit fails")
                     Button("Commit \(staged.count)") {
                         let message = commitMessage
                         Task { if await git.commit(message: message) { commitMessage = "" } }
                     }
                     .disabled(staged.isEmpty || commitMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .help("Commit the \(staged.count) staged file\(staged.count == 1 ? "" : "s") (stage files with ⊕ first)")
                 }
                 .padding(.vertical, 4)
             }
@@ -114,7 +116,11 @@ struct GitPanel: View {
                 Spacer()
                 if !git.changes.isEmpty {
                     Button("Stage all") { git.stageAll() }.buttonStyle(.link).font(.caption)
-                    if !staged.isEmpty { Button("Unstage all") { git.unstageAll() }.buttonStyle(.link).font(.caption) }
+                        .help("Stage every change in this project for the next commit")
+                    if !staged.isEmpty {
+                        Button("Unstage all") { git.unstageAll() }.buttonStyle(.link).font(.caption)
+                            .help("Take every file out of the next commit (your edits are kept)")
+                    }
                 }
             }
         }
@@ -232,7 +238,7 @@ struct DiffView: View {
             HStack {
                 Text("Diff").font(.caption.bold())
                 Spacer()
-                if let onClose { Button { onClose() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless) }
+                if let onClose { Button { onClose() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).help("Close the diff") }
             }
             .padding(.horizontal, 8).padding(.vertical, 4)
             Divider()

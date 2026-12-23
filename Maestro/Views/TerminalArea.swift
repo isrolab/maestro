@@ -16,12 +16,14 @@ struct TerminalArea: View {
                 HStack {
                     ForEach([1, 2, 4, 6], id: \.self) { n in
                         Button("Start \(n)") { for _ in 0..<n { model.newInstance(in: windowID) } }
+                            .help("Start \(n) Claude instance\(n == 1 ? "" : "s") in this project")
                     }
                 }
                 if !model.unplacedInstances.isEmpty {
                     Button("Bring \(model.unplacedInstances.count) running instance(s) here") {
                         for i in model.unplacedInstances { model.move(i, to: windowID) }
                     }
+                    .help("Instances whose window is closed or shows the dashboard: show them in this window")
                 }
             }
         } else if config.zoomed, let sel = list.first(where: { $0.id == config.selectedInstanceID }) {
@@ -92,6 +94,7 @@ private struct TabsLayout: View {
                             .background(inst.id == current.id ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
                         }
                         .buttonStyle(.plain)
+                        .help("\(inst.name): \(inst.status.label)" + (idx < 9 ? " (⌘\(idx + 1))" : ""))
                     }
                 }
                 .padding(6)
@@ -139,7 +142,9 @@ private struct PaneHeader: View {
         let usage = model.usage.totals(sessions: instance.sessionIDs)
         HStack(spacing: 8) {
             StatusDot(instance: instance)
-            Text(instance.name).font(.callout.weight(.semibold)).lineLimit(1)
+            // In a narrow pane the title, then the name, get truncated; the figures on the right never wrap.
+            Text(instance.name).font(.callout.weight(.semibold)).lineLimit(1).layoutPriority(1)
+                .frame(minWidth: 70, alignment: .leading)
             if let title = model.usage.title(session: instance.currentSessionID) {
                 Text(title).font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -147,8 +152,13 @@ private struct PaneHeader: View {
             let shared = model.conflicts(for: instance)
             if !shared.isEmpty {
                 Button { showConflicts.toggle() } label: {
-                    Label("\(shared.count) shared file\(shared.count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(.orange)
+                    ViewThatFits(in: .horizontal) {
+                        Label("\(shared.count) shared file\(shared.count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
+                            .lineLimit(1).fixedSize()
+                        Label("\(shared.count)", systemImage: "exclamationmark.triangle.fill")
+                            .lineLimit(1).fixedSize()
+                    }
+                    .font(.caption).foregroundStyle(.orange)
                 }
                 .buttonStyle(.borderless)
                 .help("Another instance changed the same file in the last 10 minutes")
@@ -156,22 +166,26 @@ private struct PaneHeader: View {
             }
             if instance.needsAttention, let msg = instance.lastMessage {
                 Text(msg).font(.caption).foregroundStyle(.orange).lineLimit(1)
+                    .help(msg)
             } else if instance.status == .waiting || instance.status == .idle {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
                     let t = ctx.date.timeIntervalSince(instance.statusSince)
                     Text("Waiting for you · \(Fmt.duration(t))").font(.caption.monospacedDigit())
                         .foregroundStyle(t > 600 ? .orange : .secondary)
+                        .lineLimit(1).fixedSize()
                 }
             } else {
-                Text(instance.status.label).font(.caption).foregroundStyle(.secondary)
+                Text(instance.status.label).font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
             }
             let lines = model.live.byID[instance.currentSessionID]
             if let lines, lines.linesAdded + lines.linesRemoved > 0 {
                 Text("+\(lines.linesAdded) −\(lines.linesRemoved)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .lineLimit(1).fixedSize()
                     .help("Lines added and removed by Claude in this session")
             }
             if usage.messages > 0 {
                 Text("\(Fmt.tokens(usage.tokens)) tok").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .lineLimit(1).fixedSize()
                     .help("Tokens used by this instance's sessions")
             }
             if let ctx = instance.contextPercent {
@@ -214,6 +228,7 @@ struct ContextGauge: View {
                 Text("⟲\(compactions)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
         }
+        .fixedSize()
         .help("Context window \(Int(percent))% full"
               + (percent >= 70 ? " — Claude Code compacts the conversation automatically when it's nearly full; /compact now lets you choose what to keep" : "")
               + (compactions > 0 ? "\nCompacted \(compactions) time\(compactions == 1 ? "" : "s") in this session" : ""))
@@ -239,6 +254,7 @@ private struct ConflictList: View {
                                 if let i = model.instances.first(where: { $0.id == other.id }) { model.focus(i) }
                             }
                             .buttonStyle(.link)
+                            .help("Go to \(other.name)")
                         }
                     }
                     .font(.caption)
@@ -280,6 +296,7 @@ struct InstanceMenu: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
+            .help("Rename, restart, move to another window, copy the session ID, reveal the folder, close")
     }
 }
 

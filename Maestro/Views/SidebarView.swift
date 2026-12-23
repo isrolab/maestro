@@ -30,11 +30,13 @@ struct SidebarView: View {
                         if !isDashboard {
                             Button("Bring all here") { for i in unplaced { model.move(i, to: windowID) } }
                                 .buttonStyle(.link)
+                                .help("Show these instances in this window")
                         }
                     }
                 }
             }
-            .listStyle(.sidebar)
+            // The sidebar style draws with window vibrancy, which snapshots can't capture (the list came out empty).
+            .modifier(SidebarListStyle())
             Divider()
             SidebarFooter()
         }
@@ -58,6 +60,7 @@ private struct InstanceRow: View {
             }
             Spacer(minLength: 0)
         }
+        .help("Click to go to \(instance.name); right-click to rename, move, restart or close")
         .contentShape(Rectangle())
         .onTapGesture {
             // An instance you can't see comes to this window, unless this one is a dashboard (no terminals).
@@ -121,5 +124,15 @@ private struct SidebarFooter: View {
         }
         .font(.caption.monospacedDigit())
         .padding(10)
+    }
+}
+
+private struct SidebarListStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        if LaunchOptions.isSnapshotting {
+            content.listStyle(.inset).scrollContentBackground(.hidden)
+        } else {
+            content.listStyle(.sidebar)
+        }
     }
 }

@@ -38,6 +38,9 @@ struct PlanUsageView: View {
                     Spacer()
                     Button(model.trackingAllSessions ? "Stop…" : "Track all sessions…") { model.toggleTrackAllSessions() }
                         .controlSize(.small)
+                        .help(model.trackingAllSessions
+                              ? "Stop reading plan usage from Claude Code sessions outside Maestro (restores your status line)"
+                              : "Also read plan usage from Claude Code sessions outside Maestro (edits your status line, with a backup)")
                 }
                 .font(.caption)
             }

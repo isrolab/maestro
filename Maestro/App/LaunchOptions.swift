@@ -4,7 +4,8 @@ import AppKit
 ///   open -a "Maestro" --args --project ~/Code/app --instances 4
 /// --project <path>     project folder for the first window
 /// --instances <n>      start n Claude instances there
-/// --panel git|files|usage, --role terminals|dashboard
+/// --panel git|files|activity|usage, --role terminals|dashboard, --layout grid|tabs
+/// --open-settings [general|account|devices]   open the Settings window too, on that tab (documentation screenshots)
 /// --claude-args "<args>" extra `claude` arguments for those instances only (shell syntax), e.g. for tests:
 ///                      --claude-args "--model haiku --permission-mode default 'Create hello.txt'"
 /// MAESTRO_SNAPSHOT_DIR=<dir> (env) writes a PNG of each window every few seconds (for debugging).
@@ -23,6 +24,8 @@ enum LaunchOptions {
             model.update(window) { $0.inspectorTab = tab; $0.showInspector = true }
         }
         if let r = value("--role"), let role = WindowRole(rawValue: r) { model.update(window) { $0.role = role } }
+        if let l = value("--layout"), let layout = PaneLayout(rawValue: l) { model.update(window) { $0.layout = layout } }
+
         let n = Int(value("--instances") ?? "0") ?? 0
         let claudeArgs = value("--claude-args") ?? ""
         for _ in 0..<n { model.newInstance(in: window, launchArgs: claudeArgs) }
@@ -45,6 +48,20 @@ enum LaunchOptions {
         NSGraphicsContext.restoreGraphicsState()
         return out
     }
+
+    /// `--open-settings`: true once, for the first window that asks (it opens Settings with `openSettings`;
+    /// the old `showSettingsWindow:` action does nothing since macOS 14).
+    @MainActor private static var openSettingsPending = CommandLine.arguments.contains("--open-settings")
+    @MainActor static func takeOpenSettings() -> Bool {
+        defer { openSettingsPending = false }
+        if openSettingsPending, let t = value("--open-settings"), SettingsTab(rawValue: t) != nil {
+            UserDefaults.standard.set(t, forKey: "settingsTab")
+        }
+        return openSettingsPending
+    }
+
+    /// True while writing debug snapshots (MAESTRO_SNAPSHOT_DIR).
+    static let isSnapshotting = ProcessInfo.processInfo.environment["MAESTRO_SNAPSHOT_DIR"] != nil
 
     @MainActor static func startSnapshots(model: AppModel) {
         guard let dir = ProcessInfo.processInfo.environment["MAESTRO_SNAPSHOT_DIR"] else { return }

@@ -54,6 +54,7 @@ final class AppModel {
     let live = LiveSessions()
     let system = SystemMonitor()
     let layouts = LayoutStore()
+    let account = ClaudeAccount()
     @ObservationIgnored var nsWindows: [UUID: NSWindow] = [:]
     @ObservationIgnored private var projects: [String: ProjectContext] = [:]
     @ObservationIgnored private var timer: Timer?
@@ -81,6 +82,8 @@ final class AppModel {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
         usage.start()
         system.start()
+        account.start()
+        DashboardExport.shared.start()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
             MainActor.assumeIsolated { AppModel.shared.tick() }
         }

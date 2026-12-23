@@ -19,6 +19,7 @@ struct ActivityPanel: View {
                         Text("All projects").tag(true)
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .help("This project: only instances in this folder. All projects: every instance")
 
                     conflictsSection
                     waitingSection(now: ctx.date)
