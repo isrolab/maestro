@@ -39,8 +39,9 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there). ⌘J goes to the next instance waiting for you. ⌘1…⌘9 focus panes.
 - ⋯ menu on a pane: rename, restart (resumes the same conversation, or starts fresh if nothing was said yet),
   move to another window or screen, copy the session ID, reveal the folder in Finder, close.
-- Instances you can't see (their window is closed, or it shows the dashboard) are listed in every sidebar under
-  "Not in a window", with a button to bring them into the current window.
+- Instances you can't see (their window is closed, or it shows the dashboard) are listed in the other windows'
+  sidebars under "Not in a window", with a button to bring them into the current window (a dashboard window
+  lists its own instances under "This window").
 - Quitting asks first; the conversations are resumed next launch (`claude --resume`), unless you turn that off in Settings.
 - The sidebar footer warns when RAM is nearly full or the machine is overloaded (1-minute load above 1.5 × cores)
   before you add more instances. The Usage panel shows each instance's CPU and RAM.

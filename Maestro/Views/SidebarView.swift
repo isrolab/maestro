@@ -6,8 +6,13 @@ struct SidebarView: View {
 
     var body: some View {
         let here = model.instances(in: windowID)
-        let elsewhere = model.instances.filter { $0.windowID != windowID && model.openWindows.contains($0.windowID ?? UUID()) }
-        let unplaced = model.unplacedInstances
+        // A dashboard window shows no terminals: its instances are listed under "This window" here, and under
+        // "Not in a window" in the other windows, where they can be brought back. Never both in one sidebar.
+        let isDashboard = model.config(windowID).role == .dashboard
+        let unplaced = model.unplacedInstances.filter { $0.windowID != windowID }
+        let elsewhere = model.instances.filter { i in
+            i.windowID != windowID && !unplaced.contains { $0.id == i.id }
+        }
         VStack(spacing: 0) {
             List {
                 Section("This window") {
@@ -21,12 +26,11 @@ struct SidebarView: View {
                 }
                 if !unplaced.isEmpty {
                     Section("Not in a window") {
-                        ForEach(unplaced) { inst in
-                            InstanceRow(instance: inst, windowID: windowID)
-                                .contextMenu { Button("Bring Here") { model.move(inst, to: windowID) } }
+                        ForEach(unplaced) { InstanceRow(instance: $0, windowID: windowID) }
+                        if !isDashboard {
+                            Button("Bring all here") { for i in unplaced { model.move(i, to: windowID) } }
+                                .buttonStyle(.link)
                         }
-                        Button("Bring all here") { for i in unplaced { model.move(i, to: windowID) } }
-                            .buttonStyle(.link)
                     }
                 }
             }
@@ -56,12 +60,15 @@ private struct InstanceRow: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            if instance.windowID == nil || !model.openWindows.contains(instance.windowID!) { model.move(instance, to: windowID) }
+            // An instance you can't see comes to this window, unless this one is a dashboard (no terminals).
+            let hidden = model.unplacedInstances.contains { $0.id == instance.id }
+            if hidden && model.config(windowID).role == .terminals { model.move(instance, to: windowID) }
             model.focus(instance)
         }
         .contextMenu {
             Button("Rename…") { renaming = true }
-            Button("Move Here") { model.move(instance, to: windowID) }.disabled(instance.windowID == windowID)
+            Button("Move Here") { model.move(instance, to: windowID) }
+                .disabled(instance.windowID == windowID || model.config(windowID).role == .dashboard)
             Button("Restart (Resume Conversation)") { model.restart(instance) }
             Divider()
             Button("Close Instance…", role: .destructive) { confirmClose = true }
