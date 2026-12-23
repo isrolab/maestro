@@ -28,6 +28,9 @@
 - A failed commit (hook, missing identity) cleared the commit message.
 - Push on a detached HEAD ran a broken command; it now says to switch to a branch.
 - Restart on an instance with no message yet tried to resume a conversation that doesn't exist.
+- An instance with no message yet lost its name when restarted or restored at launch (it got a new "folder #n").
+- A dashboard window's sidebar listed its instances twice ("This window" and "Not in a window") and offered
+  to "bring" them into itself, where they stay hidden.
 - Projects a window no longer shows kept being watched and polled with git every 15 s.
 - Usage stats were recomputed far too often (one cached entry shared by the bar and the panels, and a new
   version every 5 s even with nothing new).

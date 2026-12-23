@@ -93,14 +93,19 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   Afterwards remove the test's entries from `activity.json` and reset `instances.json`. A turn shows ~76k tokens
   even on Haiku: that is Claude Code's own context (system prompt, tools, CLAUDE.md), mostly cache reads.
 - Standalone checks: weekly forecast maths, permission-rule naming, LiveSessions reading real session files.
+- Fixes of the 2026-12-22 review, in the installed app (2026-12-23) on a test repo with a failing pre-commit
+  hook: Git panel on a repo subfolder lists only its files, folder-relative, with line counts; a failed commit
+  shows git's error and keeps the message; Restart before the first message starts Claude normally and keeps the
+  name; `--project` keeps the saved instances (in instances.json while running and after quitting; the next
+  normal launch resumes them); a dashboard window's instances appear once, under "Not in a window" elsewhere.
+  How: `--project <dir> --panel git` / `--role dashboard --instances 1`, a seeded `instances.json`, and the user
+  looking (snapshots don't capture the sidebar list; `screencapture` needs Screen Recording permission).
 - Debug run with simulated events: shared-file warnings, waiting timers, permission prompt rows, git line counts.
 
 ## Not yet verified with real use
 Permission prompts answered from Maestro ("Always allow…"), the Activity timeline with real instances,
 the pane-header context gauge / lines, layout presets across 3 screens.
-Fixes of the 2026-12-22 review, built but not exercised in the app: Git panel in a repo subfolder (the git
-commands themselves were checked on a test repo), dashboard instances under "Not in a window", Restart before
-the first message, `--project` keeping the saved instances, keeping the commit message after a failed commit.
+Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with git on a test repo, not in the panel.
 
 ## Conventions
 - Commit only when asked; one commit per feature/fix. The .xcodeproj and build/ stay out of git.
