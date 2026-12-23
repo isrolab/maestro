@@ -240,14 +240,16 @@ final class AppModel {
 
     @discardableResult
     /// `launchArgs`: extra `claude` arguments for this instance only, after the ones from Settings (see `--claude-args`).
-    func newInstance(in window: UUID, cwd: String? = nil, resume: SavedInstance? = nil, launchArgs: String = "") -> ClaudeInstance? {
+    /// `name`: keep an existing instance's name when it starts a new conversation (no transcript to resume yet).
+    func newInstance(in window: UUID, cwd: String? = nil, name: String? = nil, resume: SavedInstance? = nil,
+                     launchArgs: String = "") -> ClaudeInstance? {
         guard let dir = cwd ?? resume?.cwd ?? config(window).projectPath else {
             chooseProject(for: window)
             guard config(window).projectPath != nil else { return nil }
             return newInstance(in: window, launchArgs: launchArgs)
         }
         let n = (instances.filter { $0.cwd == dir }.count) + 1
-        let name = resume?.name ?? "\((dir as NSString).lastPathComponent) #\(n)"
+        let name = name ?? resume?.name ?? "\((dir as NSString).lastPathComponent) #\(n)"
         let inst = ClaudeInstance(id: resume?.id ?? UUID(), name: name, cwd: dir, windowID: window,
                                   resumeSessionID: resume?.sessionID,
                                   fontSize: CGFloat(fontSize),
@@ -285,7 +287,7 @@ final class AppModel {
         guard let w = inst.windowID else { return }
         // A conversation can only be resumed once Claude has saved it (after the first message).
         if UsageStore.transcriptExists(sessionID: saved.sessionID) { newInstance(in: w, resume: saved) }
-        else { newInstance(in: w, cwd: saved.cwd) }
+        else { newInstance(in: w, cwd: saved.cwd, name: saved.name) }
     }
 
     func focus(_ inst: ClaudeInstance) {
@@ -335,7 +337,7 @@ final class AppModel {
             let hasTranscript = UsageStore.transcriptExists(sessionID: s.sessionID)
             let window = s.windowID ?? openWindows.first ?? UUID()
             if hasTranscript { newInstance(in: window, resume: s) }
-            else { newInstance(in: window, cwd: s.cwd) }
+            else { newInstance(in: window, cwd: s.cwd, name: s.name) }
         }
     }
 
