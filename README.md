@@ -73,7 +73,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 **Usage bar (always on top)**
 - A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps, so your usage
   stays in sight wherever you work:
-  - the account: plan and list price, name, email, until when the login is valid;
+  - the account: plan badge and name, list price and until when the login is valid (email in the tooltip);
   - this 5-hour session and this week: % used, with a tick at how much of the window has passed (fill left of the
     tick = under pace), and each one's live reset countdown in hours (`72:24:14`). When your plan reports no
     5-hour limit, the session shows the current 5-hour window worked out from your activity (it starts at your
@@ -84,8 +84,8 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
   - Claude worked / waited for you today, across every session (from the transcripts: time spent on turns, and
     time between a reply and your next prompt in the same session);
   - tokens today / 5 h / 7 d / 30 d, output and cache hits, sessions, compactions, API errors;
-  - the top 3 models and projects (30 days);
-  - the Mac's CPU and RAM, live;
+  - this week's top model and project with their share of the week's tokens, and the next two;
+  - the Mac's CPU and RAM as two rings (% used, cores, memory size), live;
   - which computers the figures cover: plan % is account-wide (every computer and claude.ai), the rest comes
     from this Mac's transcripts.
 - Projects are grouped by the folder you started Claude in: work in `KNE/v2/services/bff` counts for KNE.

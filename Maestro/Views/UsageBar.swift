@@ -486,24 +486,29 @@ struct UsageBarView: View {
 
     // MARK: Account
 
-    /// Plan, list price, who is signed in and until when.
+    /// Plan badge and name; list price and login expiry on a small line. Email and details in the tooltip.
     private func account(_ i: ClaudeAccount.Info, now: Date) -> some View {
         let acc = model.account
         let expiresSoon = i.loginExpiresAt.map { $0.timeIntervalSince(now) < 3 * 86400 } ?? false
-        return VStack(alignment: .leading, spacing: 1) {
-            Text(i.loggedIn ? [acc.planLabel, acc.shortPrice].compactMap { $0 }.joined(separator: " · ") : "Account")
-                .font(.caption).foregroundStyle(.white.opacity(0.75))
-            Text(i.loggedIn ? (i.name.isEmpty ? i.email : i.name) : "Signed out")
-                .font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                .foregroundStyle(i.loggedIn ? Color.white : Color.orange)
-            Group {
-                if i.loggedIn, let d = i.loginExpiresAt {
-                    Text(i.email.isEmpty ? "" : i.email + " · ") + Text("login until ") + Text(d, format: .dateTime.day().month(.abbreviated))
-                } else {
-                    Text(i.loggedIn ? i.email : "right-click › Account")
+        var detail: [String] = []
+        if i.loggedIn {
+            if let p = acc.shortPrice { detail.append(p) }
+            if let d = i.loginExpiresAt { detail.append("login → " + d.formatted(.dateTime.day().month(.abbreviated))) }
+        } else {
+            detail.append("right-click › Account")
+        }
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Text(i.loggedIn ? acc.planLabel.uppercased() : "SIGNED OUT")
+                    .font(.system(size: 9, weight: .heavy))
+                    .padding(.horizontal, 5).padding(.vertical, 1.5)
+                    .background(Capsule().fill(i.loggedIn ? Color.purple : Color.orange))
+                if i.loggedIn {
+                    Text(i.name.isEmpty ? i.email : i.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 }
             }
-            .font(.caption2).foregroundStyle(expiresSoon ? Color.orange : Color.white.opacity(0.7))
+            Text(detail.joined(separator: " · ")).font(.caption2)
+                .foregroundStyle(expiresSoon ? Color.orange : Color.white.opacity(0.7))
         }
         .fixedSize()
         .help(accountHelp(i))
@@ -548,13 +553,15 @@ struct UsageBarView: View {
 
     private static let computerName = DashboardExport.computerName
 
+    /// CPU and RAM as two small rings (% inside), with the cores and the memory size under them.
     private var system: some View {
         let sys = model.system
-        return HStack(alignment: .center, spacing: 14) {
-            Metric(title: "CPU", value: Fmt.percent(sys.cpuFraction), detail: String(format: "load %.1f / %d", sys.load1, sys.cores),
-                   alert: sys.cpuFraction > 0.9)
-            Metric(title: "RAM", value: Fmt.percent(sys.memoryFraction),
-                   detail: "\(Fmt.bytes(sys.usedMemory)) of \(Fmt.bytes(sys.physicalMemory))", alert: sys.memoryFraction > 0.9)
+        return HStack(spacing: 8) {
+            SystemRing(fraction: sys.cpuFraction, label: "CPU · \(sys.cores) cores")
+                .help(String(format: "CPU: %.0f%% busy, load %.1f on %d cores.", sys.cpuFraction * 100, sys.load1, sys.cores))
+            SystemRing(fraction: sys.memoryFraction, label: "RAM · \(Fmt.bytes(sys.physicalMemory))")
+                .help("RAM: \(Fmt.bytes(sys.usedMemory)) used of \(Fmt.bytes(sys.physicalMemory)), "
+                      + "\(Fmt.bytes(sys.physicalMemory - min(sys.usedMemory, sys.physicalMemory))) free.")
         }
     }
 
@@ -577,11 +584,21 @@ struct UsageBarView: View {
 
     // MARK: Top models and projects
 
+    /// The top model and project of the current week (since the plan's weekly window started; the last 7 days
+    /// when there is no reading), with their share of the week's tokens, and the next two on a small line.
     private func top(_ st: UsageStats) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            TopList(title: "Models, 30 d", items: Array(st.byModel.prefix(3)))
-            TopList(title: "Projects, 30 d", items: Array(st.byProject.prefix(3)))
+        let week = model.plan.week.flatMap { $0.hasReset ? nil : $0 }
+        let since = week?.start ?? Date().addingTimeInterval(-7 * 86400)
+        let shares = model.usage.topShares(since: since)
+        let period = week != nil ? "this week" : "7 days"
+        return HStack(alignment: .top, spacing: 12) {
+            ShareList(title: "Model, \(period)", items: shares.models, total: shares.total)
+            ShareList(title: "Project, \(period)", items: shares.projects, total: shares.total)
         }
+        .help("Share of the tokens used \(week != nil ? "since your week started (" + since.formatted(.dateTime.weekday(.abbreviated).hour().minute()) + ")" : "in the last 7 days") "
+              + "on this Mac: \(Fmt.tokens(shares.total)) in all. "
+              + shares.models.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ") + "; "
+              + shares.projects.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ") + ".")
     }
 
     private func tint(_ percent: Double) -> Color {
@@ -629,25 +646,57 @@ private struct Metric: View {
     }
 }
 
-private struct TopList: View {
+/// The top item with its share, the next two on a small line.
+private struct ShareList: View {
     var title: String
     var items: [NamedValue]
+    var total: Int
+
+    private func share(_ v: Double) -> String {
+        guard total > 0 else { return "—" }
+        let p = v / Double(total) * 100
+        return p > 0 && p < 1 ? "<1%" : "\(Int(p.rounded()))%"
+    }
 
     var body: some View {
-        let maxV = items.map(\.value).max() ?? 1
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 1) {
             Text(title).font(.caption).foregroundStyle(.white.opacity(0.75))
-            ForEach(items) { item in
-                HStack(spacing: 5) {
-                    Text(item.name).font(.caption2).lineLimit(1).frame(width: 84, alignment: .leading)
-                    Capsule().fill(Color.accentColor)
-                        .frame(width: max(2, 46 * item.value / max(maxV, 1)), height: 4)
-                        .frame(width: 46, alignment: .leading)
-                    Text(Fmt.tokens(Int(item.value))).font(.caption2.monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.8))
+            if let first = items.first {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(first.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text(share(first.value)).font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
                 }
+                Text(items.dropFirst().prefix(2).map { "\($0.name) \(share($0.value))" }.joined(separator: " · "))
+                    .font(.caption2).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+            } else {
+                Text("—").font(.system(size: 13, weight: .semibold))
+                Text("no tokens yet").font(.caption2).foregroundStyle(.white.opacity(0.7))
             }
         }
+        .fixedSize()
+    }
+}
+
+/// A small ring gauge with the % inside and a label under it.
+private struct SystemRing: View {
+    var fraction: Double
+    var label: String
+
+    var body: some View {
+        let tint: Color = fraction > 0.9 ? .red : fraction > 0.7 ? .orange : .green
+        VStack(spacing: 1) {
+            ZStack {
+                Circle().stroke(.white.opacity(0.18), lineWidth: 3.5)
+                Circle().trim(from: 0, to: min(1, max(0.01, fraction)))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(Int((fraction * 100).rounded()))%")
+                    .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+            }
+            .frame(width: 32, height: 32)
+            Text(label).font(.system(size: 9)).foregroundStyle(.white.opacity(0.75))
+        }
+        .fixedSize()
     }
 }
 

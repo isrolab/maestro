@@ -82,6 +82,36 @@ struct UsageStats {
     var windowStart: Date?
 }
 
+/// A folder counts for the highest folder above it where you started sessions: work in
+/// KNE/v2/services/bff/src counts for KNE when KNE itself is a project.
+struct ProjectRoots {
+    private let roots: Set<String>
+    private var cache: [String: String] = [:]
+
+    init(_ snap: UsageSnapshot) { roots = Set(snap.sessions.values.map(\.project)) }
+
+    mutating func root(_ path: String) -> String {
+        if let r = cache[path] { return r }
+        var best = path
+        var dir = path
+        while true {
+            let parent = (dir as NSString).deletingLastPathComponent
+            if parent == dir || parent.isEmpty || parent == "/" { break }
+            if roots.contains(parent), parent != NSHomeDirectory() { best = parent }
+            dir = parent
+        }
+        cache[path] = best
+        return best
+    }
+}
+
+/// Tokens by model and by project over a period, for the usage bar's "this week" shares.
+struct TopShares {
+    var models: [NamedValue] = []
+    var projects: [NamedValue] = []
+    var total = 0
+}
+
 /// A record belongs to a project when it was made in the project's folder or in one of its subfolders
 /// (sessions started in KNE/v2/services/bff count for KNE). nil = every project.
 func inProject(_ path: String, _ project: String?) -> Bool {
@@ -90,6 +120,29 @@ func inProject(_ path: String, _ project: String?) -> Bool {
 }
 
 extension UsageStore {
+    /// Tokens by model and by project since `since` (all projects), sorted, with the period's total.
+    /// Cached per transcript version, start and minute.
+    func topShares(since: Date) -> TopShares {
+        let key = "\(version)|\(Int(since.timeIntervalSince1970))|\(Int(Date().timeIntervalSince1970 / 60))"
+        if let c = topSharesCache, c.key == key { return c.value }
+        var roots = ProjectRoots(snapshot)
+        var models: [String: Int] = [:], projects: [String: Int] = [:]
+        var total = 0
+        for r in snapshot.records[firstIndex(since: since)...] {
+            total += r.tokens
+            models[ModelNames.display(r.model), default: 0] += r.tokens
+            projects[roots.root(r.project), default: 0] += r.tokens
+        }
+        var t = TopShares(total: total)
+        t.models = models.map { NamedValue(name: $0.key, value: Double($0.value), count: $0.value) }
+            .sorted { $0.value > $1.value }
+        t.projects = projects.map { NamedValue(name: ($0.key as NSString).lastPathComponent, value: Double($0.value),
+                                               count: $0.value, key: $0.key) }
+            .sorted { $0.value > $1.value }
+        topSharesCache = (key, t)
+        return t
+    }
+
     func stats(project: String?) -> UsageStats {
         // One entry per project (the bar, each panel and the Activity panel ask for different ones),
         // recomputed when new transcript lines arrive or the minute changes.
@@ -116,23 +169,8 @@ extension UsageStore {
         var displayNames: [String: String] = [:]
         var families = Set<ModelFamily>()
         var recentTimes: [Date] = []
-        // A folder counts for the highest folder above it where you started sessions: work in
-        // KNE/v2/services/bff/src counts for KNE when KNE itself is a project.
-        let roots = Set(snap.sessions.values.map(\.project))
-        var rootCache: [String: String] = [:]
-        func projectRoot(_ path: String) -> String {
-            if let r = rootCache[path] { return r }
-            var best = path
-            var dir = path
-            while true {
-                let parent = (dir as NSString).deletingLastPathComponent
-                if parent == dir || parent.isEmpty || parent == "/" { break }
-                if roots.contains(parent), parent != NSHomeDirectory() { best = parent }
-                dir = parent
-            }
-            rootCache[path] = best
-            return best
-        }
+        var roots = ProjectRoots(snap)
+        func projectRoot(_ path: String) -> String { roots.root(path) }
 
         // Records are sorted by time: start at 30 days ago.
         var lo = 0, hi = snap.records.count

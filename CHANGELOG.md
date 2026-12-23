@@ -21,6 +21,9 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- Usage bar, more compact: the account is a plan badge with your name and one small line; CPU and RAM are two
+  rings with the cores and memory size; models and projects show this week's top one with its share of the
+  week's tokens and the next two (instead of 3 rows of 30-day token bars).
 - Usage bar: the session and the week can be shown or hidden separately (they were one "Plan Usage" switch).
 - Tokens by project: subfolders count for the project above them where you started sessions
   (KNE/v2/services/bff → KNE). "This project" in the Usage panel includes its subfolders too.

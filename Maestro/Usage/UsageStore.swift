@@ -103,6 +103,7 @@ final class UsageStore {
     private(set) var version = 0
     @ObservationIgnored private let scanner = TranscriptScanner()
     @ObservationIgnored var statsCache: [String: UsageStats] = [:]
+    @ObservationIgnored var topSharesCache: (key: String, value: TopShares)?
     @ObservationIgnored private var timer: Timer?
 
     func start() {
