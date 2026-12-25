@@ -73,6 +73,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   `context_window.used_percentage`, `cost.total_lines_added/removed` (cumulative per session), `session_id`.
   Saved to `<events>.status`, `global-status.json` (sessions outside the app) and `sessions/<id>.json`.
   The user's plan (Ultra) only reports `seven_day` (no `five_hour`); see the session estimate above.
+  Idle sessions keep re-sending the `rate_limits` they last got, with a new timestamp: within one window (same
+  `resets_at`) a lower `used_percentage` is stale. `PlanUsage.newer` keeps the higher one, and
+  `PlanHistory.readings` takes a running maximum (old files hold stale readings).
 - **Transcripts** `~/.claude/projects/**/*.jsonl`: assistant `usage`, system `turn_duration`, `compact_boundary`,
   assistant `isApiErrorMessage` + `error`, `ai-title` (session titles), assistant `tool_use` blocks (tool calls;
   `file_path` / `notebook_path` for files edited and who edited them). Scanned incrementally by `UsageStore`.

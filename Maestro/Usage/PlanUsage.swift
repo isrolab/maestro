@@ -49,13 +49,22 @@ final class PlanUsage {
         let s = window("five_hour", length: 5 * 3600)
         let w = window("seven_day", length: 7 * 86400)
         guard s != nil || w != nil else { return false }
-        session = s ?? session
-        week = w ?? week
+        session = Self.newer(s, than: session)
+        week = Self.newer(w, than: week)
         updatedAt = time
         if let week { history.add(week: week, at: time) }
         if let data = try? JSONEncoder().encode(Stored(session: session, week: week, updatedAt: updatedAt)) {
             UserDefaults.standard.set(data, forKey: "planUsage")
         }
         return true
+    }
+
+    /// Within one window (same reset time) usage only goes up. An idle session keeps sending the % it last got
+    /// from the server, so a lower figure for the same window is stale: keep the higher one.
+    static func newer(_ new: LimitWindow?, than old: LimitWindow?) -> LimitWindow? {
+        guard let new else { return old }
+        guard let old, abs(old.resetsAt.timeIntervalSince(new.resetsAt)) < 120, new.usedPercent < old.usedPercent
+        else { return new }
+        return old
     }
 }

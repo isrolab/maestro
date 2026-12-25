@@ -33,6 +33,9 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Plan usage jumping down and back up (e.g. today's share of the week showing 2%, then 8%): idle Claude Code
+  sessions keep sending the % they last got, and Maestro took each one as the latest. Within one window usage now
+  only goes up; stale readings already saved in `plan-history.json` are ignored too.
 - Narrow panes: the pane header's items, the shared-file badge, the context % and the Git panel's "no upstream"
   wrapped onto several lines; they shorten or stay on one line now.
 - Turning "Track all sessions" on or off cleared every running instance's events file, so their status,
