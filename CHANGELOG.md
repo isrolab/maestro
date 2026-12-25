@@ -11,8 +11,6 @@
 - iPhone and iPad app: a dashboard of the usage figures, fed by a file each Mac writes to iCloud Drive › Maestro
   every minute (Settings › iPhone & iPad). `scripts/build-ios.sh`.
 - Settings in tabs: General, Account, iPhone & iPad.
-- Usage bar: the week's first and last days, both partial (the week runs 7 × 24 h from the hour it started), are
-  labelled with that hour ("Fr 11→" … "→11 Fr"), so the two Fridays no longer look like a mistake.
 - Launch options `--layout grid|tabs` and `--open-settings [tab]`.
 - Usage bar: a half-transparent, always-on-top strip with plan usage (5-hour session and week, pace, reset
   countdowns in hours, the week's 8 days), Claude worked / waited today across all sessions, token totals, the top 3
