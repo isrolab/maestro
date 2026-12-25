@@ -46,23 +46,28 @@ enum Git {
         }
     }
 
+    /// Commands that talk to a remote or run hooks get more time than local reads.
+    static func timeout(for args: [String]) -> TimeInterval {
+        ["fetch", "pull", "push", "commit", "clone"].contains(args.first ?? "") ? 120 : 30
+    }
+
+    /// `diff` and `show` never run external diff drivers or text converters configured in the repository
+    /// (a cloned repo's .git/config or .gitattributes could point them at any program), and no git command
+    /// starts a filesystem monitor.
+    static func arguments(_ args: [String], in dir: String) -> [String] {
+        var a = args
+        if let first = a.first, first == "diff" || first == "show" {
+            a.insert(contentsOf: ["--no-ext-diff", "--no-textconv"], at: 1)
+        }
+        return ["-C", dir, "-c", "core.quotepath=off", "-c", "color.ui=false", "-c", "core.fsmonitor=false"] + a
+    }
+
     static func runSync(_ args: [String], in dir: String) -> (out: String, err: String, code: Int32) {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        p.arguments = ["-C", dir, "-c", "core.quotepath=off", "-c", "color.ui=false"] + args
         var env = ProcessInfo.processInfo.environment
         env["GIT_TERMINAL_PROMPT"] = "0"
         env["GIT_OPTIONAL_LOCKS"] = "0"     // read commands don't take the index lock
-        p.environment = env
-        let out = Pipe(), err = Pipe()
-        p.standardOutput = out
-        p.standardError = err
-        do { try p.run() } catch { return ("", error.localizedDescription, -1) }
-        // Read before waiting so large outputs don't block the pipe.
-        let o = out.fileHandleForReading.readDataToEndOfFile()
-        let e = err.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        return (String(decoding: o, as: UTF8.self), String(decoding: e, as: UTF8.self), p.terminationStatus)
+        let r = Shell.run(executable: "/usr/bin/git", args: arguments(args, in: dir), env: env, timeout: timeout(for: args))
+        return (r.out, r.err, r.timedOut ? -2 : r.status)
     }
 }
 
@@ -117,7 +122,8 @@ final class GitModel {
                                  "--pretty=format:%H%x1f%h%x1f%an%x1f%ad%x1f%D%x1f%s%x1e"], in: root)
         let (u, s, b, l) = await (unstagedNum, stagedNum, br, log)
 
-        parseStatus(status.out, unstaged: parseNumstat(u.out), staged: parseNumstat(s.out))
+        let st = Self.parseStatus(status.out, prefix: prefix, unstaged: Self.parseNumstat(u.out), staged: Self.parseNumstat(s.out))
+        branch = st.branch; upstream = st.upstream; ahead = st.ahead; behind = st.behind; changes = st.changes
         branches = b.out.split(separator: "\n").map { line in
             let f = line.split(separator: "\u{1f}", omittingEmptySubsequences: false).map(String.init)
             return GitBranch(name: f[safe: 0] ?? "", upstream: f[safe: 1] ?? "", track: f[safe: 2] ?? "",
@@ -131,21 +137,22 @@ final class GitModel {
         lastRefresh = Date()
     }
 
-    private func parseNumstat(_ s: String) -> [String: (Int?, Int?)] {
+    nonisolated static func parseNumstat(_ s: String) -> [String: (Int?, Int?)] {
         var m: [String: (Int?, Int?)] = [:]
         for line in s.split(separator: "\n") {
             let f = line.split(separator: "\t", maxSplits: 2).map(String.init)
             guard f.count == 3 else { continue }
             var path = f[2]
-            if let r = path.range(of: " => ") { path = renamedTarget(path, arrow: r) }
+            if path.contains(" => ") { path = renamedTarget(path) }
             m[path] = (Int(f[0]), Int(f[1]))
         }
         return m
     }
 
-    private func renamedTarget(_ p: String, arrow: Range<String.Index>) -> String {
-        // "dir/{old => new}/x" or "old => new"
-        if let open = p.firstIndex(of: "{"), let close = p.firstIndex(of: "}") {
+    /// The new path of a numstat rename: "dir/{old => new}/x" or "old => new".
+    nonisolated static func renamedTarget(_ p: String) -> String {
+        guard let arrow = p.range(of: " => ") else { return p }
+        if let open = p.firstIndex(of: "{"), let close = p.firstIndex(of: "}"), open < close {
             let prefix = p[..<open], suffix = p[p.index(after: close)...]
             let inner = p[p.index(after: open)..<close]
             let new = inner.components(separatedBy: " => ").last ?? ""
@@ -154,54 +161,64 @@ final class GitModel {
         return String(p[arrow.upperBound...])
     }
 
-    private func parseStatus(_ s: String, unstaged: [String: (Int?, Int?)], staged: [String: (Int?, Int?)]) {
-        var list: [GitFileChange] = []
+    /// What `git status --porcelain=v1 -b` says, paths relative to the project folder.
+    struct Status: Equatable {
+        var branch = ""
+        var upstream = ""
+        var ahead = 0
+        var behind = 0
+        var changes: [GitFileChange] = []
+    }
+
+    /// `prefix`: the project's folder inside the repository ("" at the top), removed from the paths.
+    nonisolated static func parseStatus(_ s: String, prefix: String, unstaged: [String: (Int?, Int?)],
+                                        staged: [String: (Int?, Int?)]) -> Status {
+        var st = Status()
         for line in s.split(separator: "\n").map(String.init) {
             if line.hasPrefix("## ") {
-                parseBranchLine(String(line.dropFirst(3)))
+                parseBranchLine(String(line.dropFirst(3)), into: &st)
                 continue
             }
             guard line.count > 3 else { continue }
             let x = line[line.startIndex], y = line[line.index(after: line.startIndex)]
             var path = String(line.dropFirst(3))
             if let r = path.range(of: " -> ") { path = String(path[r.upperBound...]) }
-            if path.hasPrefix("\""), path.hasSuffix("\"") { path = String(path.dropFirst().dropLast()) }
+            if path.hasPrefix("\""), path.hasSuffix("\""), path.count >= 2 { path = String(path.dropFirst().dropLast()) }
             if !prefix.isEmpty, path.hasPrefix(prefix) { path = String(path.dropFirst(prefix.count)) }
             if x == "?" {
-                list.append(GitFileChange(path: path, code: "?", staged: false))
+                st.changes.append(GitFileChange(path: path, code: "?", staged: false))
                 continue
             }
             if x != " " {
                 let n = staged[path]
-                list.append(GitFileChange(path: path, code: String(x), staged: true, added: n?.0, removed: n?.1))
+                st.changes.append(GitFileChange(path: path, code: String(x), staged: true, added: n?.0, removed: n?.1))
             }
             if y != " " {
                 let n = unstaged[path]
-                list.append(GitFileChange(path: path, code: String(y), staged: false, added: n?.0, removed: n?.1))
+                st.changes.append(GitFileChange(path: path, code: String(y), staged: false, added: n?.0, removed: n?.1))
             }
         }
-        changes = list
+        return st
     }
 
-    private func parseBranchLine(_ s: String) {
+    nonisolated private static func parseBranchLine(_ s: String, into st: inout Status) {
         // "main...origin/main [ahead 1, behind 2]" or "No commits yet on main" or "HEAD (no branch)"
         var head = s
-        ahead = 0; behind = 0; upstream = ""
         if let b = head.range(of: " [") {
             let track = head[b.upperBound...].dropLast()
             for part in track.split(separator: ",") {
                 let t = part.trimmingCharacters(in: .whitespaces)
-                if t.hasPrefix("ahead ") { ahead = Int(t.dropFirst(6)) ?? 0 }
-                if t.hasPrefix("behind ") { behind = Int(t.dropFirst(7)) ?? 0 }
+                if t.hasPrefix("ahead ") { st.ahead = Int(t.dropFirst(6)) ?? 0 }
+                if t.hasPrefix("behind ") { st.behind = Int(t.dropFirst(7)) ?? 0 }
             }
             head = String(head[..<b.lowerBound])
         }
         if let dots = head.range(of: "...") {
-            upstream = String(head[dots.upperBound...])
+            st.upstream = String(head[dots.upperBound...])
             head = String(head[..<dots.lowerBound])
         }
         if head.hasPrefix("No commits yet on ") { head = String(head.dropFirst(18)) }
-        branch = head
+        st.branch = head
     }
 
     // MARK: Details
@@ -209,20 +226,33 @@ final class GitModel {
     func diff(for change: GitFileChange) async -> String {
         if change.code == "?" {
             let url = URL(fileURLWithPath: root).appendingPathComponent(change.path)
-            var isDir: ObjCBool = false
-            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
-                return "New folder (untracked): \(change.path)"
-            }
-            let text = (try? String(contentsOf: url, encoding: .utf8)) ?? "(binary or unreadable file)"
-            return "New file (untracked)\n" + text.split(separator: "\n", omittingEmptySubsequences: false).map { "+" + $0 }.joined(separator: "\n")
+            return await Task.detached(priority: .userInitiated) { Self.untrackedPreview(url, path: change.path) }.value
         }
         let args = change.staged ? ["diff", "--cached", "--", change.path] : ["diff", "--", change.path]
         return await Git.run(args, in: root).out
     }
 
+    /// An untracked file shown as all added lines: at most 256 KB of it, and no content for binary files.
+    nonisolated static func untrackedPreview(_ url: URL, path: String, limit: Int = 256 * 1024) -> String {
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
+            return "New folder (untracked): \(path)"
+        }
+        guard let h = try? FileHandle(forReadingFrom: url) else { return "New file (untracked)\n(unreadable file)" }
+        defer { try? h.close() }
+        let data = (try? h.read(upToCount: limit + 1)) ?? Data()
+        if data.contains(0) { return "New file (untracked)\n(binary file, not shown)" }
+        let truncated = data.count > limit
+        var text = String(decoding: data.prefix(limit), as: UTF8.self)
+        if truncated, let lastNL = text.lastIndex(of: "\n") { text = String(text[..<lastNL]) }
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { "+" + $0 }
+        if truncated { lines.append("… (only the first \(limit / 1024) KB are shown)") }
+        return "New file (untracked)\n" + lines.joined(separator: "\n")
+    }
+
     func files(of commit: GitCommit) async -> [GitCommitFile] {
         let r = await Git.run(["show", "--numstat", "--format=", commit.hash], in: root)
-        return parseNumstat(r.out).map { GitCommitFile(path: $0.key, added: $0.value.0, removed: $0.value.1) }
+        return Self.parseNumstat(r.out).map { GitCommitFile(path: $0.key, added: $0.value.0, removed: $0.value.1) }
             .sorted { $0.path < $1.path }
     }
 

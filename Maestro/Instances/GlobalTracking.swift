@@ -18,34 +18,44 @@ enum GlobalTracking {
     }
 
     /// The statusLine you had before enabling, if any.
-    static var savedOriginal: [String: Any]? {
-        guard let data = try? Data(contentsOf: AppPaths.originalStatusLine) else { return nil }
-        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-    }
+    static var savedOriginal: [String: Any]? { readJSONObject(AppPaths.originalStatusLine) }
 
+    /// The file actually written: settings.json may be a symlink (e.g. into a dotfiles repository), and an atomic
+    /// write to the link itself would replace it with a plain file.
+    private static var targetURL: URL { settingsURL.resolvingSymlinksInPath() }
+    private static var backupURL: URL { settingsURL.deletingLastPathComponent().appendingPathComponent("settings.json.maestro-backup") }
+    /// The settings as they were the first time Maestro changed them; never overwritten.
+    private static var firstBackupURL: URL { settingsURL.deletingLastPathComponent().appendingPathComponent("settings.json.maestro-backup.orig") }
+
+    /// [:] when the file doesn't exist; nil when it isn't a JSON object (then it is never changed).
     private static func readSettings() -> [String: Any]? {
-        guard let data = try? Data(contentsOf: settingsURL) else { return [:] }
-        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        guard let data = try? Data(contentsOf: targetURL) else { return [:] }
+        return readJSONObject(data)
     }
 
+    /// Copies the current settings to the rolling backup (and, the first time, to the one that is kept).
+    private static func backUp() throws {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: targetURL.path) else { return }
+        if !fm.fileExists(atPath: firstBackupURL.path) { try fm.copyItem(at: targetURL, to: firstBackupURL) }
+        try? fm.removeItem(at: backupURL)
+        try fm.copyItem(at: targetURL, to: backupURL)
+    }
+
+    /// Writes atomically to the symlink's target, keeping the file's permissions.
     private static func write(_ obj: [String: Any]) throws {
         let data = try JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try data.write(to: settingsURL, options: .atomic)
+        try data.writeAtomically(to: targetURL, permissions: 0o600)
     }
 
     static func enable() throws {
         guard var obj = readSettings() else { throw err("~/.claude/settings.json isn't valid JSON; not changing it.") }
-        // Backup once per change.
-        let fm = FileManager.default
-        if fm.fileExists(atPath: settingsURL.path) {
-            let backup = settingsURL.deletingLastPathComponent().appendingPathComponent("settings.json.maestro-backup")
-            try? fm.removeItem(at: backup)
-            try fm.copyItem(at: settingsURL, to: backup)
-        }
+        try backUp()
         if let current = obj["statusLine"] as? [String: Any],
            !isOurs(current["command"] as? String ?? "") {
             let data = try JSONSerialization.data(withJSONObject: current)
-            try data.write(to: AppPaths.originalStatusLine)
+            try FileManager.default.createDirectory(at: AppPaths.support, withIntermediateDirectories: true)
+            try data.write(to: AppPaths.originalStatusLine, options: .atomic)
         }
         obj["statusLine"] = ["type": "command", "command": shellQuote(AppPaths.statusLineScript.path)]
         try write(obj)
@@ -59,15 +69,25 @@ enum GlobalTracking {
         guard sl["command"] as? String != wanted else { return }
         sl["command"] = wanted
         obj["statusLine"] = sl
-        let backup = settingsURL.deletingLastPathComponent().appendingPathComponent("settings.json.maestro-backup")
-        try? FileManager.default.removeItem(at: backup)
-        try? FileManager.default.copyItem(at: settingsURL, to: backup)
+        guard (try? backUp()) != nil else { return }
         try? write(obj)
     }
 
     static func disable() throws {
         guard var obj = readSettings() else { throw err("~/.claude/settings.json isn't valid JSON; not changing it.") }
-        if let original = savedOriginal { obj["statusLine"] = original } else { obj.removeValue(forKey: "statusLine") }
+        if let original = savedOriginal {
+            obj["statusLine"] = original
+        } else if let c = (obj["statusLine"] as? [String: Any])?["command"] as? String, isOurs(c) {
+            // Ours, and you had none before: remove it.
+            obj.removeValue(forKey: "statusLine")
+        } else {
+            // Not ours (you changed it since) and nothing saved: leave your status line alone.
+            NSLog("Maestro: tracking off; the statusLine in settings.json isn't Maestro's, left unchanged")
+            try? FileManager.default.removeItem(at: AppPaths.originalStatusLine)
+            HookSetup.install()
+            return
+        }
+        try backUp()
         try write(obj)
         try? FileManager.default.removeItem(at: AppPaths.originalStatusLine)
         HookSetup.install()
@@ -106,8 +126,7 @@ enum GlobalTracking {
     }
 
     private static func savedOriginalNote() -> String {
-        guard let obj = try? JSONSerialization.jsonObject(with: (try? Data(contentsOf: settingsURL)) ?? Data()) as? [String: Any],
-              obj["statusLine"] != nil else { return "" }
+        guard let obj = readSettings(), obj["statusLine"] != nil else { return "" }
         return "Your current status line keeps showing (Maestro runs it after saving the data). "
     }
 }

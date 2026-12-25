@@ -32,8 +32,19 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   `repointIfChanged()` rewrites it at launch when the script path changed (backup first). Rename scripts freely.
 - The name "Conductor" was rejected: an existing Mac app (conductor.build) does the same job.
 - "Track all sessions" (`GlobalTracking`) edits `~/.claude/settings.json` statusLine (backup:
-  `settings.json.maestro-backup`, original kept in `original-statusline.json`). Our statusline script always
+  `settings.json.maestro-backup` before each change, plus `settings.json.maestro-backup.orig` written once and never
+  overwritten; original kept in `original-statusline.json`). It writes to the symlink's target (dotfiles) and keeps
+  the file's permissions; `disable()` only removes a statusLine that is ours. Our statusline script always
   chains to the user's original command. Honour `CLAUDE_CONFIG_DIR`.
+- Processes: `Shell.run` (Maestro/System/Shell.swift) drains stdout and stderr concurrently, closes stdin and
+  stops the process after a timeout. Git uses it (30 s, 120 s for fetch/pull/push/commit, always
+  `-c core.fsmonitor=false`, `diff`/`show` with `--no-ext-diff --no-textconv`: a cloned repo's config must not run
+  programs); `ClaudeAccount` runs `claude auth …` through `$SHELL -l -i -c` (PATH from .zshrc), 20 s.
+- "Always allow…" rules (`PermissionRules.describe`): a prefix rule `Bash(git push:*)` only for a single plain
+  command; any shell operator (`; | & || ` `` ` `` `$(` redirections), several `&&` commands or an interpreter/wrapper
+  (`interpreters`: sh, env, xargs, sudo, python, node, ssh, find, npx…) gives the exact `Bash(<command>)`. File
+  tools give `Edit(/**)` / `Read(/**)` (`/` = the project, where settings.local.json is) or `Edit(//abs/path)`
+  for a file outside it.
 
 - Usage bar (`Views/UsageBar.swift`): an `NSPanel` (level `.statusBar`, all Spaces, full-screen auxiliary,
   never key). Sizing, learned the hard way (2026-12-22):
@@ -69,6 +80,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 ## Where the data comes from
 - **Hooks** (per instance, via `claude --settings maestro-settings.json`): SessionStart, UserPromptSubmit, Pre/PostToolUse,
   Notification, PermissionRequest, Stop, SubagentStart, SessionEnd → appended to `$MAESTRO_EVENTS`; polled every 0.5 s.
+  The hook script drops `tool_response` (sed cut at the first `,"tool_response":`, which can only be the key since
+  quotes inside JSON strings are escaped; it comes after `tool_input`) and appends under a `mkdir` lock
+  (`<events>.lock`), one `printf` per line. The app reads `hook_event_name`, `session_id` (must match
+  `ClaudeInstance.isValidSessionID`), `tool_name`, `tool_input`, `message`, `notification_type`.
 - **Status line stdin** (single-line JSON): `rate_limits.five_hour/seven_day {used_percentage, resets_at}`,
   `context_window.used_percentage`, `cost.total_lines_added/removed` (cumulative per session), `session_id`.
   Saved to `<events>.status`, `global-status.json` (sessions outside the app) and `sessions/<id>.json`.

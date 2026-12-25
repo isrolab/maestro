@@ -33,6 +33,26 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Security: "Always allow…" no longer suggests a prefix rule that would allow far more than the request: a command
+  with `;`, `|`, `&`, `||`, backticks, `$(…)` or a redirection, several chained commands, or a program that runs
+  other code (`sh`, `bash`, `env`, `xargs`, `sudo`, `python`, `node`, `ssh`, `osascript`, `find`, `npx`…) gets a
+  rule for that exact command. File rules cover the project only (`Edit(/**)`, `Read(/**)`; a file outside it gets
+  its own `Edit(//path)` rule) instead of every file on the Mac.
+- Security: git never runs a repository's external diff driver, text converter or filesystem monitor
+  (`--no-ext-diff --no-textconv`, `core.fsmonitor=false`): opening a cloned repository's Git panel can't run its
+  programs.
+- Git commands can't hang the app's background work any more: output is read while the command runs (a diff over
+  64 KB used to block git forever) and a command is stopped after 30 s (120 s for fetch, pull, push and commit).
+  An untracked file's preview is read in the background, shows at most 256 KB and says when a file is binary.
+- Account: `claude auth status` runs through your interactive login shell (so a PATH set in `.zshrc` finds
+  `claude`), with stdin closed and a 20 s limit; a hung shell no longer leaves the account "loading" forever.
+- "Track all sessions": `~/.claude/settings.json` keeps its permissions and, when it is a symlink (dotfiles), the
+  link (its target is written); the first version Maestro changed is kept once as
+  `settings.json.maestro-backup.orig`; turning tracking off never deletes a status line that isn't Maestro's.
+- Hook events: the tool's output (`tool_response`: file contents, command output) is no longer copied into the
+  events file, and parallel hooks append their lines one at a time (big payloads could interleave).
+- A saved or reported session id is used only when it looks like one (letters, digits, dashes) and is quoted in
+  the `claude --resume` command line.
 - Plan usage jumping down and back up (e.g. today's share of the week showing 2%, then 8%): idle Claude Code
   sessions keep sending the % they last got, and Maestro took each one as the latest. Within one window usage now
   only goes up; stale readings already saved in `plan-history.json` are ignored too.

@@ -73,6 +73,8 @@ final class ClaudeInstance: Identifiable {
         self.name = name
         self.cwd = cwd
         self.windowID = windowID
+        // A resumed id goes into a shell command line: anything but letters, digits and dashes starts a new session.
+        let resumeSessionID = resumeSessionID.flatMap { Self.isValidSessionID($0) ? $0 : nil }
         let session = resumeSessionID ?? UUID().uuidString.lowercased()
         self.sessionIDs = [session]
         self.sessionStarts[session] = Date()
@@ -91,7 +93,7 @@ final class ClaudeInstance: Identifiable {
         eventsOffset = 0
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         var claude = "claude "
-        claude += resume ? "--resume \(currentSessionID)" : "--session-id \(currentSessionID)"
+        claude += (resume ? "--resume " : "--session-id ") + shellQuote(currentSessionID)
         claude += " --settings \(shellQuote(AppPaths.hookSettings.path))"
         if !extraArgs.trimmingCharacters(in: .whitespaces).isEmpty { claude += " " + extraArgs }
         // Run claude through a login shell so PATH etc. match your Terminal,
@@ -124,8 +126,11 @@ final class ClaudeInstance: Identifiable {
         if needsAttention { needsAttention = false }
     }
 
-    /// Type text into the terminal, as if from the keyboard.
-    func send(_ text: String) { terminal.send(txt: text) }
+    /// Claude Code session ids are UUIDs: letters, digits and dashes only (they are used in shell commands and
+    /// file names).
+    nonisolated static func isValidSessionID(_ s: String) -> Bool {
+        !s.isEmpty && s.count <= 64 && s.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
+    }
 
     // MARK: Hook events
 
@@ -161,7 +166,7 @@ final class ClaudeInstance: Identifiable {
     }
 
     private func handle(event: String, payload: [String: Any]) {
-        if let sid = payload["session_id"] as? String, !sid.isEmpty, sid != currentSessionID {
+        if let sid = payload["session_id"] as? String, Self.isValidSessionID(sid), sid != currentSessionID {
             let previous = currentSessionID
             sessionIDs.removeAll { $0 == sid }
             sessionIDs.append(sid)

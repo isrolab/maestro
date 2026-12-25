@@ -52,7 +52,20 @@ enum HookSetup {
         #!/bin/sh
         # Maestro: report a Claude Code hook event to the app. Never blocks Claude.
         [ -n "$MAESTRO_EVENTS" ] || { cat >/dev/null; exit 0; }
-        { tr -d '\\n'; echo; } >> "$MAESTRO_EVENTS" 2>/dev/null
+        # One line per event. The tool's output (tool_response: file contents, command output…) is dropped: the
+        # app only reads the event name, session id, tool name and input, and notification text. Inside JSON
+        # strings quotes are escaped, so `,"tool_response":` only matches the key itself (written after tool_input).
+        line=$(tr -d '\\n' | sed 's/,"tool_response":.*$/}/')
+        [ -n "$line" ] || exit 0
+        # Parallel hooks of one instance append to the same file: one at a time, so lines never interleave.
+        lock="$MAESTRO_EVENTS.lock"
+        i=0
+        while ! mkdir "$lock" 2>/dev/null; do
+          i=$((i + 1)); [ "$i" -gt 100 ] && break    # a stale lock (killed hook): go on after ~2 s
+          sleep 0.02
+        done
+        printf '%s\\n' "$line" >> "$MAESTRO_EVENTS" 2>/dev/null
+        rmdir "$lock" 2>/dev/null
         exit 0
 
         """
@@ -93,7 +106,7 @@ enum HookSetup {
             "hooks": hooks,
             "statusLine": ["type": "command", "command": shellQuote(AppPaths.statusLineScript.path)],
         ] as [String: Any], options: [.prettyPrinted, .sortedKeys]) {
-            try? data.write(to: AppPaths.hookSettings)
+            try? data.write(to: AppPaths.hookSettings, options: .atomic)
         }
     }
 
@@ -103,8 +116,7 @@ enum HookSetup {
         var command: String?
         for name in ["settings.local.json", "settings.json"] {
             let url = AppPaths.claudeHome.appendingPathComponent(name)
-            if let data = try? Data(contentsOf: url),
-               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            if let obj = readJSONObject(url),
                let sl = obj["statusLine"] as? [String: Any], let c = sl["command"] as? String, !c.isEmpty,
                !GlobalTracking.isOurs(c) {
                 command = c

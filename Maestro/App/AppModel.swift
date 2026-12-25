@@ -114,7 +114,8 @@ final class AppModel {
         if tickCount % 10 == 0 { checkConflicts() }
         if tickCount % 60 == 0 { activity.save() }
         let waiting = instances.filter(\.needsAttention).count
-        NSApp.dockTile.badgeLabel = waiting > 0 ? "\(waiting)" : nil
+        let badge = waiting > 0 ? "\(waiting)" : nil
+        if NSApp.dockTile.badgeLabel != badge { NSApp.dockTile.badgeLabel = badge }
     }
 
     @ObservationIgnored private var globalStatusDate: Date?
@@ -298,7 +299,7 @@ final class AppModel {
             update(w) { $0.selectedInstanceID = inst.id }
             window.makeKeyAndOrderFront(nil)
         }
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         DispatchQueue.main.async { inst.terminal.window?.makeFirstResponder(inst.terminal) }
     }
 
@@ -324,13 +325,14 @@ final class AppModel {
         let saved = instances.filter { $0.status != .exited }.map {
             SavedInstance(id: $0.id, name: $0.name, cwd: $0.cwd, windowID: $0.windowID, sessionID: $0.currentSessionID)
         } + keptForNextLaunch
-        if let data = try? JSONEncoder().encode(saved) { try? data.write(to: AppPaths.savedInstances) }
+        if let data = try? JSONEncoder().encode(saved) { try? data.write(to: AppPaths.savedInstances, options: .atomic) }
     }
 
     private func loadSavedInstances() -> [SavedInstance] {
         guard let data = try? Data(contentsOf: AppPaths.savedInstances),
               let saved = try? JSONDecoder().decode([SavedInstance].self, from: data) else { return [] }
-        return saved
+        // The session id ends up in a shell command (`claude --resume <id>`): only keep well-formed ones.
+        return saved.filter { ClaudeInstance.isValidSessionID($0.sessionID) }
     }
 
     private func restoreSavedInstances() {
@@ -364,7 +366,7 @@ final class AppModel {
     }
 
     private func logPermission(_ inst: ClaudeInstance, tool: String, input: [String: Any]?) {
-        let (detail, rule) = PermissionRules.describe(tool: tool, input: input)
+        let (detail, rule) = PermissionRules.describe(tool: tool, input: input, project: inst.cwd)
         // The same request reported twice (hook + notification) within a few seconds counts once.
         if let last = activity.permissions.last, last.instanceName == inst.name, last.rule == rule,
            Date().timeIntervalSince(last.time) < 15 { return }
