@@ -165,9 +165,10 @@ for d in range(30):
             t += timedelta(minutes=random.uniform(1, 9))   # you read and answer
         write(f'{HOME}/.claude/projects/{enc(cwd)}/{sid}.jsonl', '\n'.join(lines) + '\n')
 
-# --- Plan usage: Max plan, a weekly window ending next Friday 11:00 ------------------------------------------
-reset = local.replace(hour=11, minute=0, second=0, microsecond=0)
-while reset.weekday() != 4 or reset <= local: reset += timedelta(days=1)
+# --- Plan usage: Max plan, a weekly window that resets in about 45 hours ----------------------------------------
+# Relative to now, so the pictures always show a week well under way (a fixed weekday could fall just after the
+# reset and show an empty week).
+reset = (local + timedelta(hours=45)).replace(minute=0, second=0, microsecond=0)
 week_start = reset - timedelta(days=7)
 REF = datetime(2001, 1, 1, tzinfo=timezone.utc).timestamp()
 samples, pct, t = [], 0.0, week_start + timedelta(hours=2)

@@ -61,7 +61,7 @@ struct WorkspaceWindow: View {
             ContentUnavailableView {
                 Label("Choose a project folder", systemImage: "folder.badge.plus")
             } description: {
-                Text("Claude instances start in this folder, and the Git, Files, Activity and Usage panels follow it.")
+                Text("Claude instances start in this folder, and the Code and Activity panels follow it.")
             } actions: {
                 Button("Open Project…") { model.chooseProject(for: windowID) }
                     .buttonStyle(.borderedProminent)
@@ -103,7 +103,7 @@ struct WorkspaceWindow: View {
                 Label("Dashboard", systemImage: "rectangle.3.group").tag(WindowRole.dashboard)
             }
             .pickerStyle(.segmented)
-            .help("Terminals: Claude instances side by side. Dashboard: Git, Files, Activity and Usage across the whole window (good for a side screen)")
+            .help("Terminals: Claude instances side by side. Dashboard: the Code and Activity panels across the whole window (good for a side screen)")
 
             if config.role == .terminals {
                 Picker("Layout", selection: Binding(get: { config.layout }, set: { l in model.update(windowID) { $0.layout = l } })) {
@@ -126,7 +126,7 @@ struct WorkspaceWindow: View {
                 Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
                     Label("Panels", systemImage: "sidebar.right")
                 }
-                .help("Show or hide the side panels: Git, Files, Activity and Usage")
+                .help("Show or hide the side panel: Code (git and files) and Activity (instances, timeline, charts, sessions)")
             }
         }
     }
@@ -157,31 +157,27 @@ struct InspectorView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .help("Git: changes, commits, branches. Files: the project's files and live changes. Activity: who works, who waits, permission prompts. Usage: plan limits and tokens")
+            .help("Code: branch, changes with diffs, commit, files changing now, commits, all files. Activity: running instances, forecast, timeline, lines changed, token charts, turns, tools, errors, permission prompts, sessions")
             .padding(8)
             Divider()
             if let path = config.projectPath {
                 let project = model.project(path)
                 switch config.inspectorTab {
-                case .git: GitPanel(git: project.git)
-                case .files: FilesPanel(project: project)
+                case .code: CodePanel(project: project)
                 case .activity: ActivityPanel(projectPath: path)
-                case .usage: UsagePanel(projectPath: path)
                 }
             }
         }
     }
 }
 
-/// Full-window panels for a side screen.
+/// Both panels side by side across the whole window, for a side screen.
 struct DashboardView: View {
     let project: ProjectContext
     var body: some View {
         HSplitView {
-            GitPanel(git: project.git).frame(minWidth: 320)
-            FilesPanel(project: project).frame(minWidth: 280)
-            ActivityPanel(projectPath: project.root).frame(minWidth: 340)
-            UsagePanel(projectPath: project.root).frame(minWidth: 380)
+            CodePanel(project: project).frame(minWidth: 360)
+            ActivityPanel(projectPath: project.root).frame(minWidth: 420)
         }
     }
 }

@@ -1,8 +1,11 @@
 import Charts
 import SwiftUI
 
-/// What Maestro's instances did (waiting time, timeline, shared files, lines changed, permission prompts,
-/// finished sessions), plus turn length from every Claude Code session's transcript.
+/// Everything about the work in one scrolling panel: shared-file warnings, running instances (who works, who
+/// waits for you, tokens, context, CPU, RAM), the weekly forecast, today's timeline, lines changed, charts of tokens
+/// per day and per hour, when you work, turn length, tool calls, API errors, permission prompts and sessions.
+/// Figures the usage bar already shows (plan usage, token totals, top models and projects, CPU / RAM, account) are
+/// not repeated here.
 struct ActivityPanel: View {
     let projectPath: String
     @Environment(AppModel.self) private var model
@@ -13,29 +16,57 @@ struct ActivityPanel: View {
         let st = model.usage.stats(project: allProjects ? nil : projectPath)
         TimelineView(.periodic(from: .now, by: 15)) { ctx in
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Picker("", selection: $allProjects) {
-                        Text("This project").tag(false)
-                        Text("All projects").tag(true)
-                    }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
-                    .help("This project: only instances in this folder. All projects: every instance")
-
+                VStack(alignment: .leading, spacing: 18) {
+                    scopeBar
                     conflictsSection
-                    waitingSection(now: ctx.date)
+                    InstancesTable(instances: model.instances.filter { inScope($0.cwd) })
+                    if let w = model.plan.week, !w.hasReset {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Weekly forecast").font(.headline)
+                            WeekForecastLine(week: w)
+                        }
+                    }
                     timelineSection(now: ctx.date)
                     workSection
+                    DailyTokensChart(stats: st)
+                    HourlyTokensChart(stats: st)
+                    HeatmapView(cells: st.heat)
                     turnSection(st)
+                    BarList(title: "Tool calls, last 7 days", items: Array(st.tools7d.prefix(10)), format: { "\(Int($0))" },
+                            footer: "\(st.editedFiles7d) files edited in the last 7 days")
+                    ErrorsList(stats: st)
                     permissionsSection
-                    summariesSection
+                    sessionsSection(st)
+                    Text("Tokens, turns, tools, errors and sessions come from your Claude Code transcripts in ~/.claude/projects (cache reads included); the timeline, waiting times, permission prompts and summaries from Maestro's own instances.")
+                        .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .task(id: projectPath) {
             while !Task.isCancelled {
                 work = await WorkToday.load(project: projectPath)
                 try? await Task.sleep(for: .seconds(30))
+            }
+        }
+    }
+
+    private var scopeBar: some View {
+        HStack {
+            Picker("", selection: $allProjects) {
+                Text("This project").tag(false)
+                Text("All projects").tag(true)
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .help("This project: instances, sessions and tokens in this folder and its subfolders. All projects: everything on this Mac")
+            Spacer()
+            if model.usage.isIndexing {
+                ProgressView().controlSize(.small)
+                Text("Reading transcripts…").font(.caption).foregroundStyle(.secondary)
+            } else if let t = model.usage.snapshot.lastScan {
+                Text("\(model.usage.snapshot.files) transcripts · \(Fmt.since(t))").font(.caption).foregroundStyle(.tertiary)
+                    .help("Claude Code transcripts read; they are re-read every 5 seconds")
             }
         }
     }
@@ -87,38 +118,6 @@ struct ActivityPanel: View {
             if let state { spans.append(StatusSpan(instance: i.id, name: i.name, project: i.cwd, state: state, start: i.statusSince, end: now)) }
         }
         return spans.map { var s = $0; s.start = max(s.start, start); return s }
-    }
-
-    private func waitingSection(now: Date) -> some View {
-        let spans = todaySpans(now: now)
-        let worked = spans.filter { $0.state == .working }.reduce(0) { $0 + $1.seconds }
-        let waited = spans.filter { $0.state == .waiting }.reduce(0) { $0 + $1.seconds }
-        let waitingNow = model.instances.filter { inScope($0.cwd) && ($0.status == .waiting || $0.status == .idle) }
-            .sorted { $0.statusSince < $1.statusSince }
-        return VStack(alignment: .leading, spacing: 8) {
-            Text("Today").font(.headline)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
-                StatTile(title: "Claude worked", value: Fmt.duration(worked), detail: "all instances added up")
-                StatTile(title: "Claude waited for you", value: Fmt.duration(waited),
-                         detail: worked + waited > 0 ? "\(Int(waited / (worked + waited) * 100))% of their time" : "—")
-            }
-            if !waitingNow.isEmpty {
-                Text("Waiting for you now").font(.caption.bold())
-                ForEach(waitingNow) { i in
-                    HStack {
-                        StatusDot(instance: i)
-                        Text(i.name).lineLimit(1)
-                        Spacer()
-                        Text(Fmt.duration(now.timeIntervalSince(i.statusSince)))
-                            .monospacedDigit()
-                            .foregroundStyle(now.timeIntervalSince(i.statusSince) > 600 ? .orange : .secondary)
-                    }
-                    .font(.callout)
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.focus(i) }
-                }
-            }
-        }
     }
 
     // MARK: Timeline
@@ -252,28 +251,33 @@ struct ActivityPanel: View {
 
     // MARK: Sessions
 
-    private var summariesSection: some View {
-        let list = model.activity.summaries.filter { inScope($0.project) }.sorted { $0.end > $1.end }
+    /// Recent sessions from the transcripts (every Claude Code session), with the summary Maestro wrote when one
+    /// of its instances ended: files, commits and lines.
+    private func sessionsSection(_ st: UsageStats) -> some View {
+        let summaries = Dictionary(model.activity.summaries.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return VStack(alignment: .leading, spacing: 6) {
-            Text("Finished sessions").font(.headline)
-            if list.isEmpty {
-                Text("When a session in Maestro ends (closed, /clear, exit), a summary appears here and as a notification.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            SectionTitle(title: "Sessions", trailing: "\(st.sessions.filter { $0.last > Date().addingTimeInterval(-86400) }.count) active in 24 h")
+            if st.sessions.isEmpty {
+                Text("Claude Code sessions appear here, newest first.").font(.caption).foregroundStyle(.secondary)
             }
-            ForEach(list.prefix(15)) { s in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Text(s.title ?? s.instanceName).lineLimit(1)
-                        Spacer()
-                        Text(s.end.formatted(.dateTime.weekday(.abbreviated).hour().minute())).font(.caption).foregroundStyle(.secondary)
+            ForEach(st.sessions.prefix(15)) { s in
+                let sum = summaries[s.id]
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(s.title ?? sum?.instanceName ?? "Session \(s.id.prefix(8))").lineLimit(1)
+                        Text(([allProjects ? (s.project as NSString).lastPathComponent : nil, ModelNames.display(s.model),
+                               "\(s.toolCalls) tool calls", sum.map { "\($0.files.count) files · \($0.commits) commits" },
+                               sum.flatMap { $0.linesAdded + $0.linesRemoved > 0 ? "+\($0.linesAdded) −\($0.linesRemoved)" : nil },
+                               Fmt.since(s.last)] as [String?]).compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    Text("\(Fmt.duration(s.duration)) · \(Fmt.tokens(s.tokens)) tokens · \(s.files.count) files · \(s.commits) commits"
-                         + (s.linesAdded + s.linesRemoved > 0 ? " · +\(s.linesAdded) −\(s.linesRemoved)" : ""))
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(Fmt.tokens(s.tokens)).font(.caption.monospacedDigit())
                 }
-                .help(s.files.isEmpty ? s.instanceName : s.instanceName + "\n" + s.files.map { relative($0) }.joined(separator: "\n"))
+                .help(sum.map { s in s.instanceName + (s.files.isEmpty ? "" : "\n" + s.files.map { relative($0) }.joined(separator: "\n")) }
+                      ?? "Right-click to resume this conversation or copy its ID")
                 .contextMenu {
-                    Button("Resume in New Instance") { resume(s) }
+                    Button("Resume in a New Instance") { resume(id: s.id, name: s.title ?? sum?.instanceName ?? "Resumed", project: s.project) }
                     Button("Copy Session ID") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(s.id, forType: .string)
@@ -283,9 +287,10 @@ struct ActivityPanel: View {
         }
     }
 
-    private func resume(_ s: SessionSummary) {
-        guard let w = model.openWindows.first(where: { model.config($0).projectPath == s.project }) ?? model.openWindows.first else { return }
-        model.newInstance(in: w, resume: SavedInstance(id: UUID(), name: s.instanceName, cwd: s.project, windowID: w, sessionID: s.id))
+    private func resume(id: String, name: String, project: String) {
+        guard let w = model.openWindows.first(where: { model.config($0).projectPath == project && model.config($0).role == .terminals })
+                ?? model.openWindows.first(where: { model.config($0).role == .terminals }) ?? model.openWindows.first else { return }
+        model.newInstance(in: w, resume: SavedInstance(id: UUID(), name: name, cwd: project, windowID: w, sessionID: id))
     }
 }
 
@@ -336,16 +341,18 @@ struct WorkToday {
         return Date().timeIntervalSince(s) > 3600 && uncommittedAdded + uncommittedRemoved >= 100
     }
 
+    /// Only the project folder counts, even when it is a subfolder of the repository: log and diff are limited to
+    /// `.`, and the diff's paths are made folder-relative (`--relative`) so their files can be found.
     static func load(project: String) async -> WorkToday {
         var w = WorkToday()
         let midnight = ISO8601DateFormatter().string(from: Calendar.current.startOfDay(for: Date()))
-        let log = await Git.run(["log", "--since=\(midnight)", "--numstat", "--format=@%h"], in: project)
+        let log = await Git.run(["log", "--since=\(midnight)", "--numstat", "--format=@%h", "--", "."], in: project)
         for line in log.out.split(separator: "\n") {
             if line.hasPrefix("@") { w.commits += 1; continue }
             let f = line.split(separator: "\t")
             if f.count >= 2 { w.committedAdded += Int(f[0]) ?? 0; w.committedRemoved += Int(f[1]) ?? 0 }
         }
-        let diff = await Git.run(["diff", "HEAD", "--numstat"], in: project)
+        let diff = await Git.run(["diff", "HEAD", "--numstat", "--relative", "--", "."], in: project)
         var paths: [String] = []
         for line in diff.out.split(separator: "\n") {
             let f = line.split(separator: "\t", maxSplits: 2)

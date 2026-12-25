@@ -1,7 +1,7 @@
 # Maestro
 
 A native macOS app (SwiftUI) to run as many Claude Code terminals as you want, side by side
-with live Git, file and usage panels. No browser, no web view.
+with a live Code panel (git and files) and an Activity panel, plus an always-on-top usage bar. No browser, no web view.
 
 Runs on macOS 14 or later, on Apple silicon and Intel Macs (universal build). A companion app for iPhone and iPad
 (iOS 17+) shows the usage figures away from the Mac.
@@ -12,8 +12,9 @@ with the flows of a working day on a demo project. Every button also has a toolt
 ## Build & run
 
 ```sh
-brew install xcodegen        # once
+brew install xcodegen        # once (Xcode 15 or later, macOS 14 or later)
 scripts/build.sh             # → build/Release/Maestro.app, universal (add --install to copy it to /Applications)
+scripts/test.sh              # unit tests (safe while Maestro runs: the test host starts nothing)
 open "build/Release/Maestro.app"
 ```
 
@@ -23,7 +24,7 @@ Or from the command line, straight into a project with 4 instances:
 open -a "build/Release/Maestro.app" --args --project ~/Code/myapp --instances 4
 ```
 
-Options: `--project <path>`, `--instances <n>`, `--panel git|files|activity|usage`, `--role terminals|dashboard`,
+Options: `--project <path>`, `--instances <n>`, `--panel code|activity` (`git`/`files` also mean code, `usage` activity), `--role terminals|dashboard`,
 `--layout grid|tabs`, `--open-settings [general|account|devices]` (lowercase), `--claude-args "<args>"` (extra `claude` arguments for those instances only, after the ones from
 Settings). The other options only work together with `--project`. A launch with `--project` doesn't resume the
 previous run's instances; they are kept and resumed at the next normal launch. E.g.
@@ -38,8 +39,8 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - ⌘T starts a new `claude` in the window's project folder, a real terminal (SwiftTerm) through your login shell, so PATH, keys and behaviour match Terminal.
 - Grid (auto or 1–6 columns, draggable dividers) or tabs; double-click a pane header to zoom it.
 - Each pane shows its status, how long it has been waiting for you, the session title, lines added/removed, tokens, and a context gauge (orange at 70%, red at 85%, ⟲ = times compacted).
-- **Shared files**: when two instances change the same file within 10 minutes (they share the folder), both panes show "⚠ shared file", the file is marked in the Files panel, and you get a notification.
-- **Session summary**: when a session ends (closed, /clear, exit) you get a notification with its duration, tokens, files, commits and lines; the Activity panel keeps the list.
+- **Shared files**: when two instances change the same file within 10 minutes (they share the folder), both panes show "⚠ shared file", the file is marked in the Code panel and listed at the top of the Activity panel, and you get a notification.
+- **Session summary**: when a session ends (closed, /clear, exit) you get a notification with its duration, tokens, files, commits and lines; the Activity panel's Sessions list shows it (files, commits, lines).
 - When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there). ⌘J goes to the next instance waiting for you. ⌘1…⌘9 focus panes.
 - ⋯ menu on a pane: rename, restart (resumes the same conversation, or starts fresh if nothing was said yet),
   move to another window or screen, copy the session ID, reveal the folder in Finder, close.
@@ -48,27 +49,49 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
   lists its own instances under "This window").
 - Quitting asks first; the conversations are resumed next launch (`claude --resume`), unless you turn that off in Settings.
 - The sidebar footer warns when RAM is nearly full or the machine is overloaded (1-minute load above 1.5 × cores)
-  before you add more instances. The Usage panel shows each instance's CPU and RAM.
+  before you add more instances. The Activity panel shows each instance's CPU and RAM; the usage bar the Mac's.
 - ⌘O opens a project in the window; ⌘+ / ⌘− change the terminal text size.
 
-**Code (Git & files panels)**
-- Branch (switch to another local branch from the menu), ahead/behind, fetch (all remotes, prune) / pull
-  (ff-only) / push (the first push sets the upstream on `origin`).
-- Changes with +/− per file, stage/unstage (one file or all), commit (the message is kept if the commit fails);
-  click a file for its diff (new untracked files show their content); right-click: open, reveal, copy path.
-- Commits: the last 150; click one to see its files with +/−, then a file for its diff.
-- The project can be a subfolder of a repository: the panel then lists only that folder's changes.
-- Refreshes when files change (FSEvents) and every 15 s.
-- Files: live "recent changes" feed (FSEvents) with fading highlights, which instance edited each file (from the
-  transcripts), git status per file, filter, double-click to open, right-click to reveal or show the diff.
+**The side panel: two tabs, Code and Activity**
 
-**Claude data (Usage panel)**
-- **Plan usage**, the same figures as claude.ai › Settings › Usage: current session (5-hour) and this week, % used, when each resets, and a "now" marker with an on/under/ahead-of-pace note. Also in the sidebar footer. Claude Code passes these to each instance's status line (Pro, Max, Ultra), after the first reply of a session; Maestro keeps the latest. If your plan reports no 5-hour limit, the session row is left out here (the usage bar shows an estimate instead).
-- "This project" (the window's folder and its subfolders) or "All projects".
-- Tokens from `~/.claude/projects/**/*.jsonl` (read incrementally, about 10 s the first time): today / 5 h / 7 d / 30 d, cache-hit rate, sessions, tokens per day by model family (hover for details or switch to a table), per hour, tool calls by type, files edited, by model, by project (All projects), recent sessions (right-click → resume in a new instance, copy the session ID).
-- **Weekly forecast**: live countdown to the reset, projected % at the reset at your current pace (or when you'd reach 100%), and the share of the week used each day. Readings are kept in `plan-history.json` (within a week usage only goes up, so a lower figure from an idle session is ignored); days between two readings are split by tokens used and marked ≈.
-- Heatmap of when you work (weekday × hour, 4 weeks) with the hours where you hit a plan limit; API errors today; compactions.
-- Per instance: tokens, context %, CPU, RAM.
+Nothing the usage bar shows (account, plan usage, token totals, top models and projects, the Mac's CPU and RAM)
+is repeated in the main window: the window is for the work, the bar for the figures.
+
+**Code**: everything about the project's code in one list.
+- Header: branch (switch to another local branch from the menu), ahead/behind, fetch (all remotes, prune) / pull
+  (ff-only) / push (the first push sets the upstream on `origin`); changed files, +/−, branches, files.
+- **Changes** with +/− per file, which instance edited each file (from the transcripts), a fading dot on files
+  changed in the last 10 minutes, ⚠ on files two instances changed; stage/unstage (one file or all), commit (the
+  message is kept if the commit fails); click a file for its diff (new untracked files show their content);
+  right-click: open, reveal, copy path.
+- **Changing now**: every change in the folder in the last 10 minutes (FSEvents), including files git ignores.
+- **Commits**: the last 150; click one to see its files with +/−, then a file for its diff.
+- **All files** (folded by default): the tree with git status per file, a filter, double-click to open.
+- Sections fold and unfold from their header. The project can be a subfolder of a repository: the panel then lists
+  only that folder's changes. Refreshes when files change and every 15 s.
+
+**Activity**: everything about the work in one scrolling panel ("This project" or "All projects").
+- Shared files: files two instances changed within 10 minutes (right-click to go to an instance).
+- Running instances: status (and how long each has been waiting for you), tokens, context %, CPU, RAM; click to go.
+- Weekly forecast: projected % at the reset at your current pace, or when you'd reach 100%, and the pace per hour
+  and per day. Readings are kept in `plan-history.json` (within a week usage only goes up, so a lower figure from
+  an idle session is ignored).
+- Timeline of today per instance (working / waiting for you).
+- Lines changed today: written by Claude (whole sessions active today); in "This project" also committed today and
+  not committed yet (only the project folder, even in a repository's subfolder), with a warning when 100+ lines
+  stay uncommitted over an hour.
+- Tokens per day over 30 days by model family (hover for details or switch to a table), tokens per hour today, and
+  a heat map of when you work (weekday × hour, 4 weeks) with the hours where you hit a plan limit. Tokens come from
+  `~/.claude/projects/**/*.jsonl` (read incrementally, about 10 s the first time).
+- Turn length (your message → Claude's final answer), from the transcripts, so it covers all your sessions:
+  today's average, median and longest; in "All projects", a 7-day table per project (turns, average, longest).
+- Tool calls by type and files edited (7 days); today's API errors, one by one.
+- Permission prompts of the last 7 days per rule (and per instance when several asked), with "Always allow…":
+  adds the rule to the project's `.claude/settings.local.json` after asking. For `cd dir && cmd` the rule is for
+  `cmd`; commands with `;`, `|`, `||`, `&`, redirections or substitutions, and interpreters or wrappers (`python3`,
+  `bash`, `env`, `sudo`…), get a rule for that exact command only; file edits are allowed inside the project only.
+- Sessions: the 15 latest (all Claude Code sessions), with model, tool calls and tokens, plus files, commits and
+  lines for the ones that ran in Maestro (right-click: resume in a new instance, copy the session ID).
 
 **Usage bar (always on top)**
 - A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps, so your usage
@@ -95,18 +118,6 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
   choose sections (the session and the week separately), one or two rows, background opacity, hide. When one row is wider than the screen, the bar
   switches to two rows until you pick a layout yourself.
 
-**Activity panel** ("This project" or "All projects")
-- Today: time Claude worked vs. time it waited for you; who is waiting now and for how long.
-- Timeline of today per instance (working / waiting for you).
-- Shared files: files two instances changed within 10 minutes (right-click to go to an instance).
-- Lines changed today: written by Claude (whole sessions active today); in "This project" also committed today and
-  not committed yet, with a warning when 100+ lines stay uncommitted over an hour.
-- Turn length (your message → Claude's final answer), from the transcripts, so it covers all your sessions:
-  today's average, median and longest; in "All projects", a 7-day table per project (turns, average, longest).
-- Permission prompts of the last 7 days per rule (and per instance when several asked), with "Always allow…":
-  adds the rule to the project's `.claude/settings.local.json` after asking. For `cd dir && cmd` the rule is for `cmd`.
-- The 15 latest finished sessions (right-click: resume in a new instance, copy the session ID).
-
 **Settings (⌘,)**: three tabs.
 - **General**: terminal text size, extra `claude` arguments for every new instance, resume instances at the next launch,
   notifications.
@@ -116,10 +127,10 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - **Account**: the Claude account Claude Code uses on this Mac (from `claude auth status` and `~/.claude.json`):
   name, email, plan and tier, public list price, organisation, role, sign-in method, subscriber since, extra usage,
   login expiry. Sign Out… (`claude auth logout`, after confirming), Switch Account… / Sign In… (runs
-  `claude auth login` in a small terminal), links to billing and usage on claude.ai. The Usage panel shows a one-line
-  summary with the same actions, and the usage bar an Account section (plan, price, name, email, login expiry) with an
-  Account submenu in its right-click menu.
-- **iPhone & iPad**: share this Mac's usage figures with the iOS app (on by default).
+  `claude auth login` in a small terminal), links to billing and usage on claude.ai. The usage bar shows an Account
+  section (plan, price, name, email, login expiry) with an Account submenu in its right-click menu.
+- **iPhone & iPad**: share this Mac's usage figures with the iOS app (on by default), with when the file was last
+  written (or why it failed) and the exact list of what is shared.
 
 **iPhone and iPad**
 - `MaestroMobile`: a dashboard of the usage bar's figures (session, week, pace, countdowns, forecast, days, today,
@@ -130,7 +141,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
   connected iPhone or iPad (needs an Apple developer team signed in to Xcode).
 
 **Screens**
-- One window per screen; each window has its own project, layout and role. Role "Dashboard" shows Git, Files, Activity and Usage side by side: meant for your third screen (⌥⌘N opens one).
+- One window per screen; each window has its own project, layout and role. Role "Dashboard" shows the Code and Activity panels side by side: meant for your third screen (⌥⌘N opens one).
 - Layout ▸ Spread Windows Over All Screens (⌥⌘L): one window per screen, the last one a dashboard when you have 3+ screens.
 - Layout ▸ Save Current Arrangement…: saves each window's frame, role, project and instance count, e.g. "Office, 3 screens" and "MacBook". Reopen it from the Layout menu, with or without starting the instances. Windows go back to their saved position; a window whose screen isn't connected (a 3-screen preset on the MacBook alone) fills the main screen.
 

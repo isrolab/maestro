@@ -108,7 +108,7 @@ final class GitModel {
 
     private func load() async {
         // The project can be a subfolder of the repository. Paths are kept relative to the project (as the
-        // Files panel and every git command run in it expect), and only the project's changes are listed:
+        // Code panel's file rows and every git command run in it expect), and only the project's changes are listed:
         // `status` limited to "." with the subfolder prefix removed, `diff --relative`.
         let status = await Git.run(["status", "--porcelain=v1", "-b", "--", "."], in: root)
         guard status.code == 0 else { isRepo = false; lastRefresh = Date(); return }
