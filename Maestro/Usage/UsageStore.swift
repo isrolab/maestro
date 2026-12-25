@@ -75,9 +75,10 @@ struct UsageSnapshot: Sendable {
     var turns: [TurnRecord] = []
     var compactions: [CompactionRecord] = []
     var errors: [APIErrorRecord] = []
+    /// Transcript files found by the scan that produced this snapshot.
     var files = 0
+    /// When this data was read: the last scan that found new lines (`UsageStore.lastScan` is the latest scan).
     var lastScan: Date?
-    var scanSeconds: Double = 0
     /// New lines were read in this scan.
     var changed = true
 }
@@ -98,9 +99,12 @@ struct UsageTotals: Sendable {
 /// publishes token data.
 @MainActor @Observable
 final class UsageStore {
+    /// Replaced only when a scan read new lines, so views that read it don't redraw every 5 s for nothing.
     private(set) var snapshot = UsageSnapshot()
     private(set) var isIndexing = false
     private(set) var version = 0
+    /// The latest scan, even one that found nothing new.
+    @ObservationIgnored private(set) var lastScan: Date?
     @ObservationIgnored private let scanner = TranscriptScanner()
     @ObservationIgnored var statsCache: [String: UsageStats] = [:]
     @ObservationIgnored var topSharesCache: (key: String, value: TopShares)?
@@ -115,13 +119,16 @@ final class UsageStore {
 
     func refresh() {
         guard !isIndexing else { return }
-        isIndexing = snapshot.lastScan == nil
+        isIndexing = lastScan == nil
         Task {
             let snap = await scanner.scan()
-            self.snapshot = snap
-            self.isIndexing = false
+            self.lastScan = snap.lastScan
+            if self.isIndexing { self.isIndexing = false }
             // Only when something was read: `version` keys the stats cache and re-renders every usage view.
-            if snap.changed { self.version += 1 }
+            if snap.changed || snap.files != self.snapshot.files {
+                self.snapshot = snap
+                self.version += 1
+            }
         }
     }
 
@@ -245,7 +252,6 @@ final class TranscriptScanner: @unchecked Sendable {
     }()
 
     private func scanSync() -> UsageSnapshot {
-        let started = Date()
         let fm = FileManager.default
         var files: [URL] = []
         if let e = fm.enumerator(at: AppPaths.claudeProjects, includingPropertiesForKeys: [.fileSizeKey]) {
@@ -275,23 +281,42 @@ final class TranscriptScanner: @unchecked Sendable {
         }
         return UsageSnapshot(records: sorted, sessionTotals: sessionTotals, tools: tools, sessions: sessions,
                              turns: turns, compactions: compactions, errors: errors,
-                             files: fileCount, lastScan: Date(), scanSeconds: Date().timeIntervalSince(started),
-                             changed: changed)
+                             files: fileCount, lastScan: Date(), changed: changed)
     }
 
-    /// Reads complete lines in [from, to); returns bytes consumed.
+    /// Size of the pieces a transcript is read in: a long first scan never holds a whole big file in memory.
+    static let chunkSize = 8 * 1024 * 1024
+
+    /// Reads complete lines in [from, to), in chunks; returns bytes consumed (nil when the file can't be opened).
     private func read(_ url: URL, from: UInt64, to: UInt64) -> UInt64? {
         guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? h.close() }
-        try? h.seek(toOffset: from)
-        guard let data = try? h.read(upToCount: Int(to - from)), let lastNL = data.lastIndex(of: 0x0A) else { return 0 }
+        var pos = from
+        var carry = Data()          // a line cut by the end of the previous chunk
+        while pos < to {
+            let want = Int(min(UInt64(Self.chunkSize), to - pos))
+            guard (try? h.seek(toOffset: pos)) != nil,
+                  let chunk = try? h.read(upToCount: want), !chunk.isEmpty else { break }
+            pos += UInt64(chunk.count)
+            var data = carry
+            data.append(chunk)
+            guard let lastNL = data.lastIndex(of: 0x0A) else { carry = data; continue }
+            autoreleasepool { parseLines(data[data.startIndex...lastNL]) }
+            carry = Data(data[data.index(after: lastNL)...])
+        }
+        // Bytes up to the last complete line.
+        return pos - UInt64(carry.count) - from
+    }
+
+    /// Parses newline-terminated lines.
+    private func parseLines(_ data: Data) {
         let assistant = Array(#""type":"assistant""#.utf8)
         let aiTitle = Array(#""type":"ai-title""#.utf8)
         let turnDuration = Array(#""subtype":"turn_duration""#.utf8)
         let compact = Array(#""subtype":"compact_boundary""#.utf8)
         data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
-            guard let base = raw.baseAddress else { return }
-            let end = data.distance(from: data.startIndex, to: lastNL)   // offset of the last newline
+            guard let base = raw.baseAddress, raw.count > 0 else { return }
+            let end = raw.count - 1          // offset of the last newline
             var pos = 0
             while pos <= end {
                 let start = base + pos
@@ -306,13 +331,12 @@ final class TranscriptScanner: @unchecked Sendable {
                 } else if memmem(start, len, assistant, assistant.count) != nil {
                     parseAssistant(Data(bytes: start, count: len))
                 } else if memmem(start, len, aiTitle, aiTitle.count) != nil,
-                          let obj = try? JSONSerialization.jsonObject(with: Data(bytes: start, count: len)) as? [String: Any],
+                          let obj = readJSONObject(Data(bytes: start, count: len)),
                           let sid = obj["sessionId"] as? String, let t = obj["aiTitle"] as? String {
                     titles[sid] = t
                 }
             }
         }
-        return UInt64(lastNL - data.startIndex + 1)
     }
 
     private func parseAssistant(_ line: Data) {

@@ -11,6 +11,7 @@ final class UsageBarController {
     static let shared = UsageBarController()
     private var panel: NSPanel?
     private var fitTimer: Timer?
+    private var defaultsObserver: NSObjectProtocol?
     private static let frameName = "UsageBar"
 
     /// On by default; remembered across launches.
@@ -34,15 +35,18 @@ final class UsageBarController {
     func toggle() { isVisible ? hide() : show() }
 
     func show() {
-        if panel == nil {
-            panel = makePanel()
-            // Keep the panel the size of its content: measured every second (counters change width) and right
-            // after any setting changes (sections, rows). Measuring from outside SwiftUI's layout avoids the
-            // feedback loops of sizingOptions and the missed updates of size preferences.
+        if panel == nil { panel = makePanel() }
+        // Keep the panel the size of its content: measured every second (counters change width) and right
+        // after any setting changes (sections, rows). Measuring from outside SwiftUI's layout avoids the
+        // feedback loops of sizingOptions and the missed updates of size preferences. Only while it shows.
+        if fitTimer == nil {
             fitTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
                 MainActor.assumeIsolated { UsageBarController.shared.refit() }
             }
-            NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
+        }
+        if defaultsObserver == nil {
+            defaultsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
+                                                                      object: nil, queue: .main) { _ in
                 DispatchQueue.main.async { MainActor.assumeIsolated { UsageBarController.shared.refit() } }
             }
         }
@@ -53,6 +57,10 @@ final class UsageBarController {
 
     func hide() {
         panel?.orderOut(nil)
+        fitTimer?.invalidate()
+        fitTimer = nil
+        if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
+        defaultsObserver = nil
         Self.enabled = false
     }
 
@@ -213,10 +221,10 @@ final class UsageBarMenu: NSObject {
     }
     @objc private func openAccount() {
         UserDefaults.standard.set(SettingsTab.account.rawValue, forKey: "settingsTab")
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         NotificationCenter.default.post(name: .maestroOpenSettings, object: nil)
     }
-    @objc private func openApp() { NSApp.activate(ignoringOtherApps: true) }
+    @objc private func openApp() { NSApp.activate() }
     @objc private func hideBar() { UsageBarController.shared.hide() }
 }
 
@@ -322,8 +330,7 @@ struct UsageBarView: View {
             if let week = plan.week, !week.hasReset {
                 weekGauge(week)
                 countdown(week)
-                if showDays, let f = plan.history.forecast(for: week, now: now,
-                                                           tokens: { model.usage.tokens(from: $0, to: $1) }) {
+                if showDays, let f = plan.weekForecast(usage: model.usage, now: now) {
                     days(f, week: week)
                 }
             } else {

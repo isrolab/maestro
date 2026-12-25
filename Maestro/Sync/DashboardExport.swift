@@ -73,8 +73,7 @@ final class DashboardExport {
             let t = usage.totals(since: start)
             s.sessionEstimate = .init(start: start, end: start.addingTimeInterval(5 * 3600), tokens: t.tokens, calls: t.messages)
         }
-        if let week = plan.week, !week.hasReset,
-           let f = plan.history.forecast(for: week, now: now, tokens: { usage.tokens(from: $0, to: $1) }) {
+        if let f = plan.weekForecast(usage: usage, now: now) {
             s.forecast = .init(ratePerHour: f.ratePerHour, projectedAtReset: f.projectedAtReset, runsOutAt: f.runsOutAt)
             s.weekDays = f.days.map { .init(day: $0.day, percent: $0.percent, estimated: $0.estimated) }
         }
