@@ -34,9 +34,12 @@ struct WeekForecast {
 @MainActor
 final class PlanHistory {
     private(set) var samples: [PlanSample] = []
+    /// Where the readings are kept; nil keeps them in memory only (tests).
+    private let url: URL?
 
-    init() {
-        if let data = try? Data(contentsOf: AppPaths.planHistory),
+    nonisolated init(url: URL? = AppPaths.planHistory) {
+        self.url = url
+        if let url, let data = try? Data(contentsOf: url),
            let s = try? JSONDecoder().decode([PlanSample].self, from: data) { samples = s }
     }
 
@@ -51,7 +54,7 @@ final class PlanHistory {
         samples.append(s)
         let cutoff = time.addingTimeInterval(-35 * 86400)
         samples.removeAll { $0.time < cutoff }
-        if let data = try? JSONEncoder().encode(samples) { try? data.write(to: AppPaths.planHistory, options: .atomic) }
+        if let url, let data = try? JSONEncoder().encode(samples) { try? data.write(to: url, options: .atomic) }
     }
 
     /// Readings in the given window, starting with 0% at its start (each window starts empty). Usage never goes

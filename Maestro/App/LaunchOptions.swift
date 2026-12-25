@@ -65,6 +65,9 @@ enum LaunchOptions {
 
     @MainActor static func startSnapshots(model: AppModel) {
         guard let dir = ProcessInfo.processInfo.environment["MAESTRO_SNAPSHOT_DIR"] else { return }
+        // Window pictures can show code and prompts: a folder only you can read.
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true,
+                                                 attributes: [.posixPermissions: 0o700])
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in
             MainActor.assumeIsolated {
                 for (i, w) in NSApp.windows.enumerated() where w.isVisible {

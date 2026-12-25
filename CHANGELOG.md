@@ -33,6 +33,20 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Plan usage could fall back to last week's figures after the weekly reset: an idle session still sends the
+  previous window. A window that resets earlier than the current one is now ignored.
+- Usage views no longer redraw every 5 seconds when the transcripts haven't changed, and big transcripts are read
+  in 8 MB pieces instead of whole.
+- Tokens per hour today: correct hours on daylight saving days (23 or 25 hours).
+- Files panel: a project opened through a symlink (or under /tmp, /var…) shows its file changes; a folder whose
+  name starts like the project's (`app` and `app-old`) no longer counts as inside it; the folder watcher is always
+  stopped when a project is released.
+- Usage bar: hiding it stops its resize timer and settings observer; the week's forecast is computed once a
+  minute for the bar and the iPhone export together.
+- `instances.json` and `layouts.json` are written atomically (a crash mid-write could empty them); the Dock badge is
+  only set when it changes.
+- iPhone and iPad: files over 1 MB in the Maestro folder are skipped.
+- Debug snapshots (`MAESTRO_SNAPSHOT_DIR`): the folder is created readable by you only.
 - Security: "Always allow…" no longer suggests a prefix rule that would allow far more than the request: a command
   with `;`, `|`, `&`, `||`, backticks, `$(…)` or a redirection, several chained commands, or a program that runs
   other code (`sh`, `bash`, `env`, `xargs`, `sudo`, `python`, `node`, `ssh`, `osascript`, `find`, `npx`…) gets a

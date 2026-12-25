@@ -28,7 +28,7 @@ final class LayoutStore {
 
     private func persist() {
         try? FileManager.default.createDirectory(at: AppPaths.support, withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(presets) { try? data.write(to: AppPaths.layouts) }
+        if let data = try? JSONEncoder().encode(presets) { try? data.write(to: AppPaths.layouts, options: .atomic) }
     }
 
     /// Captures every open Maestro window: its screen, frame, settings and number of instances.

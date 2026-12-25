@@ -41,7 +41,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   `-c core.fsmonitor=false`, `diff`/`show` with `--no-ext-diff --no-textconv`: a cloned repo's config must not run
   programs); `ClaudeAccount` runs `claude auth …` through `$SHELL -l -i -c` (PATH from .zshrc), 20 s.
 - "Always allow…" rules (`PermissionRules.describe`): a prefix rule `Bash(git push:*)` only for a single plain
-  command; any shell operator (`; | & || ` `` ` `` `$(` redirections), several `&&` commands or an interpreter/wrapper
+  command; any shell operator (`;`, `|`, `&`, `||`, backticks, `$(`, redirections), several `&&` commands or an interpreter/wrapper
   (`interpreters`: sh, env, xargs, sudo, python, node, ssh, find, npx…) gives the exact `Bash(<command>)`. File
   tools give `Edit(/**)` / `Read(/**)` (`/` = the project, where settings.local.json is) or `Edit(//abs/path)`
   for a file outside it.
@@ -69,6 +69,11 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   Only this Mac's ~/.claude is read (the user's Tothor work is on a MacBook Pro, so it never shows here).
 - `UsageStore.version` changes only when a scan read new lines; it keys `statsCache` (one entry per project
   for the current version and minute). Bumping it on every 5-s scan made every usage view recompute 30 days.
+  `snapshot` is replaced only then too (`snapshot.lastScan` = when that data was read; `UsageStore.lastScan` = the
+  latest scan, not observed). Transcripts are read in 8 MB chunks (`TranscriptScanner.chunkSize`).
+  The week forecast is cached the same way: `PlanUsage.weekForecast(usage:now:)` (bar, iPhone export).
+- `PlanUsage.newer` also refuses a window whose `resets_at` is more than 120 s earlier than the current one (an
+  idle session still sending last week's window after the reset).
 - Git panel: the project may be a subfolder of the repo. `status -- .` and `diff --relative`, with the
   `rev-parse --show-prefix` prefix stripped, keep paths project-relative (what `-C <project>` commands, the
   Files panel and Open/Reveal expect); commit file lists are repo-relative, so their diff uses `:(top)path`.

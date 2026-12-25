@@ -24,22 +24,38 @@ final class ProjectFiles {
     private(set) var tree: [FileNode] = []
     private(set) var fileCount = 0
     private(set) var recent: [FileChangeEvent] = []
-    @ObservationIgnored private var stream: FSEventStreamRef?
+    /// Only touched on the main thread (start, stop, deinit of a main-actor object).
+    @ObservationIgnored nonisolated(unsafe) private var stream: FSEventStreamRef?
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var treeReloadScheduled = false
+    /// `root` with symlinks resolved: FSEvents reports real paths (/private/var/…, a linked folder's target).
+    @ObservationIgnored private let realRoot: String
 
     nonisolated static let ignored: Set<String> = [".git", "node_modules", ".build", "build", "DerivedData", ".DS_Store",
                                                ".next", "dist", "Pods", ".venv", "venv", "__pycache__", ".idea", ".gradle", "target"]
 
     init(root: String) {
         self.root = root
+        self.realRoot = URL(fileURLWithPath: root).resolvingSymlinksInPath().path
         reloadTree()
         startWatching()
     }
 
-    func stop() {
-        if let s = stream { FSEventStreamStop(s); FSEventStreamInvalidate(s); FSEventStreamRelease(s) }
-        stream = nil
+    func stop() { Self.release(stream); stream = nil }
+
+    nonisolated private static func release(_ s: FSEventStreamRef?) {
+        if let s { FSEventStreamStop(s); FSEventStreamInvalidate(s); FSEventStreamRelease(s) }
+    }
+
+    // The stream holds an unretained pointer to self: it must be stopped before self goes away.
+    deinit { Self.release(stream) }
+
+    /// The path relative to the project, or nil when it is outside it (`/a/bc` is not in `/a/b`).
+    nonisolated static func relative(_ path: String, to root: String) -> String? {
+        let r = root.hasSuffix("/") && root.count > 1 ? String(root.dropLast()) : root
+        if path == r { return "" }
+        guard path.hasPrefix(r + "/") else { return nil }
+        return String(path.dropFirst(r.count + 1))
     }
 
     // MARK: Tree
@@ -110,7 +126,7 @@ final class ProjectFiles {
             MainActor.assumeIsolated { me.handle(events) }
         }
         let flags = UInt32(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer)
-        guard let s = FSEventStreamCreate(nil, callback, &ctx, [root] as CFArray,
+        guard let s = FSEventStreamCreate(nil, callback, &ctx, [realRoot] as CFArray,
                                           FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.3, flags) else { return }
         FSEventStreamSetDispatchQueue(s, .main)
         FSEventStreamStart(s)
@@ -122,8 +138,7 @@ final class ProjectFiles {
         var structural = false
         let now = Date()
         for (path, flag) in events {
-            guard path.hasPrefix(root) else { continue }
-            let rel = String(path.dropFirst(root.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            guard let rel = Self.relative(path, to: realRoot) ?? Self.relative(path, to: root) else { continue }
             let comps = rel.split(separator: "/")
             if comps.first == ".git" {
                 // HEAD, refs and index changes matter for the git panel.

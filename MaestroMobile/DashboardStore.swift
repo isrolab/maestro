@@ -99,6 +99,9 @@ final class DashboardStore {
                     try? fm.startDownloadingUbiquitousItem(at: url)
                     var readError: NSError?
                     NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &readError) { file in
+                        // A Mac's file is a few KB: anything over 1 MB isn't one of them.
+                        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                        guard size <= Self.maxFileSize else { return }
                         if let data = try? Data(contentsOf: file),
                            let s = try? DashboardSnapshot.decoder.decode(DashboardSnapshot.self, from: data) {
                             list.append(s)
@@ -113,6 +116,8 @@ final class DashboardStore {
         if let failure { return .failure(failure) }
         return .success(list)
     }
+
+    nonisolated static let maxFileSize = 1024 * 1024
 
     // MARK: Merged figures
 

@@ -155,6 +155,19 @@ extension UsageStore {
         return s
     }
 
+    /// Start of the current 5-hour window from message times (any order): the first message after a gap of 5 h or
+    /// more, or the first one 5 h or more after the previous window started. nil when that window has ended.
+    static func windowStart(messages: [Date], now: Date) -> Date? {
+        let times = messages.sorted()
+        var start: Date?
+        for (i, t) in times.enumerated() {
+            if let s = start, t.timeIntervalSince(s) < 5 * 3600, i > 0, t.timeIntervalSince(times[i - 1]) < 5 * 3600 { continue }
+            start = t
+        }
+        guard let s = start, now.timeIntervalSince(s) < 5 * 3600 else { return nil }
+        return s
+    }
+
     static func compute(_ snap: UsageSnapshot, project: String?, now: Date = Date()) -> UsageStats {
         var st = UsageStats()
         let cal = Calendar.current
@@ -162,10 +175,10 @@ extension UsageStore {
         let t5h = now.addingTimeInterval(-5 * 3600)
         let t7d = now.addingTimeInterval(-7 * 86400)
         let start30 = cal.date(byAdding: .day, value: -29, to: startToday)!
-        var daily: [Date: [ModelFamily: (Double, Int)]] = [:]
-        var hourly: [Date: (Int, Double)] = [:]
-        var byProject: [String: (Double, Int)] = [:]
-        var byModel: [String: (Double, Int)] = [:]
+        var daily: [Date: [ModelFamily: Int]] = [:]
+        var hourly: [Date: Int] = [:]
+        var byProject: [String: Int] = [:]
+        var byModel: [String: Int] = [:]
         var displayNames: [String: String] = [:]
         var families = Set<ModelFamily>()
         var recentTimes: [Date] = []
@@ -182,24 +195,17 @@ extension UsageStore {
                 let day = cal.startOfDay(for: r.time)
                 let fam = ModelFamily(model: r.model)
                 families.insert(fam)
-                var d = daily[day] ?? [:]
-                let cur = d[fam] ?? (0, 0)
-                d[fam] = (0, cur.1 + r.tokens)
-                daily[day] = d
-                let proj = projectRoot(r.project)
-                let p = byProject[proj] ?? (0, 0)
-                byProject[proj] = (0, p.1 + r.tokens)
+                daily[day, default: [:]][fam, default: 0] += r.tokens
+                byProject[projectRoot(r.project), default: 0] += r.tokens
                 // By display name: "claude-sonnet-4-5" and "claude-sonnet-4-5-20250929" are the same model.
                 let model = displayNames[r.model] ?? { let d = ModelNames.display(r.model); displayNames[r.model] = d; return d }()
-                let m = byModel[model] ?? (0, 0)
-                byModel[model] = (0, m.1 + r.tokens)
+                byModel[model, default: 0] += r.tokens
             }
             if r.time >= t7d { st.last7d.add(r) }
             if r.time >= startToday {
                 st.today.add(r)
                 let h = cal.dateInterval(of: .hour, for: r.time)!.start
-                let cur = hourly[h] ?? (0, 0)
-                hourly[h] = (cur.0 + r.tokens, 0)
+                hourly[h, default: 0] += r.tokens
             }
             // Two days back, so a long stretch without a 5-hour gap chains from its real start.
             if r.time >= now.addingTimeInterval(-48 * 3600) { recentTimes.append(r.time) }
@@ -208,32 +214,25 @@ extension UsageStore {
 
         // Current 5h window: starts at the first message that follows a gap of 5h or more, or that comes 5h or
         // more after the previous window started.
-        recentTimes.sort()
-        var start: Date?
-        for (i, t) in recentTimes.enumerated() {
-            if start == nil || (i > 0 && t.timeIntervalSince(recentTimes[i - 1]) >= 5 * 3600) || t.timeIntervalSince(start!) >= 5 * 3600 {
-                start = t
-            }
-        }
-        if let s = start, now.timeIntervalSince(s) < 5 * 3600 { st.windowStart = s }
+        st.windowStart = windowStart(messages: recentTimes, now: now)
 
         st.familiesPresent = ModelFamily.allCases.filter { families.contains($0) }
         for dayOffset in 0..<30 {
             let day = cal.date(byAdding: .day, value: dayOffset, to: start30)!
             for fam in st.familiesPresent {
-                let v = daily[day]?[fam] ?? (0, 0)
-                st.daily.append(DailyPoint(day: day, family: fam, tokens: v.1))
+                st.daily.append(DailyPoint(day: day, family: fam, tokens: daily[day]?[fam] ?? 0))
             }
         }
-        let hoursToday = cal.component(.hour, from: now)
-        for h in 0...hoursToday {
-            let hour = cal.date(byAdding: .hour, value: h, to: startToday)!
-            let v = hourly[hour] ?? (0, 0)
-            st.hourly.append(HourPoint(hour: hour, tokens: v.0))
+        // Hour by hour from midnight: on a daylight saving day there are 23 or 25 of them.
+        var hour = startToday
+        while hour <= now {
+            st.hourly.append(HourPoint(hour: hour, tokens: hourly[hour] ?? 0))
+            guard let next = cal.date(byAdding: .hour, value: 1, to: hour), next > hour else { break }
+            hour = next
         }
-        st.byProject = byProject.map { NamedValue(name: ($0.key as NSString).lastPathComponent, value: Double($0.value.1), count: $0.value.1, key: $0.key) }
+        st.byProject = byProject.map { NamedValue(name: ($0.key as NSString).lastPathComponent, value: Double($0.value), count: $0.value, key: $0.key) }
             .sorted { $0.value > $1.value }
-        st.byModel = byModel.map { NamedValue(name: $0.key, value: Double($0.value.1), count: $0.value.1) }
+        st.byModel = byModel.map { NamedValue(name: $0.key, value: Double($0.value), count: $0.value) }
             .sorted { $0.value > $1.value }
 
         var tools: [String: Int] = [:]
