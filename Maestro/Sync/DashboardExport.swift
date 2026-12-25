@@ -1,8 +1,9 @@
 import Foundation
 
 /// Writes this Mac's usage bar figures to iCloud Drive › Maestro › <computer>.json every minute, for the
-/// iPhone and iPad app. Off with Settings › iPhone & iPad. Only figures and names (no code or prompts).
-@MainActor
+/// iPhone and iPad app. Off with Settings › iPhone & iPad. Only figures and names (no code or prompts):
+/// see `sharedItems` for the exact list.
+@MainActor @Observable
 final class DashboardExport {
     static let shared = DashboardExport()
     static let defaultsKey = "shareWithDevices"
@@ -21,9 +22,22 @@ final class DashboardExport {
 
     static var iCloudDriveAvailable: Bool { FileManager.default.fileExists(atPath: iCloudDrive.path) }
 
+    /// Last successful write, and the error of the last failed one (shown in Settings › iPhone & iPad).
     private(set) var lastWrite: Date?
     private(set) var lastError: String?
-    private var timer: Timer?
+    @ObservationIgnored private var timer: Timer?
+
+    /// What the file contains, as Settings describes it.
+    static let sharedItems = [
+        "Claude account: name, email, plan, signed in or not",
+        "This Mac's name",
+        "Plan usage: session and week %, reset times, forecast, share per day",
+        "Token totals (today, 5 h, 7 and 30 days, per day), output, cache hits, sessions, compactions, API errors",
+        "Time Claude worked and waited today",
+        "Top models and project folder names (folder name only) with their tokens this week",
+        "Running instances: name, status, project folder name, tokens",
+        "CPU and memory use",
+    ]
 
     func start() {
         timer?.invalidate()
@@ -35,7 +49,8 @@ final class DashboardExport {
     }
 
     func write() {
-        guard Self.enabled, Self.iCloudDriveAvailable else { return }
+        guard Self.enabled else { return }
+        guard Self.iCloudDriveAvailable else { lastError = "iCloud Drive is off on this Mac."; return }
         let snapshot = Self.make(AppModel.shared)
         do {
             try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
@@ -86,8 +101,12 @@ final class DashboardExport {
         s.compactions7d = st.compactions7d
         s.errors7d = st.errors7d
         s.errorsToday = st.errorsToday.count
-        s.topModels = st.byModel.prefix(5).map { .init(name: $0.name, tokens: $0.value) }
-        s.topProjects = st.byProject.prefix(5).map { .init(name: $0.name, tokens: $0.value) }
+        // The same shares as the usage bar: since the weekly window started (the last 7 days without a reading).
+        let week = plan.week.flatMap { $0.hasReset ? nil : $0 }
+        let shares = usage.topShares(since: week?.start ?? now.addingTimeInterval(-7 * 86400))
+        s.topPeriod = week != nil ? "this week" : "7 days"
+        s.topModels = shares.models.prefix(5).map { .init(name: $0.name, tokens: $0.value) }
+        s.topProjects = shares.projects.prefix(5).map { .init(name: $0.name, tokens: $0.value) }
         var perDay: [Date: Int] = [:]
         for p in st.daily { perDay[p.day, default: 0] += p.tokens }
         s.tokensPerDay = perDay.sorted { $0.key < $1.key }.map { .init(day: $0.key, tokens: $0.value) }

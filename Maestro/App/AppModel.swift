@@ -127,7 +127,7 @@ final class AppModel {
         guard let mtime = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
               mtime != globalStatusDate,
               let data = FileManager.default.contents(atPath: path),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+              let obj = readJSONObject(data) else { return }
         globalStatusDate = mtime
         plan.ingest(statusJSON: obj, at: mtime)
     }

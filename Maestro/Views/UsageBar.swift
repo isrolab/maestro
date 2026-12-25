@@ -6,230 +6,6 @@ import AppKit
 /// token totals, the top models and projects, CPU / RAM, and which computers the figures cover; one or two rows.
 /// Same data as the Usage panel. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
 /// sections, rows and opacity.
-@MainActor
-final class UsageBarController {
-    static let shared = UsageBarController()
-    private var panel: NSPanel?
-    private var fitTimer: Timer?
-    private var defaultsObserver: NSObjectProtocol?
-    private static let frameName = "UsageBar"
-
-    /// On by default; remembered across launches.
-    static var enabled: Bool {
-        get { UserDefaults.standard.object(forKey: "usageBarVisible") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "usageBarVisible") }
-    }
-
-    var isVisible: Bool { panel?.isVisible == true }
-
-    func restore() {
-        // "Plan Usage" used to be one switch for both the session and the week.
-        let d = UserDefaults.standard
-        if let plan = d.object(forKey: "usageBarShowPlan") as? Bool {
-            if d.object(forKey: "usageBarShowSession") == nil { d.set(plan, forKey: "usageBarShowSession") }
-            if d.object(forKey: "usageBarShowWeek") == nil { d.set(plan, forKey: "usageBarShowWeek") }
-            d.removeObject(forKey: "usageBarShowPlan")
-        }
-        if Self.enabled { show() }
-    }
-    func toggle() { isVisible ? hide() : show() }
-
-    func show() {
-        if panel == nil { panel = makePanel() }
-        // Keep the panel the size of its content: measured every second (counters change width) and right
-        // after any setting changes (sections, rows). Measuring from outside SwiftUI's layout avoids the
-        // feedback loops of sizingOptions and the missed updates of size preferences. Only while it shows.
-        if fitTimer == nil {
-            fitTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-                MainActor.assumeIsolated { UsageBarController.shared.refit() }
-            }
-        }
-        if defaultsObserver == nil {
-            defaultsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
-                                                                      object: nil, queue: .main) { _ in
-                DispatchQueue.main.async { MainActor.assumeIsolated { UsageBarController.shared.refit() } }
-            }
-        }
-        panel?.orderFrontRegardless()
-        refit()
-        Self.enabled = true
-    }
-
-    func hide() {
-        panel?.orderOut(nil)
-        fitTimer?.invalidate()
-        fitTimer = nil
-        if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
-        defaultsObserver = nil
-        Self.enabled = false
-    }
-
-    private func makePanel() -> NSPanel {
-        let p = UsageBarPanel(contentRect: NSRect(x: 0, y: 0, width: 900, height: 64),
-                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        p.isFloatingPanel = true
-        p.level = .statusBar                  // above normal windows of every app
-        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        p.hidesOnDeactivate = false
-        p.canHide = false                     // stays when Maestro is hidden (⌘H)
-        p.isOpaque = false
-        p.backgroundColor = .clear
-        p.hasShadow = false
-        p.isReleasedWhenClosed = false
-        // The panel follows the content's size (see `refit`). Letting the hosting view size the window
-        // itself (sizingOptions) loops between SwiftUI and AppKit layout and overflows the stack.
-        let host = NSHostingView(rootView: UsageBarView().environment(AppModel.shared))
-        // Only report the ideal size (intrinsicContentSize); never let the hosting view resize the window.
-        host.sizingOptions = [.intrinsicContentSize]
-        p.contentView = host
-        let size = host.intrinsicContentSize
-        if !p.setFrameUsingName(Self.frameName), let screen = NSScreen.main {
-            // First time: centred at the top of the main screen, under the menu bar.
-            let v = screen.visibleFrame
-            p.setFrame(NSRect(x: v.midX - size.width / 2, y: v.maxY - size.height - 8,
-                              width: size.width, height: size.height), display: false)
-        }
-        p.setFrameAutosaveName(Self.frameName)
-        return p
-    }
-
-    /// Resizes the panel to the content, keeping its top-left corner in place.
-    func refit() {
-        guard let content = panel?.contentView else { return }
-        content.invalidateIntrinsicContentSize()
-        content.layoutSubtreeIfNeeded()
-        fit(content.intrinsicContentSize)
-    }
-
-    private func fit(_ size: CGSize) {
-        guard let panel, panel.isVisible, size.width > 1, size.height > 1 else { return }
-        let screen = (panel.screen ?? NSScreen.main)?.visibleFrame
-        let d = UserDefaults.standard
-        if let screen, size.width > screen.width - 16, !d.bool(forKey: "usageBarTwoRows"),
-           !d.bool(forKey: "usageBarRowsChosen") {
-            d.set(true, forKey: "usageBarTwoRows")   // too wide for this screen: the view re-lays out in two rows
-            return
-        }
-        let f = panel.frame
-        guard abs(f.width - size.width) > 0.5 || abs(f.height - size.height) > 0.5 else { return }
-        var x = f.minX
-        if let screen { x = min(max(x, screen.minX), max(screen.minX, screen.maxX - size.width)) }
-        panel.setFrame(NSRect(x: x, y: f.maxY - size.height, width: size.width, height: size.height), display: true)
-    }
-}
-
-/// Never takes focus from the app you're working in; a left drag anywhere moves it.
-final class UsageBarPanel: NSPanel {
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-
-    override func sendEvent(_ event: NSEvent) {
-        switch event.type {
-        case .leftMouseDown where event.modifierFlags.contains(.control), .rightMouseDown:
-            if let view = contentView { NSMenu.popUpContextMenu(UsageBarMenu.shared.make(), with: event, for: view) }
-        case .leftMouseDown:
-            performDrag(with: event)
-        default:
-            super.sendEvent(event)
-        }
-    }
-}
-
-/// The right-click menu. Reads and writes the same defaults as the view's @AppStorage, so it updates live.
-@MainActor
-final class UsageBarMenu: NSObject {
-    static let shared = UsageBarMenu()
-    static let sections: [(title: String, key: String)] = [
-        ("Account", "usageBarShowAccount"), ("This Session", "usageBarShowSession"),
-        ("This Week", "usageBarShowWeek"), ("Share per Day", "usageBarShowDays"),
-        ("Claude Worked / Waited", "usageBarShowActivity"), ("Tokens", "usageBarShowTokens"),
-        ("Top Models and Projects", "usageBarShowTop"), ("RAM and CPU", "usageBarShowSystem"),
-        ("Computers", "usageBarShowComputers"),
-    ]
-
-    func make() -> NSMenu {
-        let d = UserDefaults.standard
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        for s in Self.sections {
-            let item = NSMenuItem(title: s.title, action: #selector(toggle(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = s.key
-            item.state = (d.object(forKey: s.key) as? Bool ?? true) ? .on : .off
-            if s.key == "usageBarShowDays" { item.isEnabled = d.object(forKey: "usageBarShowWeek") as? Bool ?? true }
-            menu.addItem(item)
-        }
-        menu.addItem(.separator())
-        let rows = NSMenuItem(title: "Two Rows", action: #selector(toggle(_:)), keyEquivalent: "")
-        rows.target = self
-        rows.representedObject = "usageBarTwoRows"
-        rows.state = d.bool(forKey: "usageBarTwoRows") ? .on : .off
-        menu.addItem(rows)
-        let current = d.object(forKey: "usageBarOpacity") as? Double ?? 0.5
-        let opacity = NSMenuItem(title: "Background Opacity", action: nil, keyEquivalent: "")
-        let sub = NSMenu()
-        for (title, value) in [("30%", 0.3), ("50%", 0.5), ("70%", 0.7), ("90%", 0.9)] {
-            let item = NSMenuItem(title: title, action: #selector(setOpacity(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = value
-            item.state = abs(current - value) < 0.01 ? .on : .off
-            sub.addItem(item)
-        }
-        opacity.submenu = sub
-        menu.addItem(opacity)
-        menu.addItem(.separator())
-        let account = NSMenuItem(title: "Account", action: nil, keyEquivalent: "")
-        let accountMenu = NSMenu()
-        if let i = AppModel.shared.account.info, i.loggedIn {
-            let who = NSMenuItem(title: [i.email, AppModel.shared.account.planLabel].filter { !$0.isEmpty }.joined(separator: " · "),
-                                 action: nil, keyEquivalent: "")
-            who.isEnabled = false
-            accountMenu.addItem(who)
-            accountMenu.addItem(.separator())
-        }
-        for (title, url) in [("Billing and Subscription…", AccountLinks.billing), ("Usage Limits on claude.ai…", AccountLinks.usage)] {
-            let item = NSMenuItem(title: title, action: #selector(openLink(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = url
-            accountMenu.addItem(item)
-        }
-        let details = NSMenuItem(title: "Account Details, Sign Out, Switch Account…", action: #selector(openAccount), keyEquivalent: "")
-        details.target = self
-        accountMenu.addItem(details)
-        account.submenu = accountMenu
-        menu.addItem(account)
-        let open = NSMenuItem(title: "Open Maestro", action: #selector(openApp), keyEquivalent: "")
-        open.target = self
-        menu.addItem(open)
-        let hide = NSMenuItem(title: "Hide Usage Bar (⌥⌘U)", action: #selector(hideBar), keyEquivalent: "")
-        hide.target = self
-        menu.addItem(hide)
-        return menu
-    }
-
-    @objc private func toggle(_ item: NSMenuItem) {
-        guard let key = item.representedObject as? String else { return }
-        UserDefaults.standard.set(item.state != .on, forKey: key)
-        // Your choice of rows wins over the automatic switch.
-        if key == "usageBarTwoRows" { UserDefaults.standard.set(true, forKey: "usageBarRowsChosen") }
-    }
-    @objc private func setOpacity(_ item: NSMenuItem) {
-        if let v = item.representedObject as? Double { UserDefaults.standard.set(v, forKey: "usageBarOpacity") }
-    }
-    @objc private func openLink(_ item: NSMenuItem) {
-        if let url = item.representedObject as? URL { NSWorkspace.shared.open(url) }
-    }
-    @objc private func openAccount() {
-        UserDefaults.standard.set(SettingsTab.account.rawValue, forKey: "settingsTab")
-        NSApp.activate()
-        NotificationCenter.default.post(name: .maestroOpenSettings, object: nil)
-    }
-    @objc private func openApp() { NSApp.activate() }
-    @objc private func hideBar() { UsageBarController.shared.hide() }
-}
-
-// MARK: - View
-
 struct UsageBarView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("usageBarOpacity") private var opacity = 0.5
@@ -354,7 +130,7 @@ struct UsageBarView: View {
                 Spacer(minLength: 8)
                 Text("\(Int(w.usedPercent.rounded()))%").font(.system(size: 15, weight: .semibold).monospacedDigit())
             }
-            PaceBar(used: w.usedPercent / 100, marker: w.elapsedFraction, tint: tint(w.usedPercent))
+            UsageBarPace(used: w.usedPercent / 100, marker: w.elapsedFraction, tint: tint(w.usedPercent))
                 .frame(width: 170, height: 6)
             Text("\(pace) · \(Int(elapsed))% of week gone").font(.caption2).foregroundStyle(.white.opacity(0.7))
         }
@@ -411,7 +187,7 @@ struct UsageBarView: View {
                 Spacer(minLength: 8)
                 Text(value).font(.system(size: 15, weight: .semibold).monospacedDigit())
             }
-            PaceBar(used: fill, marker: marker, tint: live != nil ? tint(live!.usedPercent) : Color.teal,
+            UsageBarPace(used: fill, marker: marker, tint: live != nil ? tint(live!.usedPercent) : Color.teal,
                     showMarker: live != nil)
                 .frame(width: 170, height: 6)
             Text(note).font(.caption2).foregroundStyle(.white.opacity(0.7)).fixedSize()
@@ -538,8 +314,8 @@ struct UsageBarView: View {
 
     private func activity(_ st: UsageStats) -> some View {
         HStack(alignment: .center, spacing: 14) {
-            Metric(title: "Claude worked", value: Fmt.duration(st.workedToday), detail: "today, all sessions")
-            Metric(title: "Waited for you", value: Fmt.duration(st.waitedToday), detail: "between turns")
+            UsageBarMetric(title: "Claude worked", value: Fmt.duration(st.workedToday), detail: "today, all sessions")
+            UsageBarMetric(title: "Waited for you", value: Fmt.duration(st.waitedToday), detail: "between turns")
         }
         .help("From every Claude Code session's transcript today: time spent on turns, and time between a reply and your next prompt in the same session.")
     }
@@ -564,9 +340,9 @@ struct UsageBarView: View {
     private var system: some View {
         let sys = model.system
         return HStack(spacing: 8) {
-            SystemRing(fraction: sys.cpuFraction, label: "CPU · \(sys.cores) cores")
+            UsageBarRing(fraction: sys.cpuFraction, label: "CPU · \(sys.cores) cores")
                 .help(String(format: "CPU: %.0f%% busy, load %.1f on %d cores.", sys.cpuFraction * 100, sys.load1, sys.cores))
-            SystemRing(fraction: sys.memoryFraction, label: "RAM · \(Fmt.bytes(sys.physicalMemory))")
+            UsageBarRing(fraction: sys.memoryFraction, label: "RAM · \(Fmt.bytes(sys.physicalMemory))")
                 .help("RAM: \(Fmt.bytes(sys.usedMemory)) used of \(Fmt.bytes(sys.physicalMemory)), "
                       + "\(Fmt.bytes(sys.physicalMemory - min(sys.usedMemory, sys.physicalMemory))) free.")
         }
@@ -577,14 +353,14 @@ struct UsageBarView: View {
     private func tokens(_ st: UsageStats) -> some View {
         let active = st.sessions.filter { $0.last > Date().addingTimeInterval(-86400) }.count
         return HStack(alignment: .center, spacing: 14) {
-            Metric(title: "Today", value: Fmt.tokens(st.today.tokens), detail: "\(st.today.messages) calls")
-            Metric(title: "5 h", value: Fmt.tokens(st.last5h.tokens), detail: "\(st.last5h.messages) calls")
-            Metric(title: "7 days", value: Fmt.tokens(st.last7d.tokens), detail: "\(st.last7d.messages) calls")
-            Metric(title: "30 days", value: Fmt.tokens(st.last30d.tokens), detail: "\(st.last30d.messages) calls")
-            Metric(title: "Output today", value: Fmt.tokens(st.today.output), detail: "cache \(Fmt.percent(st.today.cacheHitRate))")
-            Metric(title: "Sessions", value: "\(st.sessions.count)", detail: "\(active) active 24h")
-            Metric(title: "Compactions", value: "\(st.compactions7d)", detail: "7 days")
-            Metric(title: "API errors", value: "\(st.errors7d)", detail: "\(st.errorsToday.count) today",
+            UsageBarMetric(title: "Today", value: Fmt.tokens(st.today.tokens), detail: "\(st.today.messages) calls")
+            UsageBarMetric(title: "5 h", value: Fmt.tokens(st.last5h.tokens), detail: "\(st.last5h.messages) calls")
+            UsageBarMetric(title: "7 days", value: Fmt.tokens(st.last7d.tokens), detail: "\(st.last7d.messages) calls")
+            UsageBarMetric(title: "30 days", value: Fmt.tokens(st.last30d.tokens), detail: "\(st.last30d.messages) calls")
+            UsageBarMetric(title: "Output today", value: Fmt.tokens(st.today.output), detail: "cache \(Fmt.percent(st.today.cacheHitRate))")
+            UsageBarMetric(title: "Sessions", value: "\(st.sessions.count)", detail: "\(active) active 24h")
+            UsageBarMetric(title: "Compactions", value: "\(st.compactions7d)", detail: "7 days")
+            UsageBarMetric(title: "API errors", value: "\(st.errors7d)", detail: "\(st.errorsToday.count) today",
                    alert: st.errors7d > 0)
         }
     }
@@ -599,8 +375,8 @@ struct UsageBarView: View {
         let shares = model.usage.topShares(since: since)
         let period = week != nil ? "this week" : "7 days"
         return HStack(alignment: .top, spacing: 12) {
-            ShareList(title: "Model, \(period)", items: shares.models, total: shares.total)
-            ShareList(title: "Project, \(period)", items: shares.projects, total: shares.total)
+            UsageBarShareList(title: "Model, \(period)", items: shares.models, total: shares.total)
+            UsageBarShareList(title: "Project, \(period)", items: shares.projects, total: shares.total)
         }
         .help("Share of the tokens used \(week != nil ? "since your week started (" + since.formatted(.dateTime.weekday(.abbreviated).hour().minute()) + ")" : "in the last 7 days") "
               + "on this Mac: \(Fmt.tokens(shares.total)) in all. "
@@ -608,109 +384,6 @@ struct UsageBarView: View {
               + shares.projects.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ") + ".")
     }
 
-    private func tint(_ percent: Double) -> Color {
-        percent >= 90 ? .red : percent >= 75 ? .orange : .accentColor
-    }
+    private func tint(_ percent: Double) -> Color { UsageLevel(percent: percent).color }
 
-}
-
-/// Filled bar with a tick where the window's elapsed time is.
-private struct PaceBar: View {
-    var used: Double
-    var marker: Double
-    var tint: Color
-    var showMarker = true
-
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.18))
-                if used > 0 { Capsule().fill(tint).frame(width: max(4, g.size.width * min(1, used))) }
-                if showMarker {
-                    Rectangle().fill(.white.opacity(0.9))
-                        .frame(width: 1.5, height: g.size.height + 4)
-                        .offset(x: g.size.width * min(1, marker) - 0.75)
-                }
-            }
-        }
-    }
-}
-
-private struct Metric: View {
-    var title: String
-    var value: String
-    var detail: String
-    var alert = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption).foregroundStyle(.white.opacity(0.75))
-            Text(value).font(.system(size: 15, weight: .semibold).monospacedDigit())
-                .foregroundStyle(alert ? Color.red : Color.white)
-            Text(detail).font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
-        }
-        .fixedSize()
-    }
-}
-
-/// The top item with its share, the next two on a small line.
-private struct ShareList: View {
-    var title: String
-    var items: [NamedValue]
-    var total: Int
-
-    private func share(_ v: Double) -> String {
-        guard total > 0 else { return "—" }
-        let p = v / Double(total) * 100
-        return p > 0 && p < 1 ? "<1%" : "\(Int(p.rounded()))%"
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption).foregroundStyle(.white.opacity(0.75))
-            if let first = items.first {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(first.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(share(first.value)).font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
-                }
-                Text(items.dropFirst().prefix(2).map { "\($0.name) \(share($0.value))" }.joined(separator: " · "))
-                    .font(.caption2).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
-            } else {
-                Text("—").font(.system(size: 13, weight: .semibold))
-                Text("no tokens yet").font(.caption2).foregroundStyle(.white.opacity(0.7))
-            }
-        }
-        .fixedSize()
-    }
-}
-
-/// A small ring gauge with the % inside and a label under it.
-private struct SystemRing: View {
-    var fraction: Double
-    var label: String
-
-    var body: some View {
-        let tint: Color = fraction > 0.9 ? .red : fraction > 0.7 ? .orange : .green
-        VStack(spacing: 1) {
-            ZStack {
-                Circle().stroke(.white.opacity(0.18), lineWidth: 3.5)
-                Circle().trim(from: 0, to: min(1, max(0.01, fraction)))
-                    .stroke(tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Text("\(Int((fraction * 100).rounded()))%")
-                    .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
-            }
-            .frame(width: 32, height: 32)
-            Text(label).font(.system(size: 9)).foregroundStyle(.white.opacity(0.75))
-        }
-        .fixedSize()
-    }
-}
-
-extension UsageTotals {
-    /// Share of input tokens read from the cache.
-    var cacheHitRate: Double {
-        let inTotal = input + cacheRead + cacheWrite
-        return inTotal == 0 ? 0 : Double(cacheRead) / Double(inTotal)
-    }
 }

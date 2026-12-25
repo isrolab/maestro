@@ -23,8 +23,8 @@ struct DashboardView: View {
                                 WeekCard(now: now)
                                 ActivityCard()
                                 TokensCard()
-                                TopCard(title: "Models, 30 days", items: store.merged(\.topModels))
-                                TopCard(title: "Projects, 30 days", items: store.merged(\.topProjects))
+                                TopCard(title: "Models, \(store.topPeriod)", items: store.merged(\.topModels))
+                                TopCard(title: "Projects, \(store.topPeriod)", items: store.merged(\.topProjects))
                                 DailyChartCard()
                                 ComputersCard(now: now)
                             }
@@ -57,7 +57,7 @@ struct DashboardView: View {
             }
             Spacer()
             if let p = store.planSource?.planUpdatedAt {
-                Text("plan read \(MFmt.since(p, now: now))").font(.caption).foregroundStyle(.secondary)
+                Text("plan read \(Fmt.since(p, now: now))").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -107,7 +107,7 @@ private struct SessionCard: View {
                 Gauge(percent: gone * 100, marker: nil, tint: .teal)
                 HStack {
                     VStack(alignment: .leading) {
-                        Text("≈ \(MFmt.tokens(e.tokens)) tokens").font(.title3.weight(.semibold))
+                        Text("≈ \(Fmt.tokens(e.tokens)) tokens").font(.title3.weight(.semibold))
                         Text("\(e.calls) calls since \(e.start.formatted(date: .omitted, time: .shortened))")
                             .font(.caption).foregroundStyle(.secondary)
                     }
@@ -199,8 +199,8 @@ private struct ActivityCard: View {
     var body: some View {
         Card(title: "Today", help: "From the transcripts on your Macs: time Claude spent on turns, and time between a reply and your next prompt.") {
             HStack {
-                Metric(title: "Claude worked", value: MFmt.duration(store.sum(\.workedToday)))
-                Metric(title: "Waited for you", value: MFmt.duration(store.sum(\.waitedToday)))
+                Metric(title: "Claude worked", value: Fmt.duration(store.sum(\.workedToday)))
+                Metric(title: "Waited for you", value: Fmt.duration(store.sum(\.waitedToday)))
             }
         }
     }
@@ -212,11 +212,11 @@ private struct TokensCard: View {
         let today = store.sum(\.today), h5 = store.sum(\.last5h), d7 = store.sum(\.last7d), d30 = store.sum(\.last30d)
         Card(title: "Tokens", help: store.snapshots.count > 1 ? "Added up over \(store.snapshots.count) Macs." : nil) {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 12) {
-                Metric(title: "Today", value: MFmt.tokens(today.tokens), detail: "\(today.calls) calls")
-                Metric(title: "Last 5 h", value: MFmt.tokens(h5.tokens), detail: "\(h5.calls) calls")
-                Metric(title: "7 days", value: MFmt.tokens(d7.tokens), detail: "\(d7.calls) calls")
-                Metric(title: "30 days", value: MFmt.tokens(d30.tokens), detail: "\(d30.calls) calls")
-                Metric(title: "Output today", value: MFmt.tokens(store.sum(\.outputToday)))
+                Metric(title: "Today", value: Fmt.tokens(today.tokens), detail: "\(today.calls) calls")
+                Metric(title: "Last 5 h", value: Fmt.tokens(h5.tokens), detail: "\(h5.calls) calls")
+                Metric(title: "7 days", value: Fmt.tokens(d7.tokens), detail: "\(d7.calls) calls")
+                Metric(title: "30 days", value: Fmt.tokens(d30.tokens), detail: "\(d30.calls) calls")
+                Metric(title: "Output today", value: Fmt.tokens(store.sum(\.outputToday)))
                 Metric(title: "Sessions", value: "\(store.sum(\.sessions))", detail: "\(store.sum(\.activeSessions24h)) active in 24 h")
                 Metric(title: "Compactions", value: "\(store.sum(\.compactions7d))", detail: "7 days")
                 Metric(title: "API errors", value: "\(store.sum(\.errors7d))", detail: "\(store.sum(\.errorsToday)) today",
@@ -238,7 +238,7 @@ private struct TopCard: View {
                     HStack {
                         Text(i.name).lineLimit(1)
                         Spacer()
-                        Text(MFmt.tokens(Int(i.tokens))).monospacedDigit().foregroundStyle(.secondary)
+                        Text(Fmt.tokens(Int(i.tokens))).monospacedDigit().foregroundStyle(.secondary)
                     }
                     .font(.callout)
                     GeometryReader { g in
@@ -259,7 +259,7 @@ private struct DailyChartCard: View {
                 BarMark(x: .value("Day", d.day, unit: .day), y: .value("Tokens", d.tokens))
                     .foregroundStyle(Color.accentColor)
             }
-            .chartYAxis { AxisMarks { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Int.self) { Text(MFmt.tokens(n)) } } } }
+            .chartYAxis { AxisMarks { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Int.self) { Text(Fmt.tokens(n)) } } } }
             .frame(height: 160)
         }
     }
@@ -277,11 +277,11 @@ private struct ComputersCard: View {
                         Image(systemName: "desktopcomputer").foregroundStyle(age < 180 ? .green : .secondary)
                         Text(s.computer).font(.callout.weight(.semibold))
                         Spacer()
-                        Text(age < 180 ? "live" : "updated \(MFmt.since(s.generatedAt, now: now))")
+                        Text(age < 180 ? "live" : "updated \(Fmt.since(s.generatedAt, now: now))")
                             .font(.caption).foregroundStyle(age < 180 ? .green : .orange)
                     }
                     if let sys = s.system, age < 180 {
-                        Text("CPU \(MFmt.percent(sys.cpu)) · load \(String(format: "%.1f", sys.load1)) / \(sys.cores) · RAM \(MFmt.percent(sys.memory))")
+                        Text("CPU \(Fmt.percent(sys.cpu)) · load \(String(format: "%.1f", sys.load1)) / \(sys.cores) · RAM \(Fmt.percent(sys.memory))")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if age >= 180 {
@@ -289,10 +289,10 @@ private struct ComputersCard: View {
                     }
                     ForEach(s.instances, id: \.name) { i in
                         HStack(spacing: 8) {
-                            Circle().fill(MFmt.statusColor(i.status)).frame(width: 8, height: 8)
+                            Circle().fill(Color.status(i.status)).frame(width: 8, height: 8)
                             Text(i.name).font(.callout).lineLimit(1)
                             Spacer()
-                            Text("\(i.status) · \(MFmt.since(i.since, now: now))").font(.caption).foregroundStyle(.secondary)
+                            Text("\(i.status) · \(Fmt.since(i.since, now: now))").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -312,7 +312,7 @@ struct Gauge: View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.secondary.opacity(0.15))
-                Capsule().fill(tint ?? (percent >= 90 ? .red : percent >= 75 ? .orange : .accentColor))
+                Capsule().fill(tint ?? UsageLevel(percent: percent).color)
                     .frame(width: max(4, g.size.width * min(percent, 100) / 100))
                 if let marker {
                     Rectangle().fill(Color.primary.opacity(0.8)).frame(width: 2, height: 14)
@@ -331,7 +331,7 @@ struct Countdown: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             Text(label).font(.caption2).foregroundStyle(.secondary)
-            Text(MFmt.countdown(to.timeIntervalSince(now))).font(.title3.monospacedDigit().weight(.semibold))
+            Text(Fmt.countdown(to.timeIntervalSince(now))).font(.title3.monospacedDigit().weight(.semibold))
         }
     }
 }
@@ -352,37 +352,9 @@ struct Metric: View {
     }
 }
 
-enum MFmt {
-    static func tokens(_ n: Int) -> String {
-        let d = Double(n)
-        switch d {
-        case 1_000_000_000...: return String(format: "%.2fB", d / 1e9)
-        case 1_000_000...: return String(format: "%.1fM", d / 1e6)
-        case 1_000...: return String(format: "%.1fk", d / 1e3)
-        default: return "\(n)"
-        }
-    }
-    static func duration(_ t: Double) -> String {
-        let s = Int(max(0, t))
-        if s < 60 { return "\(s) s" }
-        if s < 3600 { return "\(s / 60) min" }
-        return String(format: "%d h %02d", s / 3600, (s % 3600) / 60)
-    }
-    /// 2d 05:19:33, or 04:12:09 under a day.
-    static func countdown(_ t: TimeInterval) -> String {
-        let s = Int(max(0, t))
-        let d = s / 86400, h = (s % 86400) / 3600, m = (s % 3600) / 60, sec = s % 60
-        return d > 0 ? String(format: "%dd %02d:%02d:%02d", d, h, m, sec) : String(format: "%02d:%02d:%02d", h, m, sec)
-    }
-    static func since(_ d: Date, now: Date = Date()) -> String {
-        let s = Int(max(0, now.timeIntervalSince(d)))
-        if s < 60 { return "\(s) s ago" }
-        if s < 3600 { return "\(s / 60) min ago" }
-        if s < 86400 { return "\(s / 3600) h ago" }
-        return "\(s / 86400) d ago"
-    }
-    static func percent(_ f: Double) -> String { "\(Int((f * 100).rounded()))%" }
-    static func statusColor(_ status: String) -> Color {
+extension Color {
+    /// Colour of an instance status, as the Mac reports it ("Working", "Waiting for you"…).
+    static func status(_ status: String) -> Color {
         switch status {
         case "Working": .green
         case "Waiting for you": .orange

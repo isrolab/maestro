@@ -46,7 +46,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   tools give `Edit(/**)` / `Read(/**)` (`/` = the project, where settings.local.json is) or `Edit(//abs/path)`
   for a file outside it.
 
-- Usage bar (`Views/UsageBar.swift`): an `NSPanel` (level `.statusBar`, all Spaces, full-screen auxiliary,
+- Usage bar: `Views/UsageBarWindow.swift` (controller, panel, right-click menu), `Views/UsageBar.swift` (the view),
+  `Views/UsageBarWidgets.swift` (pace bar, metric, share list, ring). The fit timer and the defaults observer run
+  only while the bar shows. An `NSPanel` (level `.statusBar`, all Spaces, full-screen auxiliary,
   never key). Sizing, learned the hard way (2026-12-22):
   - `sizingOptions = .preferredContentSize` makes SwiftUI and AppKit resize each other until the stack overflows.
   - Size reports from the view (GeometryReader preference) were missed: the window kept old sizes.
@@ -135,7 +137,9 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
 ## iOS app, account, demo, guide (2026-12-23)
 - Target `MaestroMobile` (iOS 17, iPhone + iPad, bundle `com.isrolab.maestro.mobile`) shares `Shared/` with the Mac
   app. The Mac (not sandboxed, no entitlement needed) writes `~/Library/Mobile Documents/com~apple~CloudDocs/Maestro/
-  <computer>.json` every 60 s (`DashboardExport`); the iOS app reads the folder through a security-scoped bookmark
+  <computer>.json` every 60 s (`DashboardExport`, observable: `lastWrite` / `lastError` and the list of what is
+  shared, `sharedItems`, show in Settings › iPhone & iPad; top models/projects are the bar's this-week shares,
+  `topPeriod`); the iOS app reads the folder through a security-scoped bookmark
   picked once (no iCloud container, so no CloudKit/entitlement setup). Signing teams on this Mac: personal 2Z87S5B86F,
   company 56FJB48UY9; the user has a paid membership (which team: ask). No real device has been installed yet.
 - Account (`ClaudeAccount`): `claude auth status --json` through the login shell, plus `oauthAccount` in
@@ -155,3 +159,6 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
 - Claude decides when to commit (one commit per feature/fix, then push). Before every commit: document the change
   (README, CHANGELOG, this file, docs/guide when the UI changes) and re-check the existing docs against the code. The .xcodeproj and build/ stay out of git.
 - Charts: Swift Charts; colours from `Palette` in `UsagePanel.swift` (working = green slot, waiting = orange, heatmap = blue).
+- Shared with the iOS app (`Shared/`): `Fmt` (tokens, durations, countdowns, "5m ago"), `UsageLevel` (75% / 90%
+  thresholds and colours of a plan limit), `readJSONObject(_:)` (file or data → `[String: Any]?`),
+  `Data.writeAtomically(to:permissions:)`, `DashboardSnapshot`. Don't duplicate them per app.

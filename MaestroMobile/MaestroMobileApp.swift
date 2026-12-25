@@ -77,14 +77,14 @@ struct MobileSettingsView: View {
             Form {
                 Section("Source") {
                     LabeledContent("Folder", value: store.folderName ?? "—")
-                    if let t = store.lastRead { LabeledContent("Last read", value: MFmt.since(t)) }
+                    if let t = store.lastRead { LabeledContent("Last read", value: Fmt.since(t)) }
                     Button("Choose Another Folder…") { picking = true }
                     Button("Forget the Folder", role: .destructive) { store.forget(); dismiss() }
                 }
                 Section("Macs") {
                     if store.snapshots.isEmpty { Text("None yet").foregroundStyle(.secondary) }
                     ForEach(store.snapshots, id: \.computer) { s in
-                        LabeledContent(s.computer, value: "updated \(MFmt.since(s.generatedAt))")
+                        LabeledContent(s.computer, value: "updated \(Fmt.since(s.generatedAt))")
                     }
                 }
                 if let a = store.account {
