@@ -157,7 +157,7 @@ extension UsageStore {
 
     /// Start of the current 5-hour window from message times (any order): the first message after a gap of 5 h or
     /// more, or the first one 5 h or more after the previous window started. nil when that window has ended.
-    static func windowStart(messages: [Date], now: Date) -> Date? {
+    nonisolated static func windowStart(messages: [Date], now: Date) -> Date? {
         let times = messages.sorted()
         var start: Date?
         for (i, t) in times.enumerated() {
@@ -168,7 +168,7 @@ extension UsageStore {
         return s
     }
 
-    static func compute(_ snap: UsageSnapshot, project: String?, now: Date = Date()) -> UsageStats {
+    nonisolated static func compute(_ snap: UsageSnapshot, project: String?, now: Date = Date()) -> UsageStats {
         var st = UsageStats()
         let cal = Calendar.current
         let startToday = cal.startOfDay(for: now)

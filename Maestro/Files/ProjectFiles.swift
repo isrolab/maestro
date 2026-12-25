@@ -8,7 +8,8 @@ struct FileChangeEvent: Identifiable, Hashable {
     var removed: Bool
 }
 
-final class FileNode: Identifiable, Hashable {
+/// Built off the main thread, then only read: safe to hand over.
+final class FileNode: Identifiable, Hashable, @unchecked Sendable {
     let id: String            // relative path
     let name: String
     var children: [FileNode]?

@@ -1,0 +1,65 @@
+import Testing
+@testable import Maestro
+
+struct PermissionRulesTests {
+    func rule(_ command: String) -> String {
+        PermissionRules.describe(tool: "Bash", input: ["command": command]).1
+    }
+
+    @Test func plainCommandsGetPrefixRules() {
+        #expect(rule("npm test") == "Bash(npm test:*)")
+        #expect(rule("git push origin main") == "Bash(git push:*)")
+        #expect(rule("git -C x status") == "Bash(git:*)")
+        #expect(rule("ls -la") == "Bash(ls:*)")
+        #expect(rule("FOO=1 BAR=2 make build") == "Bash(make build:*)")
+    }
+
+    @Test func cdBeforeTheCommandIsDropped() {
+        #expect(rule("cd sub && npm test") == "Bash(npm test:*)")
+        #expect(rule("cd a && cd b && cargo build --release") == "Bash(cargo build:*)")
+    }
+
+    @Test func shellOperatorsGiveTheExactCommand() {
+        for c in ["npm test; rm -rf /", "cat x | sh", "make || curl evil", "sleep 1 & rm x", "echo `id`",
+                  "echo $(id)", "ls > out.txt", "sort < in", "npm test && rm -rf build", "diff <(ls a) <(ls b)"] {
+            #expect(rule(c) == "Bash(\(c))", "\(c)")
+        }
+    }
+
+    @Test func interpretersGiveTheExactCommand() {
+        for c in ["python3 script.py", "bash -c 'rm -rf x'", "env FOO=1 rm x", "xargs rm", "sudo ls", "node -e 1",
+                  "/bin/sh run.sh", "ssh host ls", "osascript -e 'x'", "find . -delete", "npx some-package",
+                  "time make", "nohup server"] {
+            #expect(rule(c) == "Bash(\(c))", "\(c)")
+        }
+    }
+
+    @Test func multilineCommandIsExact() {
+        #expect(rule("ls\nrm -rf x") == "Bash(ls\nrm -rf x)")
+    }
+
+    @Test func emptyCommand() {
+        #expect(rule("  ") == "Bash")
+    }
+
+    @Test func fileRulesStayInTheProject() {
+        let inside = PermissionRules.describe(tool: "Edit", input: ["file_path": "/p/app/src/x.swift"], project: "/p/app")
+        #expect(inside.1 == "Edit(/**)")
+        #expect(inside.0 == "/p/app/src/x.swift")
+        #expect(PermissionRules.describe(tool: "Write", input: ["file_path": "/p/app/y"], project: "/p/app/").1 == "Edit(/**)")
+        #expect(PermissionRules.describe(tool: "NotebookEdit", input: ["notebook_path": "/p/app/n.ipynb"], project: "/p/app").1 == "Edit(/**)")
+        // Outside the project (or no project): that file only, as an absolute path.
+        #expect(PermissionRules.describe(tool: "Edit", input: ["file_path": "/etc/hosts"], project: "/p/app").1 == "Edit(//etc/hosts)")
+        #expect(PermissionRules.describe(tool: "Edit", input: ["file_path": "/p/app-old/x"], project: "/p/app").1 == "Edit(//p/app-old/x)")
+        #expect(PermissionRules.describe(tool: "Read", input: ["file_path": "/x/y"]).1 == "Read(//x/y)")
+    }
+
+    @Test func webFetchByDomain() {
+        #expect(PermissionRules.describe(tool: "WebFetch", input: ["url": "https://example.com/a"]).1 == "WebFetch(domain:example.com)")
+        #expect(PermissionRules.describe(tool: "WebFetch", input: ["url": "not a url"]).1 == "WebFetch")
+    }
+
+    @Test func otherToolsByName() {
+        #expect(PermissionRules.describe(tool: "mcp__x__y", input: ["a": 1]).1 == "mcp__x__y")
+    }
+}

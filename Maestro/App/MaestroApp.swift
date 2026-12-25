@@ -1,7 +1,40 @@
 import SwiftUI
 import UserNotifications
 
+/// Entry point. Under unit tests (the app hosts MaestroTests) nothing of Maestro starts: no windows, no hooks
+/// setup, no instances restored, no files written. The test host has the real app's bundle id, so it shares its
+/// settings and support folder (see CLAUDE.md).
 @main
+enum MaestroMain {
+    static func main() {
+        if LaunchOptions.isRunningTests {
+            TestHost.run()
+        } else {
+            MaestroApp.main()
+        }
+    }
+}
+
+/// A bare application for the test bundle to run in.
+@MainActor
+private final class TestHost: NSObject, NSApplicationDelegate {
+    private static let delegate = TestHost()
+
+    nonisolated static func run() {
+        MainActor.assumeIsolated {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.accessory)      // no Dock icon, but it still answers "quit" when the tests end
+            app.delegate = delegate
+            app.run()
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { .terminateNow }
+    func application(_ app: NSApplication, shouldSaveSecureApplicationState coder: NSCoder) -> Bool { false }
+    func application(_ app: NSApplication, shouldRestoreSecureApplicationState coder: NSCoder) -> Bool { false }
+}
+
 struct MaestroApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel.shared
@@ -53,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler done: @escaping () -> Void) {
         let id = response.notification.request.content.userInfo["instance"] as? String
+        nonisolated(unsafe) let done = done        // called once, on the main queue
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 if let id, let inst = AppModel.shared.instances.first(where: { $0.id.uuidString == id }) {

@@ -7,13 +7,13 @@
 # The full log is in build/ios.log.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-xcodegen generate -q
+scripts/generate.sh
 mkdir -p build
 
 if [[ "${1:-}" == "--device" ]]; then
   TEAM="${2:?usage: scripts/build-ios.sh --device TEAMID}"
   if ! xcodebuild -project Maestro.xcodeproj -scheme MaestroMobile -configuration Release \
-       -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+       -destination 'generic/platform=iOS' -derivedDataPath build/ios -onlyUsePackageVersionsFromResolvedFile \
        DEVELOPMENT_TEAM="$TEAM" -allowProvisioningUpdates build > build/ios.log 2>&1; then
     grep -E "error:" build/ios.log | sort -u | head -20; echo "BUILD FAILED (build/ios.log)"; exit 1
   fi
