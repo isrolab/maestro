@@ -126,60 +126,6 @@ struct AccountSection: View {
     }
 }
 
-/// One line at the top of the Usage panel: plan, name, and the account menu.
-struct AccountSummary: View {
-    @Environment(AppModel.self) private var model
-    @State private var confirmSignOut = false
-    @State private var signingIn = false
-
-    var body: some View {
-        let account = model.account
-        HStack(spacing: 8) {
-            Image(systemName: account.info?.loggedIn == false ? "person.crop.circle.badge.exclamationmark" : "person.crop.circle")
-                .foregroundStyle(account.info?.loggedIn == false ? .orange : .secondary)
-            if let i = account.info {
-                if i.loggedIn {
-                    Text(account.planLabel).font(.callout.weight(.semibold))
-                    Text(i.name.isEmpty ? i.email : i.name).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                } else {
-                    Text("Signed out").font(.callout.weight(.semibold)).foregroundStyle(.orange)
-                }
-            } else {
-                Text("Account…").font(.callout).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Menu {
-                if let i = account.info, i.loggedIn {
-                    Text(i.email)
-                    if let price = account.listPrice { Text("List price: \(price)") }
-                    Divider()
-                    Button("Billing and Subscription…") { NSWorkspace.shared.open(AccountLinks.billing) }
-                    Button("Usage Limits on claude.ai…") { NSWorkspace.shared.open(AccountLinks.usage) }
-                    Divider()
-                    Button("Switch Account…") { signingIn = true }
-                    Button("Sign Out…") { confirmSignOut = true }
-                } else {
-                    Button("Sign In…") { signingIn = true }
-                }
-                Divider()
-                SettingsLink { Text("Account Details…") }
-            } label: { Image(systemName: "ellipsis.circle") }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help("Account: details, billing, switch account, sign out")
-        }
-        .help(account.info.map { $0.loggedIn ? "\(account.planLabel) plan · \($0.email)" : "Claude Code is signed out on this Mac" } ?? "")
-        .alert("Sign out of Claude Code?", isPresented: $confirmSignOut) {
-            Button("Sign Out", role: .destructive) { model.account.signOut() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Every Claude Code session on this Mac, in Maestro and in your terminals, loses access until you sign in again. Your conversations are kept.")
-        }
-        .sheet(isPresented: $signingIn) { SignInSheet() }
-    }
-}
-
 /// Runs `claude auth login` in a small terminal: Claude Code opens the browser, and asks for a code if the
 /// browser can't reach it back.
 struct SignInSheet: View {

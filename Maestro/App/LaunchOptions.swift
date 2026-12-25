@@ -4,7 +4,7 @@ import AppKit
 ///   open -a "Maestro" --args --project ~/Code/app --instances 4
 /// --project <path>     project folder for the first window
 /// --instances <n>      start n Claude instances there
-/// --panel git|files|activity|usage, --role terminals|dashboard, --layout grid|tabs
+/// --panel code|activity (git and files also mean code, usage means activity), --role terminals|dashboard, --layout grid|tabs
 /// --open-settings [general|account|devices]   open the Settings window too, on that tab (documentation screenshots)
 /// --claude-args "<args>" extra `claude` arguments for those instances only (shell syntax), e.g. for tests:
 ///                      --claude-args "--model haiku --permission-mode default 'Create hello.txt'"
@@ -29,7 +29,7 @@ enum LaunchOptions {
         guard let raw = value("--project") else { return }
         let path = (raw as NSString).expandingTildeInPath
         model.setProject(path, for: window)
-        if let p = value("--panel"), let tab = InspectorTab.allCases.first(where: { $0.rawValue.lowercased() == p.lowercased() }) {
+        if let p = value("--panel"), let tab = InspectorTab(name: p) {
             model.update(window) { $0.inspectorTab = tab; $0.showInspector = true }
         }
         if let r = value("--role"), let role = WindowRole(rawValue: r) { model.update(window) { $0.role = role } }

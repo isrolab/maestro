@@ -90,33 +90,22 @@ private struct InstanceRow: View {
     }
 }
 
+/// Instance counts and the memory warning. Plan usage, tokens and CPU / RAM figures are in the usage bar.
 private struct SidebarFooter: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let sys = model.system
-        let fiveH = model.usage.totals(since: Date().addingTimeInterval(-5 * 3600))
-        let today = model.usage.totals(since: Calendar.current.startOfDay(for: Date()))
         let working = model.instances.filter { $0.status == .working }.count
+        let waiting = model.instances.filter(\.needsAttention).count
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text("\(model.instances.count) instances")
                 Spacer()
                 Text("\(working) working").foregroundStyle(.secondary)
+                if waiting > 0 { Text("· \(waiting) waiting").foregroundStyle(.orange) }
             }
-            PlanUsageCompact()
-            HStack {
-                Text("Today \(Fmt.tokens(today.tokens)) tok")
-                Spacer()
-                Text("5h \(Fmt.tokens(fiveH.tokens))").foregroundStyle(.secondary)
-            }
-            .help("Tokens today and in the last 5 hours, from your transcripts")
-            HStack {
-                Text("RAM \(Int(sys.memoryFraction * 100))%")
-                Spacer()
-                Text(String(format: "Load %.1f / %d", sys.load1, sys.cores)).foregroundStyle(.secondary)
-            }
-            if let w = sys.warning {
+            .help("All instances in every window; working = Claude is busy, waiting = it needs you")
+            if let w = model.system.warning {
                 Label(w + " — think twice before adding instances", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)

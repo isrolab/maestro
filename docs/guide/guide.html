@@ -62,7 +62,7 @@
   <img class="icon" src="img/icon.png" alt="">
   <h1>Maestro</h1>
   <div class="sub">User guide — every panel, button and menu, with the flows of a working day</div>
-  <p class="lead">Maestro is a Mac app for running many Claude Code sessions at the same time, each one in its own terminal, with the project's Git, files, activity and plan usage beside them.</p>
+  <p class="lead">Maestro is a Mac app for running many Claude Code sessions at the same time, each one in its own terminal, with the project's code (git and files) and the work's activity beside them, and an always-on-top usage bar for your plan.</p>
   <p class="muted" style="margin-top:20pt">Version 0.1 · December 2026 · Mac (macOS 14 or later), plus a companion app for iPhone and iPad.<br>
   All examples use a made-up project, <b>acme-shop</b> (an online shop), and a made-up account, <b>Sam Rivera</b> on the Max plan. The terminals in the pictures play scripted sessions.</p>
 </section>
@@ -76,17 +76,16 @@
   <div style="padding-left:20pt">3.1 Start the day · 3.2 Claude asks for permission · 3.3 Two instances, one file · 3.4 Review and commit · 3.5 Watch your plan · 3.6 A side-screen dashboard · 3.7 On iPhone and iPad · 3.8 Your account · 3.9 End of the day</div>
   <div><b>4</b>Instances and panes</div>
   <div><b>5</b>The sidebar</div>
-  <div><b>6</b>Git panel</div>
-  <div><b>7</b>Files panel</div>
-  <div><b>8</b>Activity panel</div>
-  <div><b>9</b>Usage panel</div>
-  <div><b>10</b>Dashboard and tabs</div>
-  <div><b>11</b>The usage bar</div>
-  <div><b>12</b>Settings</div>
-  <div><b>13</b>iPhone and iPad app</div>
-  <div><b>14</b>Menus, shortcuts and screens</div>
-  <div><b>15</b>Where the figures come from, and privacy</div>
-  <div><b>16</b>Troubleshooting</div>
+  <div><b>6</b>Code panel</div>
+  <div><b>7</b>Activity panel</div>
+  <div><b>8</b>Dashboard and tabs</div>
+  <div><b>9</b>The usage bar</div>
+  <div><b>10</b>Settings</div>
+  <div><b>11</b>iPhone and iPad app</div>
+  <div><b>12</b>Menus, shortcuts and screens</div>
+  <div><b>13</b>Where the figures come from, and privacy</div>
+  <div><b>14</b>Troubleshooting</div>
+  <div><b>15</b>Audit of December 2026: what was checked and fixed</div>
 </div>
 
 <!-- ============================== 1 ============================== -->
@@ -109,47 +108,49 @@
 </table>
 
 <div class="box tip"><b class="t">The three ways to see your usage</b>
-<b>Usage bar</b>: a strip always on top of every app (section 11). <b>Usage panel</b>: the details, inside a window (section 9). <b>iPhone and iPad</b>: the same figures away from the Mac (section 13).</div>
+<b>Usage bar</b>: a strip always on top of every app, with every figure (section 9). <b>Activity panel</b>: charts and details the bar has no room for, inside a window (section 7). <b>iPhone and iPad</b>: the same figures away from the Mac (section 11).</div>
 
 <!-- ============================== 2 ============================== -->
 <h2><span class="num">2</span>The main window at a glance</h2>
-<p>A window has three columns: the <b>sidebar</b> (instances), the <b>terminals</b>, and the <b>panels</b> (Git, Files, Activity, Usage). Here Sam runs four instances on acme-shop: one is working, one asks for permission, one has finished and waits, one is new.</p>
+<p>A window has three columns: the <b>sidebar</b> (instances), the <b>terminals</b>, and the <b>panel</b> with two tabs, Code and Activity. Here Sam runs four instances on acme-shop: one is working, one asks for permission, one has finished and waits, one is new. In the tabs layout below you see one of them at a time.</p>
 <figure class="callout">
   <img src="img/overview.jpg" alt="Main window">
   <span class="b" style="left:9%;top:16%">1</span>
-  <span class="b" style="left:9%;top:88%">2</span>
-  <span class="b" style="left:19.5%;top:2.8%">3</span>
-  <span class="b" style="left:74%;top:6.5%">4</span>
-  <span class="b" style="left:80.5%;top:6.5%">5</span>
-  <span class="b" style="left:86.5%;top:6.5%">6</span>
-  <span class="b" style="left:91.6%;top:6.5%">7</span>
-  <span class="b" style="left:95.6%;top:6.5%">8</span>
-  <span class="b" style="left:98.8%;top:6.5%">9</span>
-  <span class="b" style="left:31%;top:6.4%">10</span>
-  <span class="b" style="left:44%;top:38%">11</span>
-  <span class="b" style="left:30%;top:79%">12</span>
-  <span class="b" style="left:77.6%;top:7.4%">13</span>
+  <span class="b" style="left:9%;top:91%">2</span>
+  <span class="b" style="left:20.5%;top:5.2%">3</span>
+  <span class="b" style="left:75.5%;top:5.6%">4</span>
+  <span class="b" style="left:82.6%;top:5.6%">5</span>
+  <span class="b" style="left:88.4%;top:5.6%">6</span>
+  <span class="b" style="left:92.4%;top:5.6%">7</span>
+  <span class="b" style="left:95.5%;top:5.6%">8</span>
+  <span class="b" style="left:98.2%;top:5.6%">9</span>
+  <span class="b" style="left:34%;top:11.8%">10</span>
+  <span class="b" style="left:52%;top:55%">11</span>
+  <span class="b" style="left:44%;top:20%">12</span>
+  <span class="b" style="left:85%;top:9.8%">13</span>
   <span class="b" style="left:77%;top:24%">14</span>
-  <span class="b" style="left:77%;top:55%">15</span>
-  <figcaption>Four instances on acme-shop, Git panel open.</figcaption>
+  <span class="b" style="left:77%;top:45%">15</span>
+  <span class="b" style="left:30%;top:8.4%">16</span>
+  <figcaption>Four instances on acme-shop in the tabs layout (one at a time), Code panel open.</figcaption>
 </figure>
 <table>
   <tr><th>#</th><th>What</th><th>What it does</th></tr>
   <tr><td><span class="badge">1</span></td><td>Sidebar</td><td class="wrap">The instances of this window, then those in other windows and those not shown anywhere. Each row shows a status dot, name, status and tokens. Click to go there. Section 5.</td></tr>
-  <tr><td><span class="badge">2</span></td><td>Sidebar footer</td><td class="wrap">Instances and how many work; plan session and week; the weekly reset countdown; tokens today and over 5 h; RAM and CPU load, with a warning when the Mac is overloaded.</td></tr>
+  <tr><td><span class="badge">2</span></td><td>Sidebar footer</td><td class="wrap">How many instances there are, how many work and how many wait for you; a warning when the Mac is overloaded. Plan usage, tokens, CPU and RAM are in the usage bar (section 9).</td></tr>
   <tr><td><span class="badge">3</span></td><td>Project</td><td class="wrap">The window's folder. Click to switch to a recent project or open another (<kbd>⌘O</kbd>).</td></tr>
   <tr><td><span class="badge">4</span></td><td>N waiting</td><td class="wrap">Shows only when instances wait for you. Click (or <kbd>⌘J</kbd>) to jump to the next one.</td></tr>
-  <tr><td><span class="badge">5</span></td><td>Terminals / Dashboard</td><td class="wrap">What the window shows: the terminals, or a dashboard of the four panels side by side (section 10).</td></tr>
+  <tr><td><span class="badge">5</span></td><td>Terminals / Dashboard</td><td class="wrap">What the window shows: the terminals, or a dashboard of the Code and Activity panels side by side (section 8).</td></tr>
   <tr><td><span class="badge">6</span></td><td>Grid / Tabs</td><td class="wrap">All instances at once, or one at a time with tabs (<kbd>⌘1</kbd>…<kbd>⌘9</kbd>).</td></tr>
   <tr><td><span class="badge">7</span></td><td>Columns</td><td class="wrap">Grid columns: Automatic, or 1 to 6.</td></tr>
   <tr><td><span class="badge">8</span></td><td>New instance</td><td class="wrap">Starts Claude in the project (<kbd>⌘T</kbd>).</td></tr>
-  <tr><td><span class="badge">9</span></td><td>Panels</td><td class="wrap">Shows or hides the right-hand panels.</td></tr>
+  <tr><td><span class="badge">9</span></td><td>Panels</td><td class="wrap">Shows or hides the right-hand panel.</td></tr>
   <tr><td><span class="badge">10</span></td><td>Pane header</td><td class="wrap">The instance's status, title, figures, zoom and ⋯ menu (section 4).</td></tr>
-  <tr><td><span class="badge">11</span></td><td>Orange pane</td><td class="wrap">This instance needs you: here Claude asks to run <code>npm test</code>. The orange goes away once you've looked at it.</td></tr>
+  <tr><td><span class="badge">11</span></td><td>Orange border</td><td class="wrap">This instance needs you: here Claude finished and asks whether to update the README. The orange goes away once you've looked at it.</td></tr>
   <tr><td><span class="badge">12</span></td><td>Terminal</td><td class="wrap">A real <code>claude</code>: type, scroll, select and copy as in Terminal.</td></tr>
-  <tr><td><span class="badge">13</span></td><td>Panel tabs</td><td class="wrap">Git, Files, Activity, Usage.</td></tr>
-  <tr><td><span class="badge">14</span></td><td>Changes</td><td class="wrap">Files changed in the project, with lines added and removed; stage, commit (section 6).</td></tr>
-  <tr><td><span class="badge">15</span></td><td>Commits</td><td class="wrap">The latest commits; open one to see its files and diffs.</td></tr>
+  <tr><td><span class="badge">13</span></td><td>Panel tabs</td><td class="wrap">Code (git and files) and Activity (instances, timeline, charts, sessions).</td></tr>
+  <tr><td><span class="badge">14</span></td><td>Changes</td><td class="wrap">Files changed in the project, with who edited them and lines added and removed; stage, commit (section 6).</td></tr>
+  <tr><td><span class="badge">15</span></td><td>Changing now, Commits</td><td class="wrap">Files changing in the last 10 minutes, then the latest commits; open one to see its files and diffs.</td></tr>
+  <tr><td><span class="badge">16</span></td><td>Tabs</td><td class="wrap">In the tabs layout, one tab per instance with its status dot and shortcut (<kbd>⌘1</kbd>…<kbd>⌘9</kbd>). In the grid layout every instance has its own pane instead.</td></tr>
 </table>
 <div class="box tip"><b class="t">Tooltips everywhere</b>Rest the pointer on any button, badge or figure for a second: a tooltip says what it is and what it does.</div>
 
@@ -185,14 +186,14 @@
 
 <h3>3.3 Two instances, one file</h3>
 <div class="side narrow">
-  <figure><img src="img/files.jpg" alt=""><figcaption>Files panel: total.ts changed by two instances (⚠).</figcaption></figure>
+  <figure><img src="img/code.jpg" alt=""><figcaption>Code panel: total.ts changed by two instances (⚠), with who edited each file.</figcaption></figure>
   <div>
     <p>The discount instance and the refactoring instance both edit <code>src/cart/total.ts</code>. They share the folder, so one could overwrite the other's work.</p>
-    <figure><img src="img/pane-header-shared.png" alt=""><figcaption>"⚠ 1": one file changed by another instance in the last 10 minutes.</figcaption></figure>
+    <figure><img src="img/pane-header-shared.png" alt=""><figcaption>The pane header of an instance that shares a file with another one: "⚠ 1 shared file", waiting for you for 15 s, +64 −31 lines, tokens, context gauge, zoom and ⋯ menu.</figcaption></figure>
     <ol class="flow">
-      <li>Both panes show <b>⚠ shared file</b>, the Files panel marks the file, and a notification tells you.</li>
+      <li>Both panes show <b>⚠ shared file</b>, the Code panel marks the file (⚠), the Activity panel lists it at the top, and a notification tells you.</li>
       <li>Click the ⚠ in a pane header: a list shows the file and the other instance; click it to go there.</li>
-      <li>Check the file (Git panel › click it for its diff), then tell one instance to re-read it or to leave it alone.</li>
+      <li>Check the file (Code panel › Changes › click it for its diff), then tell one instance to re-read it or to leave it alone.</li>
     </ol>
     <div class="result"><b>Result:</b> conflicts are caught while they happen, not at commit time.</div>
     <div class="box tip"><b class="t">Avoiding it</b>Give each instance its own area ("only touch src/checkout"), or run instances on separate copies of the project (git worktrees) in separate windows.</div>
@@ -201,11 +202,11 @@
 
 <h3>3.4 Review and commit</h3>
 <div class="side narrow">
-  <figure><img src="img/git.jpg" alt=""><figcaption>Git panel: branch, changes, commit box, commits.</figcaption></figure>
+  <figure><img src="img/code.jpg" alt=""><figcaption>Code panel: branch, changes, commit box, commits.</figcaption></figure>
   <div>
     <ol class="flow">
-      <li>Open <b>Git</b>. Each changed file shows <b>+added −removed</b> lines. Click one to see its diff.</li>
-      <li>Click <b>⊕</b> to stage a file, or <b>Stage all</b>. Staged files are marked "staged"; <b>⊖</b> unstages.</li>
+      <li>Open <b>Code</b>. Each changed file shows <b>+added −removed</b> lines. Click one to see its diff.</li>
+      <li>Click <b>⊕</b> to stage a file, or <b>Stage all</b>. Staged files show a green <b>⊖</b>; click it to unstage.</li>
       <li>Type a message ("Discount codes at checkout") and click <b>Commit N</b>, where N is the number of staged files.</li>
       <li>Click <b>↑</b> to push. The first push of a new branch sets its upstream on <code>origin</code>.</li>
     </ol>
@@ -217,26 +218,26 @@
 <h3>3.5 Watch your plan</h3>
 <figure><img src="img/usage-bar.png" alt=""><figcaption>The usage bar, floating at the top of the screen over every app.</figcaption></figure>
 <ol class="flow">
-  <li>The <b>usage bar</b> stays in sight all day: your plan and login, this session (38%, resets in 02:11:22) and this week (31%, resets in 45 hours).</li>
+  <li>The <b>usage bar</b> stays in sight all day: your plan and login, this session (38%, resets in 02:10:54) and this week (41%, resets in 44 hours).</li>
   <li>The tick on each gauge is how much of the window has passed. Blue left of the tick = <b>under pace</b>: you can keep going.</li>
-  <li>The days show how much of the week each day used: Monday and Tuesday were busy (10% each).</li>
+  <li>The days show how much of the week each day used: the weekdays were busy, the weekend quiet.</li>
   <li>Right-click the bar to choose sections, one or two rows, and opacity.</li>
 </ol>
-<div class="result"><b>Result:</b> you see a limit coming hours ahead, not when Claude Code stops. The Usage panel adds the forecast: "At this pace: about 52% at the reset — fine".</div>
+<div class="result"><b>Result:</b> you see a limit coming hours ahead, not when Claude Code stops. The Activity panel adds the forecast: "At this pace: about 52% at the reset — fine".</div>
 
 <h3>3.6 A side-screen dashboard</h3>
-<p>On a second or third screen, open <b>File › New Dashboard Window</b> (<kbd>⌥⌘N</kbd>), or switch a window to <b>Dashboard</b>: Git, Files, Activity and Usage side by side, for the whole project. <b>Layout › Spread Windows Over All Screens</b> (<kbd>⌥⌘L</kbd>) does it for every screen at once. See section 10.</p>
+<p>On a second or third screen, open <b>File › New Dashboard Window</b> (<kbd>⌥⌘N</kbd>), or switch a window to <b>Dashboard</b>: the Code and Activity panels side by side, for the whole project. <b>Layout › Spread Windows Over All Screens</b> (<kbd>⌥⌘L</kbd>) does it for every screen at once. See section 8.</p>
 
 <h3>3.7 On iPhone and iPad</h3>
-<p>At lunch, Sam checks the Maestro app on the phone: the session is at 38%, the week under pace, one instance waits. The figures come from the Mac through iCloud Drive, every minute. See section 13.</p>
+<p>At lunch, Sam checks the Maestro app on the phone: the session is at 38%, the week under pace, one instance waits. The figures come from the Mac through iCloud Drive, every minute. See section 11.</p>
 
 <h3>3.8 Your account</h3>
-<p>In <b>Settings › Account</b>: who is signed in, the plan and its list price, the organisation, when the login expires. <b>Switch Account…</b> signs in with another account; <b>Sign Out…</b> signs every Claude Code session on the Mac out. See section 12.</p>
+<p>In <b>Settings › Account</b>: who is signed in, the plan and its list price, the organisation, when the login expires. <b>Switch Account…</b> signs in with another account; <b>Sign Out…</b> signs every Claude Code session on the Mac out. See section 10.</p>
 
 <h3>3.9 End of the day</h3>
 <ol class="flow">
   <li>Quit Maestro (<kbd>⌘Q</kbd>). It asks first, because the instances stop.</li>
-  <li>Each finished session sends a summary: duration, tokens, files edited, commits, lines. The Activity panel keeps the last 15.</li>
+  <li>Each finished session sends a summary: duration, tokens, files edited, commits, lines. The Activity panel's Sessions list shows them with their files, commits and lines.</li>
   <li>Tomorrow, the instances come back in the same conversations.</li>
 </ol>
 
@@ -265,7 +266,7 @@
   <tr><td>Restart (Resume Conversation)</td><td class="wrap">Stops and restarts <code>claude</code> in the same conversation; before the first message, a fresh one. Useful after changing settings, MCP servers or CLAUDE.md.</td></tr>
   <tr><td>Copy Session ID</td><td class="wrap">For <code>claude --resume &lt;id&gt;</code> elsewhere.</td></tr>
   <tr><td>Reveal Folder in Finder</td><td class="wrap">Opens the instance's folder.</td></tr>
-  <tr><td>Close Instance…</td><td class="wrap">Stops it, after asking. The conversation stays in Claude Code's history (Usage › Recent sessions › Resume).</td></tr>
+  <tr><td>Close Instance…</td><td class="wrap">Stops it, after asking. The conversation stays in Claude Code's history (Activity › Sessions › right-click › Resume).</td></tr>
 </table>
 
 <h3>Grid and tabs</h3>
@@ -286,89 +287,61 @@
     <h4>Right-click on an instance</h4>
     <p>Rename…, Move Here, Restart (Resume Conversation), Close Instance….</p>
     <h4>Footer</h4>
-    <p>Instance count and how many are working; session and week %; the weekly reset countdown; tokens today and in 5 h; RAM and CPU load. The warning shows when RAM is nearly full or the load exceeds 1.5 × the number of cores: think twice before adding instances.</p>
+    <p>How many instances, how many work, and how many wait for you (orange). The warning shows when RAM is nearly full or the load exceeds 1.5 × the number of cores: think twice before adding instances. Plan usage, tokens, CPU and RAM are not repeated here: they are in the usage bar.</p>
   </div>
 </div>
 
 <!-- ============================== 6 ============================== -->
-<h2><span class="num">6</span>Git panel</h2>
+<h2><span class="num">6</span>Code panel</h2>
+<p>The right-hand panel has two tabs, <b>Code</b> and <b>Activity</b>. Code puts everything about the project's code in one list, so you see the branch, what changed, who changed it and the history without switching panels. Click a section's header to fold or unfold it.</p>
 <div class="side narrow">
-  <figure><img src="img/git.jpg" alt=""></figure>
+  <figure><img src="img/code.jpg" alt=""><figcaption>Code: branch, changes with who edited them, commit box, files changing now, commits.</figcaption></figure>
   <div>
     <table>
       <tr><th>Element</th><th>What it does</th></tr>
       <tr><td>Branch menu</td><td class="wrap">The current branch; pick another local branch to switch.</td></tr>
-      <tr><td>↑N ↓N</td><td class="wrap">Commits to push / to pull.</td></tr>
-      <tr><td>no upstream</td><td class="wrap">The branch has no remote branch yet (the first push creates it).</td></tr>
-      <tr><td>⟳ Fetch</td><td class="wrap">Downloads the remotes' new commits, without changing your files.</td></tr>
-      <tr><td>↓ Pull</td><td class="wrap">Brings them in, fast-forward only: never a merge.</td></tr>
-      <tr><td>↑ Push</td><td class="wrap">Sends your commits.</td></tr>
-      <tr><td>Summary line</td><td class="wrap">Files changed, lines +/−, branches, when the panel last refreshed.</td></tr>
-      <tr><td>Change row</td><td class="wrap">Status letter (M modified, A added, D deleted, ? new), name, folder, +/−. Click: diff. ⊕/⊖: stage/unstage. Right-click: Open, Reveal in Finder, Copy Path.</td></tr>
+      <tr><td>↑N ↓N, no upstream</td><td class="wrap">Commits to push / to pull; "no upstream": the branch has no remote branch yet (the first push creates it).</td></tr>
+      <tr><td>⟳ ↓ ↑</td><td class="wrap"><b>Fetch</b> (download the remotes' new commits, files unchanged), <b>Pull</b> (fast-forward only: never a merge), <b>Push</b>.</td></tr>
+      <tr><td>Summary line</td><td class="wrap">Files changed, lines +/−, branches, files, last refresh.</td></tr>
+      <tr><td><b>Changes</b></td><td class="wrap">Each changed file: status letter (M modified, A added, D deleted, ? new; hover for its meaning), name, an orange dot if it changed in the last 10 minutes (it fades), folder, ⚠ when two instances changed it, a blue tag with <b>the instance that edited it</b>, and +/− lines. Click: its diff. ⊕ stages it, the green ⊖ unstages it. Right-click: Open, Reveal in Finder, Copy Path.</td></tr>
       <tr><td>Stage all / Unstage all</td><td class="wrap">For the whole project.</td></tr>
-      <tr><td>Commit message, Commit N</td><td class="wrap">Commits the N staged files.</td></tr>
-      <tr><td>Commits</td><td class="wrap">The last 150, with author, date, branches and tags. Expand one for its files; click a file for its diff.</td></tr>
+      <tr><td>Commit message, Commit N</td><td class="wrap">Commits the N staged files. If it fails, git's message shows and your text stays.</td></tr>
+      <tr><td><b>Changing now</b></td><td class="wrap">Every change in the folder in the last 10 minutes, newest first, including files git ignores or that were already committed. Double-click to open.</td></tr>
+      <tr><td><b>Commits</b></td><td class="wrap">The last 150, with author, date, branches and tags. Click one for its files; click a file for its diff.</td></tr>
+      <tr><td><b>All files</b></td><td class="wrap">Folded at first. The project's files as a tree with their git status; type in <b>Filter files</b> to find one.</td></tr>
     </table>
     <p class="muted">The panel refreshes when files change and every 15 s. If the project is a subfolder of a repository, only that folder's changes are listed.</p>
+    <div class="box tip"><b class="t">Use case</b>Claude says it "updated the config": <b>Changing now</b> shows which file and when, its tag says which instance, and a click in Changes shows the diff.</div>
   </div>
 </div>
 
 <!-- ============================== 7 ============================== -->
-<h2><span class="num">7</span>Files panel</h2>
+<h2><span class="num">7</span>Activity panel</h2>
+<p>Everything about the work, in one scrolling panel: who works and who waits, what they changed, how the tokens are spread over the days and hours, and the sessions. <b>This project</b> (its folder and subfolders) or <b>All projects</b>, at the top, with how many transcripts were read. The figures the usage bar already shows (plan usage, token totals, top models and projects, the Mac's CPU and RAM, the account) are not repeated here: the window is for the work, the bar for the figures.</p>
 <div class="side narrow">
-  <figure><img src="img/files.jpg" alt=""></figure>
+  <figure><img src="img/activity.jpg" alt=""><figcaption>Activity: running instances, forecast, timeline, lines changed, then the charts.</figcaption></figure>
   <div>
-    <h4>Recent changes</h4>
-    <p>A live feed of the files changing in the project, newest first, with fading highlights. The blue tag says <b>which instance</b> edited the file (from Claude Code's transcripts); ⚠ marks a file two instances changed. Double-click to open; right-click for Reveal in Finder, Copy Path, Show Diff.</p>
-    <h4>All files</h4>
-    <p>The project's files as a tree, with their git status (M, A, ?). Type in <b>Filter files</b> to find one by name.</p>
-    <div class="box tip"><b class="t">Use case</b>Claude says it "updated the config": the feed shows which file, which instance, and when; a click shows the diff.</div>
-  </div>
-</div>
-
-<!-- ============================== 8 ============================== -->
-<h2><span class="num">8</span>Activity panel</h2>
-<div class="side narrow">
-  <figure><img src="img/activity.jpg" alt=""></figure>
-  <div>
-    <p><b>This project</b> or <b>All projects</b>, at the top.</p>
     <table>
-      <tr><th>Card</th><th>What it shows</th></tr>
-      <tr><td>Same file changed by several instances</td><td class="wrap">The shared files of the last 10 minutes and who changed them. Right-click: go to an instance.</td></tr>
-      <tr><td>Today</td><td class="wrap"><b>Claude worked</b> (all instances added up) and <b>Claude waited for you</b>, with the share of their time.</td></tr>
-      <tr><td>Waiting for you now</td><td class="wrap">Who waits, and for how long. Click to go there.</td></tr>
+      <tr><th>Section</th><th>What it shows</th></tr>
+      <tr><td>Same file changed by several instances</td><td class="wrap">Only when it happens: the shared files of the last 10 minutes and who changed them. Right-click: go to an instance.</td></tr>
+      <tr><td>Running instances</td><td class="wrap">Each instance's status ("Waiting 4m", orange after 10 minutes), tokens, context %, CPU and RAM. Click a row to go there.</td></tr>
+      <tr><td>Weekly forecast</td><td class="wrap">Where your week will be at the reset if you keep the same pace ("about 52% at the reset — fine"), or when you'd reach 100%; the pace per hour and per day.</td></tr>
       <tr><td>Timeline of today</td><td class="wrap">One line per instance: green working, orange waiting for you. Gaps: starting, closed, or Maestro not running.</td></tr>
-      <tr><td>Lines changed today</td><td class="wrap">Written by Claude; committed today; not committed yet (with a warning at 100+ lines for over an hour).</td></tr>
-      <tr><td>Turn length</td><td class="wrap">From your message to Claude's final answer: today's average, median, longest; 7-day table per project.</td></tr>
+      <tr><td>Lines changed today</td><td class="wrap">Written by Claude; committed today; not committed yet (with a warning at 100+ lines for over an hour). Only the project's folder counts, even inside a bigger repository.</td></tr>
+      <tr><td>Tokens per day</td><td class="wrap">30 days, coloured by model; hover a day for the details, or switch to a table.</td></tr>
+      <tr><td>Tokens per hour, When you work</td><td class="wrap">Today hour by hour; a heat map of the last 4 weeks (weekday × hour), red where you hit a plan limit.</td></tr>
+      <tr><td>Turn length</td><td class="wrap">From your message to Claude's final answer: today's average, median, longest; a 7-day table per project in All projects.</td></tr>
+      <tr><td>Tool calls</td><td class="wrap">By type over 7 days, and how many files were edited.</td></tr>
+      <tr><td>API errors today</td><td class="wrap">Only when there are some: each error (limit reached, overloaded…), when and where.</td></tr>
       <tr><td>Permission prompts</td><td class="wrap">Per rule over 7 days, with <b>Always allow…</b> (see 3.2).</td></tr>
-      <tr><td>Finished sessions</td><td class="wrap">The 15 latest summaries. Right-click: Resume in New Instance, Copy Session ID.</td></tr>
+      <tr><td>Sessions</td><td class="wrap">The 15 latest Claude Code sessions: title, model, tool calls, tokens; for sessions that ran in Maestro also files, commits and lines (hover for the files). Right-click: Resume in a New Instance, Copy Session ID.</td></tr>
     </table>
   </div>
 </div>
 
-<!-- ============================== 9 ============================== -->
-<h2><span class="num">9</span>Usage panel</h2>
-<div class="side narrow">
-  <figure><img src="img/usage.jpg" alt=""></figure>
-  <div>
-    <h4>Account line</h4>
-    <p>Your plan and name. Its ⋯ menu: email and list price, Billing and Subscription, Usage Limits on claude.ai, Switch Account…, Sign Out…, Account Details….</p>
-    <h4>Plan usage</h4>
-    <p>The same figures as claude.ai › Settings › Usage. <b>Current session</b> (5 hours, on plans that have it) and <b>This week</b>: % used, when it resets, a "now" tick and a pace note. Below them:</p>
-    <ul>
-      <li><b>Weekly reset in</b>: a live countdown.</li>
-      <li><b>Forecast</b>: where you'll be at the reset at the current pace, or when you'd reach 100%.</li>
-      <li><b>Share of the week used each day</b>: ≈ marks days estimated from tokens, when Maestro wasn't running at the day's start or end.</li>
-      <li><b>Tracking</b>: Maestro instances only, or all your Claude Code sessions (<b>Track all sessions…</b>, section 12).</li>
-    </ul>
-    <h4>Tokens</h4>
-    <p><b>This project</b> (its folder and subfolders) or <b>All projects</b>: tokens today, 5 h, 7 and 30 days, output and cache hits, sessions, compactions, API errors; running instances with tokens, context, CPU and RAM; tokens per day by model (or as a table); per hour; tool calls; files edited; by model; by project; a heat map of when you work, with the hours you hit a limit; recent sessions (right-click: resume, copy ID).</p>
-  </div>
-</div>
-
-<!-- ============================== 10 ============================== -->
-<h2><span class="num">10</span>Dashboard and tabs</h2>
-<figure><img src="img/dashboard.jpg" alt=""><figcaption>A dashboard window: Git, Files, Activity and Usage side by side.</figcaption></figure>
+<!-- ============================== 8 ============================== -->
+<h2><span class="num">8</span>Dashboard and tabs</h2>
+<figure><img src="img/dashboard.jpg" alt=""><figcaption>A dashboard window: Code and Activity side by side.</figcaption></figure>
 <p>A dashboard window shows no terminals: it is for a side screen, where you keep an eye on everything while you work in the terminals on the main screen. Its instances are listed under "Not in a window" in the other windows, so you can bring them back.</p>
 <table>
   <tr><th>Command</th><th>What it does</th></tr>
@@ -378,8 +351,8 @@
   <tr><td>Layout › (a saved arrangement)</td><td class="wrap"><b>Open with Instances</b>, <b>Open Windows Only</b>, or <b>Delete</b>. A window whose screen isn't connected fills the main screen.</td></tr>
 </table>
 
-<!-- ============================== 11 ============================== -->
-<h2><span class="num">11</span>The usage bar</h2>
+<!-- ============================== 9 ============================== -->
+<h2><span class="num">9</span>The usage bar</h2>
 <figure><img src="img/usage-bar.png" alt=""></figure>
 <p>A slim, half-transparent strip that floats above every app, on every Space and over full-screen apps. Drag it anywhere; it never takes the keyboard. It stays even when every Maestro window is closed (Maestro must be running). <b>Window › Show or Hide Usage Bar</b> (<kbd>⌥⌘U</kbd>).</p>
 <table>
@@ -397,8 +370,8 @@
 <h4>Right-click menu</h4>
 <p>Tick the sections to show (Account, This Session, This Week, Share per Day, Claude Worked / Waited, Tokens, Top Models and Projects, RAM and CPU, Computers); <b>Two Rows</b>; <b>Background Opacity</b>; <b>Account</b> (Billing and Subscription, Usage Limits on claude.ai, and Account Details, Sign Out, Switch Account…, which opens Settings › Account); <b>Open Maestro</b>; <b>Hide Usage Bar</b>. When one row is wider than the screen, the bar switches to two rows by itself, until you choose a layout.</p>
 
-<!-- ============================== 12 ============================== -->
-<h2><span class="num">12</span>Settings <span class="muted" style="font-size:11pt">(<kbd>⌘,</kbd>)</span></h2>
+<!-- ============================== 10 ============================== -->
+<h2><span class="num">10</span>Settings <span class="muted" style="font-size:11pt">(<kbd>⌘,</kbd>)</span></h2>
 <div class="two">
   <figure><img src="img/settings-account.jpg" alt=""><figcaption>Account tab.</figcaption></figure>
   <div>
@@ -431,13 +404,13 @@
       <li><b>Track plan usage from all my Claude Code sessions</b>: also reads plan usage from Claude Code sessions outside Maestro (in Terminal, VS Code…). It points the <code>statusLine</code> in <code>~/.claude/settings.json</code> to Maestro's script, after a backup; your own status line keeps running. Turning it off restores yours.</li>
     </ul>
     <h3>iPhone &amp; iPad</h3>
-    <p><b>Share usage with the Maestro app on iPhone and iPad</b> (on by default) writes this Mac's figures to iCloud Drive › Maestro every minute. <b>Show in Finder</b> reveals the file.</p>
+    <p><b>Share usage with the Maestro app on iPhone and iPad</b> (on by default) writes this Mac's figures to iCloud Drive › Maestro every minute. Under it: when the file was last written (or why it failed), <b>Show in Finder</b>, and <b>What is shared</b>, the exact list of what the file holds and what it never holds (code, file contents, prompts, conversations, full folder paths).</p>
     <figure><img src="img/settings-devices.jpg" alt="" style="width:80%"></figure>
   </div>
 </div>
 
-<!-- ============================== 13 ============================== -->
-<h2><span class="num">13</span>iPhone and iPad app</h2>
+<!-- ============================== 11 ============================== -->
+<h2><span class="num">11</span>iPhone and iPad app</h2>
 <div class="phones">
   <figure><img src="img/iphone-welcome.jpg" alt=""><figcaption>First launch.</figcaption></figure>
   <figure><img src="img/iphone.jpg" alt=""><figcaption>iPhone.</figcaption></figure>
@@ -458,8 +431,8 @@
 <p>With several Macs, tokens and activity are added up; plan usage is your account's, so the freshest reading is used. Pull down to refresh; the app also reads again every 30 seconds. The ⚙ button: the folder, the Macs, the account, and links to Billing and Usage limits on claude.ai.</p>
 <div class="box"><b class="t">What is shared</b>Figures and names only: plan %, tokens, top model and project names, instance names and status, CPU and RAM, your plan name, name and email. No code, prompts or conversations. The files stay in your own iCloud Drive.</div>
 
-<!-- ============================== 14 ============================== -->
-<h2><span class="num">14</span>Menus, shortcuts and screens</h2>
+<!-- ============================== 12 ============================== -->
+<h2><span class="num">12</span>Menus, shortcuts and screens</h2>
 <table>
   <tr><th>Shortcut</th><th>Command</th></tr>
   <tr><td><kbd>⌘T</kbd></td><td class="wrap">File › New Claude Instance (in the window's project)</td></tr>
@@ -480,14 +453,14 @@
   <tr><th>Option</th><th>Effect</th></tr>
   <tr><td><code>--project &lt;path&gt;</code></td><td class="wrap">The first window's project. The previous run's instances aren't resumed this time; they are kept for the next normal launch.</td></tr>
   <tr><td><code>--instances &lt;n&gt;</code></td><td class="wrap">Starts n instances there.</td></tr>
-  <tr><td><code>--panel git|files|activity|usage</code></td><td class="wrap">Which panel to show.</td></tr>
+  <tr><td><code>--panel code|activity</code></td><td class="wrap">Which tab of the panel to show (<code>git</code> and <code>files</code> also mean Code, <code>usage</code> Activity).</td></tr>
   <tr><td><code>--role terminals|dashboard</code>, <code>--layout grid|tabs</code></td><td class="wrap">Window role and layout.</td></tr>
   <tr><td><code>--claude-args "&lt;args&gt;"</code></td><td class="wrap">Extra <code>claude</code> arguments for those instances, e.g. <code>"--model haiku 'Summarise the README'"</code>.</td></tr>
 </table>
 <p class="muted">Example: <code>open -a Maestro --args --project ~/Code/acme-shop --instances 4 --panel activity</code></p>
 
-<!-- ============================== 15 ============================== -->
-<h2><span class="num">15</span>Where the figures come from, and privacy</h2>
+<!-- ============================== 13 ============================== -->
+<h2><span class="num">13</span>Where the figures come from, and privacy</h2>
 <table>
   <tr><th>Figure</th><th>Source</th></tr>
   <tr><td>Status, waiting, permissions, shared files</td><td class="wrap">Claude Code <b>hooks</b> that Maestro adds to its own instances (<code>claude --settings …</code>). Your own settings and hooks still apply.</td></tr>
@@ -499,8 +472,8 @@
 </table>
 <div class="box"><b class="t">Privacy</b>Everything stays on your Mac, in <code>~/Library/Application Support/Maestro/</code>: instance activity (30 days), weekly readings (35 days), saved instances and layouts. Maestro sends nothing anywhere, except the iPhone/iPad file to <b>your own</b> iCloud Drive when that is on. It never reads your credentials: sign-in and sign-out go through the <code>claude</code> command.</div>
 
-<!-- ============================== 16 ============================== -->
-<h2><span class="num">16</span>Troubleshooting</h2>
+<!-- ============================== 14 ============================== -->
+<h2><span class="num">14</span>Troubleshooting</h2>
 <table>
   <tr><th>Problem</th><th>What to do</th></tr>
   <tr><td class="wrap">Plan usage says "Waiting for a reply"</td><td class="wrap">Claude Code reports it after a reply. Send a message in any instance, or turn on Track all sessions to also use your other sessions.</td></tr>
@@ -509,9 +482,48 @@
   <tr><td class="wrap">Tokens of another computer are missing</td><td class="wrap">Tokens come from this Mac's transcripts. Run Maestro on the other Mac too: the iPhone/iPad app adds them up.</td></tr>
   <tr><td class="wrap">The iPhone shows "updated 2 h ago"</td><td class="wrap">That Mac is asleep, or Maestro is closed on it. Figures update within a minute of it running again.</td></tr>
   <tr><td class="wrap">A commit fails</td><td class="wrap">Git's message is shown (a pre-commit hook, no <code>user.name</code>…). Fix it; your message is still in the box.</td></tr>
-  <tr><td class="wrap">The Mac slows down</td><td class="wrap">Watch the sidebar footer and the Usage panel's per-instance CPU and RAM. Close instances you don't need.</td></tr>
+  <tr><td class="wrap">The Mac slows down</td><td class="wrap">Watch the usage bar's CPU and RAM rings, the sidebar footer's warning and the Activity panel's per-instance CPU and RAM. Close instances you don't need.</td></tr>
   <tr><td class="wrap">Signed out by mistake</td><td class="wrap">Settings › Account › Sign In…, then restart the instances (⋯ › Restart).</td></tr>
 </table>
+
+
+<!-- ============================== 15 ============================== -->
+<h2><span class="num">15</span>Audit of December 2026: what was checked and fixed</h2>
+<p class="lead">On 25 December 2026 the whole app was reviewed from scratch: security, correctness, code quality, shared components, tests and package versions. Three independent reviews read every file; each finding below was checked against the code, then fixed and tested. Nothing critical was found: Maestro never reads your Claude credentials, makes no network calls of its own, and runs git without a shell.</p>
+
+<h3>Security</h3>
+<table>
+  <tr><th>Finding</th><th>Fix</th></tr>
+  <tr><td class="wrap"><b>"Always allow…" could allow too much.</b> One click on <code>python3 -c '…'</code> saved <code>Bash(python3:*)</code>, which allows any Python. File edits were allowed everywhere.</td><td class="wrap">Interpreters and wrappers (<code>python3</code>, <code>bash</code>, <code>env</code>, <code>sudo</code>, <code>node</code>, <code>find</code>…) and commands with <code>;</code> <code>|</code> <code>&amp;</code>, redirections or substitutions get a rule for that exact command only. File rules are limited to the project (<code>Edit(/**)</code>).</td></tr>
+  <tr><td class="wrap"><b>A downloaded repository could run programs through git.</b> Its <code>.git/config</code> can name an fsmonitor, external diff or text converter, which git runs when Maestro refreshes the Code panel.</td><td class="wrap">Every git call disables them (<code>core.fsmonitor=false</code>, <code>--no-ext-diff --no-textconv</code>).</td></tr>
+  <tr><td class="wrap"><b>Hook events stored everything a tool returned</b> (file contents, command output, possibly secrets) for the life of an instance.</td><td class="wrap">The tool's output is dropped before it is written; only what Maestro uses is kept. Parallel events are written one at a time, so none is lost.</td></tr>
+  <tr><td class="wrap"><b>Editing <code>~/.claude/settings.json</code></b> (Track all sessions) replaced a symlinked file by a plain one, reset its permissions, and kept only one backup that later runs overwrote.</td><td class="wrap">Writes go to the link's target with the same permissions; a first backup (<code>settings.json.maestro-backup.orig</code>) is never overwritten; turning tracking off only removes Maestro's own status line.</td></tr>
+  <tr><td class="wrap">Session ids went into a shell command unquoted; the demo script could delete any folder it was given; packages weren't pinned.</td><td class="wrap">Ids are checked and quoted; the demo only deletes folders it made; SwiftTerm is pinned to 1.99.6 with a committed <code>Package.resolved</code>.</td></tr>
+  <tr><td class="wrap">The iPhone/iPad file's contents weren't spelled out.</td><td class="wrap">Settings › iPhone &amp; iPad now lists exactly what is shared (and what never is), and shows when the file was last written or why it failed.</td></tr>
+</table>
+
+<h3>Correctness and speed</h3>
+<ul>
+  <li><b>Plan usage jumping</b> (today's share showing 2%, then 8%): idle sessions re-send old figures. Within a week usage now only goes up, and an idle session can't bring back last week's window after the reset.</li>
+  <li><b>A commit could hang forever</b> when a pre-commit hook printed a lot: git's two outputs are now read together, with a time limit.</li>
+  <li><b>The account check failed</b> when <code>claude</code> is on a PATH set in <code>.zshrc</code> (nvm): it now uses the same shell as the terminals, with a time limit.</li>
+  <li><b>Lines changed today</b> counted the whole repository when the project is a subfolder: now only the project folder.</li>
+  <li>Diffs could show the wrong file after quick clicks; big untracked files froze the window; daylight-saving days broke the hourly chart; a project opened through a symlink got no file events; the usage bar kept working while hidden; transcripts were re-read and views redrawn every 5 seconds with nothing new. All fixed.</li>
+</ul>
+
+<h3>Code, shared components, tests, packages</h3>
+<ul>
+  <li><b>Shared components:</b> one process runner for git and <code>claude</code>; one set of formatting and limit colours for the Mac and the iPhone/iPad app; the usage bar split into smaller files; dead code removed.</li>
+  <li><b>Swift concurrency:</b> strict checking is on for every target, with no warnings.</li>
+  <li><b>Tests:</b> there were none; there are now 54 unit tests (plan usage and forecast, the 5-hour estimate, project grouping, "Always allow" rules, git parsing, account parsing, the iPhone file format, formatting, launch options, saved window settings). They run with <code>scripts/test.sh</code> and start nothing of the app.</li>
+  <li><b>Packages and tools:</b> SwiftTerm 1.99.6 is the latest release; Xcode 27.3, Swift 6.4 and XcodeGen 2.45 are current. Build scripts stop on errors and wait for Maestro to quit before replacing it.</li>
+</ul>
+
+<h3>Known limits, left as they are</h3>
+<ul>
+  <li>Maestro is ad-hoc signed without the hardened runtime, which is fine for your own Mac. To hand it to others it should be signed with a Developer ID and notarized. Don't give Maestro Full Disk Access: every command Claude runs inside it would inherit it.</li>
+  <li>The activity log keeps the first 200 characters of commands that asked for permission, for 30 days, on your Mac only.</li>
+</ul>
 
 </body>
 </html>

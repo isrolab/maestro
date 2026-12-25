@@ -24,6 +24,17 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- The main window no longer repeats anything the usage bar shows: no account line, plan bars, countdowns, token
+  totals, top models and projects, or CPU / RAM in the sidebar or panels. The sidebar footer keeps the instance
+  counts (now with how many wait for you) and the overload warning.
+- Fewer panels: the side panel has two tabs instead of four. **Code** (Git and Files together): branch and remote,
+  changes with who edited each file, live highlights and shared-file marks, the commit box, files changing now,
+  commits, and all files, in foldable sections. **Activity** (Activity and what was left of Usage): running
+  instances with their status, tokens, context, CPU and RAM; the weekly forecast; today's timeline; lines changed;
+  tokens per day and per hour; when you work; turn length; tool calls; today's API errors; permission prompts; and
+  one Sessions list (all Claude Code sessions, with files, commits and lines for those that ran in Maestro). The
+  side-screen Dashboard shows the two side by side. Saved windows and `--panel git|files|usage` keep working.
+- The demo's week resets 45 hours after it is made, so the guide's pictures always show a week under way.
 - Builds use pinned package versions: SwiftTerm 1.99.6 exactly, with a committed `Package.resolved`
   (`scripts/generate.sh`). Strict concurrency checking is on for every target.
 - `scripts/build.sh --install` waits until Maestro has really quit before replacing it, and stops if it doesn't.
@@ -49,6 +60,10 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- "Lines changed today" counted the whole repository when the project is a subfolder of it, and its uncommitted
+  files couldn't be found: log and diff are now limited to the project folder.
+- Code panel: clicking a big diff and then a small one could show the big one under the small file's name; commit
+  file lists had the same race.
 - Plan usage could fall back to last week's figures after the weekly reset: an idle session still sends the
   previous window. A window that resets earlier than the current one is now ignored.
 - Usage views no longer redraw every 5 seconds when the transcripts haven't changed, and big transcripts are read

@@ -4,7 +4,7 @@ import AppKit
 /// A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps:
 /// plan usage (5-hour session and week, pace, live reset countdowns, share per day), Claude worked / waited,
 /// token totals, the top models and projects, CPU / RAM, and which computers the figures cover; one or two rows.
-/// Same data as the Usage panel. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
+/// The figures the main window doesn't repeat. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
 /// sections, rows and opacity.
 struct UsageBarView: View {
     @Environment(AppModel.self) private var model

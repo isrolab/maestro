@@ -1,0 +1,446 @@
+import SwiftUI
+
+/// Everything about the project's code in one list: branch and remote, changes (with who edited each file, live
+/// highlights and shared-file warnings), the commit box, files changing right now, recent commits, and every file.
+struct CodePanel: View {
+    let project: ProjectContext
+    @Environment(AppModel.self) private var model
+    @State private var selection: DiffSource?
+    @State private var diffText = ""
+    @State private var commitMessage = ""
+    @State private var expandedCommit: GitCommit?
+    @State private var commitFiles: [GitCommitFile] = []
+    @State private var filter = ""
+    @AppStorage("codeShowLive") private var showLive = true
+    @AppStorage("codeShowCommits") private var showCommits = true
+    @AppStorage("codeShowFiles") private var showFiles = false
+
+    enum DiffSource: Hashable {
+        case change(GitFileChange)
+        case commitFile(GitCommit, String)
+    }
+
+    private var git: GitModel { project.git }
+
+    var body: some View {
+        let editors = model.usage.editors(projectRoot: project.root, instances: model.instances)
+        let conflicts = sharedFiles
+        // Refreshes the "x s ago" labels and the fading highlights.
+        TimelineView(.periodic(from: .now, by: 5)) { ctx in
+            VSplitView {
+                VStack(spacing: 0) {
+                    if git.isRepo { header; Divider() }
+                    List(selection: $selection) {
+                        if git.isRepo {
+                            changesSection(editors: editors, conflicts: conflicts, now: ctx.date)
+                        } else {
+                            Text("Not a git repository: no changes or commits to show.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        liveSection(editors: editors, conflicts: conflicts, now: ctx.date)
+                        if git.isRepo { commitsSection }
+                        filesSection(editors: editors, conflicts: conflicts, now: ctx.date)
+                    }
+                    .listStyle(.inset)
+                }
+                .frame(minHeight: 220)
+                if selection != nil {
+                    DiffView(text: diffText, onClose: { selection = nil })
+                        .frame(minHeight: 140)
+                }
+            }
+        }
+        // One load per selection: a slow, older diff can't replace the one you picked last.
+        .task(id: selection) { await loadDiff() }
+        .onChange(of: git.lastRefresh) { if case .change = selection { Task { await loadDiff() } } }
+        .task(id: expandedCommit) {
+            commitFiles = []
+            if let c = expandedCommit { commitFiles = await git.files(of: c) }
+        }
+        .sheet(item: Binding(get: { git.actionOutput.map { OutputText(text: $0) } }, set: { _ in git.actionOutput = nil })) { o in
+            VStack(alignment: .leading) {
+                ScrollView { Text(o.text).font(.system(.body, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                HStack { Spacer(); Button("OK") { git.actionOutput = nil }.keyboardShortcut(.defaultAction) }
+            }
+            .padding()
+            .frame(minWidth: 480, minHeight: 200)
+        }
+    }
+
+    /// Files changed by more than one instance in the last 10 minutes, by project-relative path.
+    private var sharedFiles: [String: String] {
+        let prefix = project.root + "/"
+        return Dictionary(model.conflicts.filter { $0.file.hasPrefix(prefix) }
+            .map { (String($0.file.dropFirst(prefix.count)), $0.instances.map(\.name).joined(separator: " and ")) },
+            uniquingKeysWith: { a, _ in a })
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(git.branches) { b in
+                        Button { git.checkout(b) } label: {
+                            Text((b.isCurrent ? "✓ " : "") + b.name + (b.track.isEmpty ? "" : " " + b.track) + " · " + b.date)
+                        }
+                        .disabled(b.isCurrent)
+                    }
+                } label: {
+                    Label(git.branch.isEmpty ? "—" : git.branch, systemImage: "arrow.triangle.branch")
+                }
+                .fixedSize()
+                .help("Current branch — choose another to switch")
+                if git.ahead > 0 { Text("↑\(git.ahead)").help("Commits not pushed yet") }
+                if git.behind > 0 { Text("↓\(git.behind)").foregroundStyle(.orange).help("Commits to pull") }
+                if git.upstream.isEmpty { Text("no upstream").font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize().help("This branch has no remote branch to push to or pull from") }
+                Spacer()
+                if git.isBusy { ProgressView().controlSize(.small) }
+                Button { git.fetch() } label: { Image(systemName: "arrow.clockwise") }.help("Fetch: download the remote's new commits without changing your files")
+                Button { git.pull() } label: { Image(systemName: "arrow.down") }.help("Pull: bring in the remote's commits (fast-forward only, never merges)")
+                Button { git.push() } label: { Image(systemName: "arrow.up") }.help("Push: send your commits to the remote")
+            }
+            .buttonStyle(.borderless)
+            HStack(spacing: 10) {
+                Text("\(git.changes.count) changed").foregroundStyle(.secondary)
+                Text("+\(git.totalAdded)").foregroundStyle(.green)
+                Text("−\(git.totalRemoved)").foregroundStyle(.red)
+                Text("\(git.branches.count) branches").foregroundStyle(.secondary)
+                Text("\(project.files.fileCount) files").foregroundStyle(.secondary)
+                Spacer()
+                if let t = git.lastRefresh { Text(Fmt.since(t)).foregroundStyle(.tertiary) }
+            }
+            .font(.caption.monospacedDigit())
+        }
+        .padding(8)
+    }
+
+    // MARK: Changes
+
+    @ViewBuilder private func changesSection(editors: [String: UsageStore.Editor], conflicts: [String: String], now: Date) -> some View {
+        let staged = git.changes.filter(\.staged)
+        let unstaged = git.changes.filter { !$0.staged }
+        Section {
+            if git.changes.isEmpty { Text("Working tree clean").foregroundStyle(.secondary) }
+            ForEach(staged + unstaged) { c in
+                changeRow(c, editor: editors[c.path], shared: conflicts[c.path], now: now).tag(DiffSource.change(c))
+            }
+            if !git.changes.isEmpty {
+                HStack {
+                    TextField("Commit message", text: $commitMessage, axis: .vertical)
+                        .lineLimit(1...4)
+                        .textFieldStyle(.roundedBorder)
+                        .help("Describe the change; the message is kept if the commit fails")
+                    Button("Commit \(staged.count)") {
+                        let message = commitMessage
+                        Task { if await git.commit(message: message) { commitMessage = "" } }
+                    }
+                    .disabled(staged.isEmpty || commitMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .help("Commit the \(staged.count) staged file\(staged.count == 1 ? "" : "s") (stage files with ⊕ first)")
+                }
+                .padding(.vertical, 4)
+            }
+        } header: {
+            HStack {
+                Text("Changes")
+                Spacer()
+                if !git.changes.isEmpty {
+                    Button("Stage all") { git.stageAll() }.buttonStyle(.link).font(.caption)
+                        .help("Stage every change in this project for the next commit")
+                    if !staged.isEmpty {
+                        Button("Unstage all") { git.unstageAll() }.buttonStyle(.link).font(.caption)
+                            .help("Take every file out of the next commit (your edits are kept)")
+                    }
+                }
+            }
+        }
+    }
+
+    private func changeRow(_ c: GitFileChange, editor: UsageStore.Editor?, shared: String?, now: Date) -> some View {
+        let changed = project.files.changeTime(of: c.path)
+        return HStack(spacing: 6) {
+            Text(c.code)
+                .font(.caption.monospaced().bold())
+                .foregroundStyle(Self.color(for: c.code))
+                .frame(width: 14)
+                .help(Self.meaning(of: c.code))
+            Text((c.path as NSString).lastPathComponent).lineLimit(1)
+            if let changed, now.timeIntervalSince(changed) < 600 {
+                Circle().fill(Self.freshness(changed, now: now)).frame(width: 6, height: 6)
+                    .help("Changed \(Fmt.since(changed, now: now))")
+            }
+            Text((c.path as NSString).deletingLastPathComponent).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            Spacer(minLength: 4)
+            if let shared {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.caption)
+                    .help("Changed by \(shared) in the last 10 minutes")
+            }
+            if let editor {
+                Text(editor.name).font(.caption2).lineLimit(1).padding(.horizontal, 5)
+                    .background(.blue.opacity(0.15), in: Capsule())
+                    .help("Last edited by this Claude instance or session")
+            }
+            if let a = c.added, let r = c.removed {
+                Text("+\(a)").foregroundStyle(.green).font(.caption.monospacedDigit())
+                Text("−\(r)").foregroundStyle(.red).font(.caption.monospacedDigit())
+            }
+            Button { c.staged ? git.unstage(c) : git.stage(c) } label: {
+                Image(systemName: c.staged ? "minus.circle.fill" : "plus.circle")
+                    .foregroundStyle(c.staged ? Color.green : Color.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help(c.staged ? "Staged: click to take it out of the next commit" : "Stage for the next commit")
+        }
+        .contextMenu { fileMenu(c.path) }
+    }
+
+    // MARK: Changing now
+
+    /// Files that changed in the folder in the last 10 minutes (including ones git ignores or already committed).
+    @ViewBuilder private func liveSection(editors: [String: UsageStore.Editor], conflicts: [String: String], now: Date) -> some View {
+        let recent = project.files.recent.filter { now.timeIntervalSince($0.time) < 600 }
+        Section(isExpanded: $showLive) {
+            if recent.isEmpty {
+                Text("Files Claude (or anyone) changes in the folder appear here as it happens.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(recent.prefix(30)) { ev in
+                HStack(spacing: 6) {
+                    Circle().fill(Self.freshness(ev.time, now: now)).frame(width: 7, height: 7)
+                    Text((ev.path as NSString).lastPathComponent).strikethrough(ev.removed).lineLimit(1)
+                    Text((ev.path as NSString).deletingLastPathComponent)
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                    Spacer(minLength: 4)
+                    if let both = conflicts[ev.path] {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.caption)
+                            .help("Changed by \(both) in the last 10 minutes")
+                    }
+                    if let who = editors[ev.path] {
+                        Text(who.name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Text(Fmt.since(ev.time, now: now)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { open(ev.path) }
+                .contextMenu { fileMenu(ev.path) }
+            }
+        } header: {
+            HStack {
+                Text("Changing now")
+                Spacer()
+                if !recent.isEmpty { Text("\(recent.count) in 10 min").font(.caption).foregroundStyle(.secondary) }
+            }
+            .help("Every change in the project folder in the last 10 minutes, newest first; the dot fades as it gets older")
+        }
+    }
+
+    // MARK: Commits
+
+    @ViewBuilder private var commitsSection: some View {
+        Section(isExpanded: $showCommits) {
+            ForEach(git.commits) { c in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Image(systemName: expandedCommit == c ? "chevron.down" : "chevron.right")
+                            .font(.caption2).foregroundStyle(.secondary).frame(width: 10)
+                        Text(c.subject).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(c.short).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 6) {
+                        Text(c.author)
+                        Text(c.date)
+                        if !c.refs.isEmpty {
+                            Text(c.refs).lineLimit(1).padding(.horizontal, 4).background(.blue.opacity(0.15), in: Capsule())
+                        }
+                    }
+                    .font(.caption).foregroundStyle(.secondary).padding(.leading, 16)
+                    if expandedCommit == c {
+                        ForEach(commitFiles) { f in
+                            HStack(spacing: 6) {
+                                Text(f.path).font(.caption).lineLimit(1).truncationMode(.middle)
+                                Spacer()
+                                Text("+\(f.added.map(String.init) ?? "bin")").foregroundStyle(.green)
+                                Text("−\(f.removed.map(String.init) ?? "bin")").foregroundStyle(.red)
+                            }
+                            .font(.caption.monospacedDigit())
+                            .padding(.leading, 16)
+                            .contentShape(Rectangle())
+                            .onTapGesture { selection = .commitFile(c, f.path) }
+                        }
+                        let added = commitFiles.compactMap(\.added).reduce(0, +)
+                        let removed = commitFiles.compactMap(\.removed).reduce(0, +)
+                        Text("\(commitFiles.count) files · +\(added) −\(removed)")
+                            .font(.caption).foregroundStyle(.secondary).padding(.leading, 16)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { expandedCommit = expandedCommit == c ? nil : c }
+                .help("Click to see the files of this commit; click a file to see its diff")
+            }
+        } header: {
+            Text("Commits")
+        }
+    }
+
+    // MARK: All files
+
+    @ViewBuilder private func filesSection(editors: [String: UsageStore.Editor], conflicts: [String: String], now: Date) -> some View {
+        let codes = Dictionary(git.changes.map { ($0.path, $0.code) }, uniquingKeysWith: { a, _ in a })
+        Section(isExpanded: $showFiles) {
+            TextField("Filter files", text: $filter)
+                .textFieldStyle(.roundedBorder)
+                .help("Type part of a file name to find it")
+            if filter.isEmpty {
+                OutlineGroup(project.files.tree, children: \.children) { node in
+                    fileRow(node, editors: editors, codes: codes, conflicts: conflicts, now: now)
+                }
+            } else {
+                let matches = Self.flatten(project.files.tree).filter { $0.children == nil && $0.id.localizedCaseInsensitiveContains(filter) }
+                ForEach(matches.prefix(300)) { node in
+                    fileRow(node, editors: editors, codes: codes, conflicts: conflicts, now: now, showPath: true)
+                }
+            }
+        } header: {
+            HStack {
+                Text("All files")
+                Spacer()
+                Text("\(project.files.fileCount)").font(.caption).foregroundStyle(.secondary)
+            }
+            .help("The project's files (build folders, node_modules and .git are left out)")
+        }
+    }
+
+    private func fileRow(_ node: FileNode, editors: [String: UsageStore.Editor], codes: [String: String], conflicts: [String: String], now: Date, showPath: Bool = false) -> some View {
+        let isDir = node.children != nil
+        let changed = project.files.changeTime(of: node.id)
+        return HStack(spacing: 6) {
+            Image(systemName: isDir ? "folder" : "doc")
+                .foregroundStyle(isDir ? Color.accentColor : Color.secondary)
+                .font(.caption)
+            Text(showPath ? node.id : node.name).lineLimit(1).truncationMode(.middle)
+            if let changed, now.timeIntervalSince(changed) < 600 {
+                Circle().fill(Self.freshness(changed, now: now)).frame(width: 6, height: 6)
+            }
+            Spacer(minLength: 4)
+            if !isDir, let both = conflicts[node.id] {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.caption)
+                    .help("Changed by \(both) in the last 10 minutes")
+            }
+            if !isDir, let who = editors[node.id] {
+                Text(who.name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+            if !isDir, let code = codes[node.id] {
+                Text(code).font(.caption.monospaced().bold()).foregroundStyle(Self.color(for: code))
+                    .help(Self.meaning(of: code))
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { if !isDir { open(node.id) } }
+        .contextMenu { if !isDir { fileMenu(node.id) } }
+    }
+
+    // MARK: Helpers
+
+    @ViewBuilder private func fileMenu(_ rel: String) -> some View {
+        Button("Open") { open(rel) }
+        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url(rel)]) }
+        Button("Copy Path") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(url(rel).path, forType: .string) }
+        if let change = git.changes.first(where: { $0.path == rel }) {
+            Button("Show Diff") { selection = .change(change) }
+        }
+    }
+
+    private func url(_ rel: String) -> URL { URL(fileURLWithPath: project.root).appendingPathComponent(rel) }
+    private func open(_ rel: String) { NSWorkspace.shared.open(url(rel)) }
+
+    private func loadDiff() async {
+        guard let selection else { return }
+        let text: String
+        switch selection {
+        case .change(let c): text = await git.diff(for: c)
+        case .commitFile(let c, let path): text = await git.diff(of: c, path: path)
+        }
+        if !Task.isCancelled, selection == self.selection { diffText = text }
+    }
+
+    static func color(for code: String) -> Color {
+        switch code {
+        case "A", "?": .green
+        case "D": .red
+        case "R", "C": .blue
+        case "U": .purple
+        default: .orange
+        }
+    }
+
+    static func meaning(of code: String) -> String {
+        switch code {
+        case "A": "Added"
+        case "?": "New file, not tracked by git yet"
+        case "D": "Deleted"
+        case "R": "Renamed"
+        case "C": "Copied"
+        case "U": "Merge conflict"
+        default: "Modified"
+        }
+    }
+
+    /// Bright for a change seconds ago, fading over 10 minutes.
+    static func freshness(_ t: Date, now: Date) -> Color {
+        let age = now.timeIntervalSince(t)
+        return Color.orange.opacity(max(0.15, 1 - age / 600))
+    }
+
+    static func flatten(_ nodes: [FileNode]) -> [FileNode] {
+        nodes.flatMap { [$0] + flatten($0.children ?? []) }
+    }
+}
+
+private struct OutputText: Identifiable { let text: String; var id: String { text } }
+
+/// Colored unified diff.
+struct DiffView: View {
+    let text: String
+    var onClose: (() -> Void)?
+
+    var body: some View {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).prefix(6000)
+        VStack(spacing: 0) {
+            HStack {
+                Text("Diff").font(.caption.bold())
+                Spacer()
+                if let onClose { Button { onClose() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).help("Close the diff") }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            Divider()
+            ScrollView([.vertical, .horizontal]) {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                        Text(line.isEmpty ? " " : String(line))
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundStyle(Self.fg(line))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Self.bg(line))
+                    }
+                }
+                .textSelection(.enabled)
+                .padding(6)
+            }
+            .background(Color(nsColor: .textBackgroundColor))
+        }
+    }
+
+    static func fg(_ l: Substring) -> Color {
+        if l.hasPrefix("@@") { return .blue }
+        if l.hasPrefix("diff ") || l.hasPrefix("index ") || l.hasPrefix("+++") || l.hasPrefix("---") { return .secondary }
+        return .primary
+    }
+    static func bg(_ l: Substring) -> Color {
+        if l.hasPrefix("+++") || l.hasPrefix("---") { return .clear }
+        if l.hasPrefix("+") { return .green.opacity(0.15) }
+        if l.hasPrefix("-") { return .red.opacity(0.15) }
+        return .clear
+    }
+}

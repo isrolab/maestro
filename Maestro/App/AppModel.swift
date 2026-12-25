@@ -13,9 +13,24 @@ enum PaneLayout: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// The side panel's tabs. Code: Git and the project's files. Activity: instances, timeline, charts, sessions.
 enum InspectorTab: String, Codable, CaseIterable, Identifiable {
-    case git = "Git", files = "Files", activity = "Activity", usage = "Usage"
+    case code = "Code", activity = "Activity"
     var id: String { rawValue }
+
+    /// Also accepts the names of the four panels there were before 2026-12-25 (saved window settings, `--panel`).
+    init?(name: String) {
+        switch name.lowercased() {
+        case "code", "git", "files": self = .code
+        case "activity", "usage": self = .activity
+        default: return nil
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = InspectorTab(name: raw) ?? .code
+    }
 }
 
 /// Per-window settings, kept across launches (macOS restores the windows).
@@ -25,7 +40,7 @@ struct WindowConfig: Codable, Hashable {
     var columns: Int = 0            // 0 = automatic
     var projectPath: String?
     var showInspector = true
-    var inspectorTab: InspectorTab = .git
+    var inspectorTab: InspectorTab = .code
     var selectedInstanceID: UUID?  // tab shown in tabs layout / zoomed pane
     var zoomed = false
 }

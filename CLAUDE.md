@@ -1,7 +1,7 @@
 # Maestro — notes for working on this repo
 
 Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs many Claude Code terminals
-(SwiftTerm) side by side with Git, Files, Activity and Usage panels. User-facing docs: `README.md`; history: `CHANGELOG.md`.
+(SwiftTerm) side by side with a Code panel (git + files) and an Activity panel, plus an always-on-top usage bar. User-facing docs: `README.md`; history: `CHANGELOG.md`.
 
 ## Build
 - `scripts/build.sh` → `build/Release/Maestro.app`; `--install` quits the running app, waits up to 20 s until it is
@@ -37,6 +37,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   Test with `MAESTRO_SNAPSHOT_DIR=/dir` (PNG of each window every 3 s) only after quitting the user's app, and ask first.
   Snapshots use `cacheDisplay`, which can't capture the terminal background (SwiftTerm draws it outside `draw(_:)`);
   they are laid over `TerminalTheme.background`. A white terminal in a snapshot is a capture artefact, not the app.
+  Terminal text in snapshots is unreliable: grid panes often come out blank (always on the first run after an
+  install, and when the Mac is loaded, e.g. a simulator booting), while the tabs layout usually has the text. Keep
+  every snapshot of a run (copy window-0.png every few seconds) and pick one with text, or use the tabs layout.
+  The demo's week resets 45 h after the demo is made (a fixed weekday showed an empty week right after the reset).
 - Don't mention earlier names of the app anywhere (code, docs, commits).
 - Scripts in the support folder: `maestro-hook.sh`, `maestro-statusline.sh`, `maestro-settings.json`, and
   `user-statusline.sh` (copy of the user's own statusLine command, which ours chains to); env vars `MAESTRO_*`.
@@ -75,14 +79,23 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   can't become key. Menu and view share the `usageBar*` defaults.
   `fit` switches to two rows when one row is wider than the screen, unless the user picked a layout
   (`usageBarRowsChosen`), and keeps the bar's left edge on screen.
-- No forecast in the bar (the user finds it useless there); it stays in the Usage panel.
+- No forecast in the bar (the user finds it useless there); it is in the Activity panel.
+- **The main window never repeats what the usage bar shows** (the user's rule, 2026-12-25): no account line, plan
+  bars or countdowns, token totals, top models / projects, or Mac CPU / RAM in the sidebar or panels. The window is
+  for the work (instances, code, activity, charts the bar has no room for), the bar for the figures. Settings ›
+  Account still shows the account next to Sign Out / Switch Account.
+- Side panel (since 2026-12-25): two tabs, `InspectorTab.code` (`CodePanel`: git header, Changes with editor tags /
+  live dots / ⚠, commit box, Changing now, Commits, All files; sections fold with `Section(isExpanded:)`, state in
+  `code*` defaults) and `.activity` (`ActivityPanel` + the sections in `ActivityCharts.swift`). `InspectorTab`
+  decodes the old names (Git/Files → code, Usage → activity) so saved `windowConfigs` keep loading; `--panel`
+  accepts them too. Diff and commit-file loads use `.task(id:)` so a slow, older result can't replace a newer one.
 - Session in the bar: the plan's 5-hour limit when Claude Code reports `five_hour`; the user's plan doesn't, so
   it shows the current 5-hour window estimated from activity (`UsageStats.windowStart`: first message after a
   5-hour gap, or 5 h after the previous window's start when there is no gap; looks back 48 h): tokens used,
-  time gone, ≈ countdown to its end. The Usage panel and sidebar show no session row in that case.
+  time gone, ≈ countdown to its end.
 - Projects: "Tokens by project" rolls a folder up to the highest ancestor that is itself a session's starting
   folder (`projectRoot` in `UsageStats.compute`); the "This project" scope includes subfolders (`inProject`).
-  Only this Mac's ~/.claude is read (the user's Tothor work is on a MacBook Pro, so it never shows here).
+  Only this Mac's ~/.claude is read: work done on another Mac never shows here.
 - `UsageStore.version` changes only when a scan read new lines; it keys `statsCache` (one entry per project
   for the current version and minute). Bumping it on every 5-s scan made every usage view recompute 30 days.
   `snapshot` is replaced only then too (`snapshot.lastScan` = when that data was read; `UsageStore.lastScan` = the
@@ -90,9 +103,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   The week forecast is cached the same way: `PlanUsage.weekForecast(usage:now:)` (bar, iPhone export).
 - `PlanUsage.newer` also refuses a window whose `resets_at` is more than 120 s earlier than the current one (an
   idle session still sending last week's window after the reset).
-- Git panel: the project may be a subfolder of the repo. `status -- .` and `diff --relative`, with the
+- Code panel (git): the project may be a subfolder of the repo. `status -- .` and `diff --relative`, with the
   `rev-parse --show-prefix` prefix stripped, keep paths project-relative (what `-C <project>` commands, the
-  Files panel and Open/Reveal expect); commit file lists are repo-relative, so their diff uses `:(top)path`.
+  file rows and Open/Reveal expect); commit file lists are repo-relative, so their diff uses `:(top)path`.
 - `AppModel.project(_:)` caches a `ProjectContext` per folder (git poll every 15 s + FSEvents);
   `releaseUnusedProjects()` stops the ones no open window shows, on project change and window close.
 - `scripts/build.sh` writes the full log to `build/xcodebuild.log` and fails on a failed build (it used to pipe
@@ -154,8 +167,8 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   <computer>.json` every 60 s (`DashboardExport`, observable: `lastWrite` / `lastError` and the list of what is
   shared, `sharedItems`, show in Settings › iPhone & iPad; top models/projects are the bar's this-week shares,
   `topPeriod`); the iOS app reads the folder through a security-scoped bookmark
-  picked once (no iCloud container, so no CloudKit/entitlement setup). Signing teams on this Mac: personal 2Z87S5B86F,
-  company 56FJB48UY9; the user has a paid membership (which team: ask). No real device has been installed yet.
+  picked once (no iCloud container, so no CloudKit/entitlement setup). Which Apple developer team signs device builds: ask the
+  user (`scripts/build-ios.sh --device <TEAMID>`). No real device has been installed yet.
 - Account (`ClaudeAccount`): `claude auth status --json` through the login shell, plus `oauthAccount` in
   `~/.claude.json` (honour `CLAUDE_CONFIG_DIR`). The user's plan "Ultra" is `max` / `max_20x` there. Sign in/out
   only through `claude auth login|logout`; never touch credentials. List prices are hard-coded (claude.com/pricing).
