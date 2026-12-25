@@ -54,9 +54,14 @@ final class PlanHistory {
         if let data = try? JSONEncoder().encode(samples) { try? data.write(to: AppPaths.planHistory, options: .atomic) }
     }
 
-    /// Readings in the given window, starting with 0% at its start (each window starts empty).
+    /// Readings in the given window, starting with 0% at its start (each window starts empty). Usage never goes
+    /// down within a window, so each reading is at least the one before it: lower ones were stale figures from idle
+    /// sessions (kept in the file by versions before 2026-12-25).
     func readings(in week: LimitWindow) -> [PlanSample] {
-        let inWindow = samples.filter { abs($0.weekResetsAt.timeIntervalSince(week.resetsAt)) < 120 && $0.time >= week.start }
+        var high = 0.0
+        let inWindow = samples
+            .filter { abs($0.weekResetsAt.timeIntervalSince(week.resetsAt)) < 120 && $0.time >= week.start }
+            .map { s -> PlanSample in var s = s; high = max(high, s.weekPercent); s.weekPercent = high; return s }
         return [PlanSample(time: week.start, weekPercent: 0, weekResetsAt: week.resetsAt)] + inWindow
     }
 
