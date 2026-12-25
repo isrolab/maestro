@@ -80,7 +80,8 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
     first message after a 5-hour gap, or 5 hours after the previous window started if you kept working):
     tokens used in it, time gone, and ≈ when it ends;
   - the share of each of the week's 8 days (from the day the week started to the day it resets, e.g. Fri … Fri),
-    with each day's % of the week, today outlined;
+    with each day's % of the week, today outlined. The week is 7 × 24 hours from the hour it started, so its first
+    and last days are partial and labelled with that hour ("Fr 11→" … "→11 Fr");
   - Claude worked / waited for you today, across every session (from the transcripts: time spent on turns, and
     time between a reply and your next prompt in the same session);
   - tokens today / 5 h / 7 d / 30 d, output and cache hits, sessions, compactions, API errors;
