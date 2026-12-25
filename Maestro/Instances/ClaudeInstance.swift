@@ -140,7 +140,7 @@ final class ClaudeInstance: Identifiable {
         guard let mtime = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date,
               mtime != statusDate,
               let data = try? Data(contentsOf: url),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+              let obj = readJSONObject(data) else { return }
         statusDate = mtime
         plan.ingest(statusJSON: obj, at: mtime)
         if let cw = obj["context_window"] as? [String: Any], let pct = (cw["used_percentage"] as? NSNumber)?.doubleValue {
@@ -159,7 +159,7 @@ final class ClaudeInstance: Identifiable {
         let complete = data[data.startIndex...lastNewline]
         eventsOffset += UInt64(complete.count)
         for line in complete.split(separator: 0x0A) {
-            guard let obj = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
+            guard let obj = readJSONObject(Data(line)),
                   let event = obj["hook_event_name"] as? String else { continue }
             handle(event: event, payload: obj)
         }

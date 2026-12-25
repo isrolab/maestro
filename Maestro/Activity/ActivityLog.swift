@@ -133,7 +133,7 @@ final class LiveSessions {
             if mtimes[url.path] == mtime { continue }
             mtimes[url.path] = mtime
             guard let data = try? Data(contentsOf: url),
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let obj = readJSONObject(data),
                   let sid = obj["session_id"] as? String else { continue }
             let cost = obj["cost"] as? [String: Any]
             let ws = obj["workspace"] as? [String: Any]

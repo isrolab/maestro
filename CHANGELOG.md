@@ -21,6 +21,13 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- Settings › iPhone & iPad lists exactly what the shared file contains (account name and email, plan, this Mac's
+  name, project folder names, instance names, figures) and what never is, and shows when it was last written or
+  why the last write failed.
+- iPhone and iPad: the top models and projects are this week's, as in the usage bar (they were 30 days); figures
+  use the Mac's wording ("5m ago").
+- Code: number and date formatting (`Fmt`) and the plan-limit colours (`UsageLevel`) are shared by the Mac and
+  iOS apps; the usage bar's code is split into window, view and widgets files.
 - Usage bar, more compact: the account is a plan badge with your name and one small line; CPU and RAM are two
   rings with the cores and memory size; models and projects show this week's top one with its share of the
   week's tokens and the next two (instead of 3 rows of 30-day token bars).

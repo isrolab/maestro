@@ -65,6 +65,7 @@ private struct GeneralSettings: View {
 /// Sharing the usage bar's figures with the iPhone and iPad app through iCloud Drive.
 private struct DevicesSection: View {
     @AppStorage(DashboardExport.defaultsKey) private var share = true
+    private var export: DashboardExport { DashboardExport.shared }
 
     var body: some View {
         Section("iPhone & iPad") {
@@ -72,8 +73,22 @@ private struct DevicesSection: View {
                 .onChange(of: share) { _, on in on ? DashboardExport.shared.write() : DashboardExport.shared.removeFile() }
                 .help("Every minute, write the usage bar's figures to iCloud Drive › Maestro, where the iPhone and iPad app reads them")
             if DashboardExport.iCloudDriveAvailable {
-                Text("Written every minute to iCloud Drive › \(DashboardSnapshot.folderName) › \(DashboardSnapshot.fileName(for: DashboardExport.computerName)): plan usage, tokens, top models and projects, running instances, CPU and RAM. No code, prompts or conversations. In the app, choose that Maestro folder once.")
+                Text("Written every minute to iCloud Drive › \(DashboardSnapshot.folderName) › \(DashboardSnapshot.fileName(for: DashboardExport.computerName)). In the app, choose that Maestro folder once.")
                     .font(.caption).foregroundStyle(.secondary)
+                if share {
+                    TimelineView(.periodic(from: .now, by: 10)) { ctx in
+                        if let e = export.lastError {
+                            Label("Last write failed: \(e)", systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption).foregroundStyle(.orange)
+                        } else if let t = export.lastWrite {
+                            Label("Written \(Fmt.since(t, now: ctx.date))", systemImage: "checkmark.circle.fill")
+                                .font(.caption).foregroundStyle(.green)
+                        } else {
+                            Text("Not written yet (the first write comes a few seconds after launch).")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
                 Button("Show in Finder") {
                     DashboardExport.shared.write()
                     NSWorkspace.shared.activateFileViewerSelecting([DashboardExport.file])
@@ -84,56 +99,12 @@ private struct DevicesSection: View {
                     .font(.caption).foregroundStyle(.orange)
             }
         }
-    }
-}
-
-enum Fmt {
-    static func tokens(_ n: Int) -> String {
-        let d = Double(n)
-        switch d {
-        case 1_000_000_000...: return String(format: "%.2fB", d / 1e9)
-        case 1_000_000...: return String(format: "%.1fM", d / 1e6)
-        case 1_000...: return String(format: "%.1fk", d / 1e3)
-        default: return "\(n)"
-        }
-    }
-
-    /// 42 s, 12 min, 1 h 05, 2 d 3 h
-    static func duration(_ t: TimeInterval) -> String {
-        let s = Int(max(0, t))
-        if s < 60 { return "\(s) s" }
-        if s < 3600 { return "\(s / 60) min" }
-        if s < 86400 { return String(format: "%d h %02d", s / 3600, (s % 3600) / 60) }
-        return "\(s / 86400) d \((s % 86400) / 3600) h"
-    }
-
-    /// Live countdown in hours, even past a day: 76:12:09
-    static func hoursCountdown(_ t: TimeInterval) -> String {
-        let s = Int(max(0, t))
-        return String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
-    }
-
-    /// Live countdown: 3d 04:12:09 or 04:12:09
-    static func countdown(_ t: TimeInterval) -> String {
-        let s = Int(max(0, t))
-        let d = s / 86400, h = (s % 86400) / 3600, m = (s % 3600) / 60, sec = s % 60
-        return (d > 0 ? "\(d)d " : "") + String(format: "%02d:%02d:%02d", h, m, sec)
-    }
-
-    static func percent(_ f: Double) -> String { String(format: "%.0f%%", f * 100) }
-
-    static func bytes(_ b: UInt64) -> String {
-        b == 0 ? "—" : ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .memory)
-    }
-
-    static func since(_ d: Date, now: Date = Date()) -> String {
-        let s = Int(now.timeIntervalSince(d))
-        switch s {
-        case ..<5: return "now"
-        case ..<60: return "\(s)s ago"
-        case ..<3600: return "\(s / 60)m ago"
-        case ..<86400: return "\(s / 3600)h ago"
-        default: return "\(s / 86400)d ago"
+        Section("What is shared") {
+            ForEach(DashboardExport.sharedItems, id: \.self) { item in
+                Label(item, systemImage: "checkmark").font(.caption)
+            }
+            Text("Never shared: code, file contents, prompts, conversations, full folder paths. The file is in your iCloud Drive, readable by your devices signed in to the same Apple Account (and by apps you give access to it).")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }

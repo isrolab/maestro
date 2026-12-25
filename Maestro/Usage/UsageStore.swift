@@ -340,7 +340,7 @@ final class TranscriptScanner: @unchecked Sendable {
     }
 
     private func parseAssistant(_ line: Data) {
-        guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+        guard let obj = readJSONObject(line),
               obj["type"] as? String == "assistant",
               let msg = obj["message"] as? [String: Any] else { return }
         let session = intern(obj["sessionId"] as? String ?? "")
@@ -383,7 +383,7 @@ final class TranscriptScanner: @unchecked Sendable {
     }
 
     private func parseSystem(_ line: Data) {
-        guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+        guard let obj = readJSONObject(line),
               obj["type"] as? String == "system", let uuid = obj["uuid"] as? String,
               seenSystemIDs.insert(uuid).inserted else { return }
         let session = intern(obj["sessionId"] as? String ?? "")

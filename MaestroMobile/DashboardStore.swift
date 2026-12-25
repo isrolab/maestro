@@ -142,6 +142,9 @@ final class DashboardStore {
         return d.map { .init(name: $0.key, tokens: $0.value) }.sorted { $0.tokens > $1.tokens }.prefix(n).map { $0 }
     }
 
+    /// Period of the top models and projects (files of older Mac versions: 30 days).
+    var topPeriod: String { snapshots.first?.topPeriod ?? "30 days" }
+
     var tokensPerDay: [DashboardSnapshot.DayTokens] {
         var d: [Date: Int] = [:]
         for s in snapshots { for x in s.tokensPerDay { d[x.day, default: 0] += x.tokens } }
