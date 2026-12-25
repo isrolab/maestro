@@ -444,17 +444,13 @@ struct UsageBarView: View {
     }
 
     /// Every day of the window, from the day it started to the day it resets (8 days, e.g. Fri … Fri);
-    /// days still to come are empty, today is highlighted. The week is 7 × 24 h from the plan's start time, so
-    /// the first and last days are partial: their labels carry the hour ("Fr 11→", "→11 Fr").
+    /// days still to come are empty, today is highlighted.
     private func days(_ f: WeekForecast, week: LimitWindow) -> some View {
         let cal = Calendar.current
         let known = Dictionary(f.days.map { (cal.startOfDay(for: $0.day), $0) }, uniquingKeysWith: { a, _ in a })
         var all: [Date] = []
         var day = cal.startOfDay(for: week.start)
-        while day < week.resetsAt { all.append(day); day = cal.date(byAdding: .day, value: 1, to: day)! }
-        let first = all.first, last = all.last
-        let startPartial = week.start > cal.startOfDay(for: week.start)
-        let endPartial = week.resetsAt > cal.startOfDay(for: week.resetsAt)
+        while day <= week.resetsAt { all.append(day); day = cal.date(byAdding: .day, value: 1, to: day)! }
         let maxP = max(5, f.days.compactMap(\.percent).max() ?? 0)
         let today = cal.startOfDay(for: Date())
         return HStack(alignment: .bottom, spacing: 3) {
@@ -462,12 +458,6 @@ struct UsageBarView: View {
                 let share = known[d]
                 let p = share?.percent ?? 0
                 let isToday = d == today
-                let name = String(d.formatted(.dateTime.weekday(.abbreviated)).prefix(2))
-                let isFirst = d == first && startPartial && all.count > 1
-                let isLast = d == last && endPartial && all.count > 1
-                let label = isFirst ? "\(name) \(Self.clock(week.start))→" : isLast ? "→\(Self.clock(week.resetsAt)) \(name)" : name
-                let when = isFirst ? ", from \(Self.clock(week.start)) (week started)"
-                    : isLast ? ", until \(Self.clock(week.resetsAt)) (week resets)" : ""
                 VStack(spacing: 1) {
                     Text(share?.percent == nil ? " " : "\(share!.estimated ? "≈" : "")\(Int(p.rounded()))%")
                         .font(.system(size: 9).monospacedDigit()).foregroundStyle(.white.opacity(0.75))
@@ -481,27 +471,17 @@ struct UsageBarView: View {
                         }
                     }
                     .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(isToday ? Color.white.opacity(0.9) : .clear, lineWidth: 1))
-                    Text(label)
-                        .font(.system(size: 9, weight: isToday ? .bold : .regular).monospacedDigit())
+                    Text(d.formatted(.dateTime.weekday(.abbreviated)).prefix(2))
+                        .font(.system(size: 9, weight: isToday ? .bold : .regular))
                         .foregroundStyle(.white.opacity(isToday ? 1 : 0.65))
                         .fixedSize()
                 }
                 .frame(minWidth: 26)
-                .help(share == nil ? d.formatted(.dateTime.weekday(.wide).day().month()) + when
-                      : "\(d.formatted(.dateTime.weekday(.wide).day().month()))\(when): \(share!.estimated ? "≈" : "")\(Int(p.rounded()))% of the week")
+                .help(share == nil ? d.formatted(.dateTime.weekday(.wide).day().month())
+                      : "\(d.formatted(.dateTime.weekday(.wide))): \(share!.estimated ? "≈" : "")\(Int(p.rounded()))% of the week")
             }
         }
         .frame(height: 40, alignment: .bottom)
-    }
-
-    /// A short time for the partial days' labels: "11", "11:30" (24-hour clock), or "11a", "11:30p" (12-hour).
-    static func clock(_ d: Date) -> String {
-        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
-        let h = c.hour ?? 0, m = c.minute ?? 0
-        let mm = m == 0 ? "" : String(format: ":%02d", m)
-        let fmt = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "H"
-        if fmt.contains("a") { return "\(h % 12 == 0 ? 12 : h % 12)\(mm)\(h < 12 ? "a" : "p")" }
-        return "\(h)\(mm)"
     }
 
     // MARK: Account
