@@ -83,7 +83,9 @@ final class SystemMonitor {
             }
         }
         if kr == KERN_SUCCESS {
-            let page = UInt64(vm_kernel_page_size)
+            var pageSize: vm_size_t = 0
+            host_page_size(mach_host_self(), &pageSize)          // the kernel's page size (also under Rosetta)
+            let page = UInt64(pageSize)
             let used = UInt64(stats.active_count + stats.wire_count + stats.compressor_page_count) * page
             usedMemory = min(used, physicalMemory)
         }

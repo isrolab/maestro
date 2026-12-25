@@ -9,7 +9,10 @@ All names, numbers and code are invented.
 import json, os, random, shutil, subprocess, sys, uuid
 from datetime import datetime, timedelta, timezone
 
-HOME = os.path.abspath(sys.argv[1])
+if len(sys.argv) != 2:
+    sys.exit('usage: scripts/demo/make-demo.py <fake-home>   (a new or empty folder, or one made by this script)')
+HOME = os.path.realpath(os.path.abspath(os.path.expanduser(sys.argv[1])))
+MARKER = '.maestro-demo'      # written in every demo home: only such a folder is ever deleted and rebuilt
 HERE = os.path.dirname(os.path.abspath(__file__))
 random.seed(7)
 
@@ -26,8 +29,20 @@ def write(path, text, mode=0o644):
     with open(path, 'w') as f: f.write(text)
     os.chmod(path, mode)
 
-if os.path.exists(HOME): shutil.rmtree(HOME)
+def refuse(why): sys.exit(f'make-demo.py: refusing to use {HOME}: {why}')
+real_home = os.path.realpath(os.path.expanduser('~'))
+if HOME == '/' or HOME == real_home:
+    refuse('it is / or your home folder')
+if real_home.startswith(HOME.rstrip('/') + '/'):
+    refuse('it contains your home folder')
+if os.path.exists(HOME):
+    if not os.path.isdir(HOME) or os.path.islink(HOME):
+        refuse('it is not a folder')
+    if os.listdir(HOME) and not os.path.exists(os.path.join(HOME, MARKER)):
+        refuse(f'it is not empty and has no {MARKER} marker (it was not made by this script)')
+    shutil.rmtree(HOME)
 os.makedirs(HOME)
+write(os.path.join(HOME, MARKER), 'Demo home made by scripts/demo/make-demo.py; safe to delete.\n')
 CODE = os.path.join(HOME, 'Code')
 PROJECTS = {name: os.path.join(CODE, name) for name in ['acme-shop', 'acme-api', 'design-system', 'docs-site']}
 

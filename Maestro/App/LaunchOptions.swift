@@ -10,10 +10,19 @@ import AppKit
 ///                      --claude-args "--model haiku --permission-mode default 'Create hello.txt'"
 /// MAESTRO_SNAPSHOT_DIR=<dir> (env) writes a PNG of each window every few seconds (for debugging).
 enum LaunchOptions {
-    static func value(_ name: String) -> String? {
-        let args = CommandLine.arguments
+    /// The argument after `name`, e.g. `--project <path>` (it may start with "--": `--claude-args "--model haiku"`).
+    static func value(_ name: String, in args: [String] = CommandLine.arguments) -> String? {
         guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
         return args[i + 1]
+    }
+
+    /// The app was launched to host the unit tests (MaestroTests): start nothing.
+    static var isRunningTests: Bool {
+        isRunningTests(environment: ProcessInfo.processInfo.environment)
+    }
+
+    static func isRunningTests(environment env: [String: String]) -> Bool {
+        env["XCTestConfigurationFilePath"] != nil || env["XCTestBundlePath"] != nil || env["XCTestSessionIdentifier"] != nil
     }
 
     @MainActor static func apply(to window: UUID, model: AppModel) {

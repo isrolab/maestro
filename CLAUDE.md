@@ -4,13 +4,27 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 (SwiftTerm) side by side with Git, Files, Activity and Usage panels. User-facing docs: `README.md`; history: `CHANGELOG.md`.
 
 ## Build
-- `scripts/build.sh` → `build/Release/Maestro.app`; `--install` quits the running app and copies it to /Applications.
+- `scripts/build.sh` → `build/Release/Maestro.app`; `--install` quits the running app, waits up to 20 s until it is
+  gone (aborts if it still runs, e.g. its quit confirmation is open) and copies it to /Applications.
 - Release is universal (`ARCHS: arm64 x86_64`, built with `-destination generic/platform=macOS`; without it xcodebuild
   builds only the host arch) and has `CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO`, so no `get-task-allow`.
   Check with `lipo -archs` and `codesign -d --entitlements -`. Test the Intel slice with
   `open --arch x86_64 -a /Applications/Maestro.app` (Rosetta is installed on the dev Mac).
 - macOS only. A Linux version would need a new UI (SwiftUI/AppKit/Charts don't exist there); deferred.
 - `xcodegen generate` makes `Maestro.xcodeproj` from `project.yml` (the .xcodeproj is not committed).
+  `scripts/generate.sh` runs it and copies the committed `Package.resolved` into the project
+  (`project.xcworkspace/xcshareddata/swiftpm/`); build.sh, build-ios.sh and test.sh use it and build with
+  `-onlyUsePackageVersionsFromResolvedFile`. SwiftTerm is pinned (`exactVersion: 1.99.6`): to update, change it,
+  resolve in Xcode and copy the new Package.resolved back to the repo root.
+- `SWIFT_STRICT_CONCURRENCY: complete` (Swift 5 mode) on every target, with zero warnings: keep it that way.
+- Tests: `scripts/test.sh` (target `MaestroTests`, Swift Testing, `@testable import Maestro`, log in
+  `build/test.log`, derived data in `build/TestData`). The host is a Debug Maestro.app, same bundle id, so it would
+  share the real app's settings and support folder: `MaestroMain` (MaestroApp.swift) checks
+  `LaunchOptions.isRunningTests` (XCTest env vars) and then runs a bare `NSApplication` (accessory policy; with
+  `.prohibited` xcodebuild waited 4 minutes for it to quit): no SwiftUI scenes, no `AppModel.start()`, no hooks,
+  no instances. Tests never use `AppModel.shared` or real files: `PlanUsage(defaults:history:)` takes a throwaway
+  `UserDefaults(suiteName:)` and `PlanHistory(url: nil)`; parsers are `nonisolated static` (Git status/numstat,
+  account status, `UsageStore.windowStart`/`compute`, `PermissionRules.describe`, `LaunchOptions.value(_:in:)`).
 - Target/scheme `Maestro`, module `Maestro`, identifier `com.isrolab.maestro`, product name "Maestro".
 - Icon: `scripts/make-icon.sh` (draws `scripts/make-icon.swift`, then sips to every size).
   `docs/design/icon-options.png` comes from `scripts/icon-variants.swift`; its tile A (the previous icon) is not in
@@ -146,14 +160,16 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   `~/.claude.json` (honour `CLAUDE_CONFIG_DIR`). The user's plan "Ultra" is `max` / `max_20x` there. Sign in/out
   only through `claude auth login|logout`; never touch credentials. List prices are hard-coded (claude.com/pricing).
 - Settings opens with `@Environment(\.openSettings)`; `showSettingsWindow:` does nothing on macOS 14+.
-- Demo/screenshots: `scripts/demo/make-demo.py <home>` builds a fake home (acme-shop repo, 30 days of transcripts,
+- Demo/screenshots: `scripts/demo/make-demo.py <home>` (refuses /, your home, any folder above it, and a non-empty
+  folder without the `.maestro-demo` marker it writes, since it deletes and rebuilds the folder) builds a fake home (acme-shop repo, 30 days of transcripts,
   account Sam Rivera, a fake `claude` that plays 4 roles), `scripts/demo/run-demo.sh <home>` runs the installed app on
   it (HOME + CFFIXED_USER_HOME + ZDOTDIR; UserDefaults are NOT redirected, so it saves and restores them). Quit the
   user's Maestro first (the script refuses otherwise) and relaunch it afterwards. Transcript records must be compact
   JSON: the scanner matches `"type":"assistant"` byte for byte.
 - Snapshot mode draws the sidebar with `.inset` (the `.sidebar` style's vibrancy can't be captured).
 - Guide: `docs/guide/guide.html` + `img/`; `docs/guide/render.sh` inlines the images (headless Chrome printed before
-  file images loaded) and prints `docs/Maestro-User-Guide.pdf` with a throwaway Chrome profile.
+  file images loaded) and prints `docs/Maestro-User-Guide.pdf` with a throwaway Chrome profile (`CHROME=` overrides
+  the browser path; it fails when the PDF wasn't rewritten).
 
 ## Conventions
 - Claude decides when to commit (one commit per feature/fix, then push). Before every commit: document the change

@@ -11,7 +11,7 @@ import Foundation
 /// Claude Code doesn't know the price: `listPrice` is the public monthly price of the plan (claude.com/pricing).
 @MainActor @Observable
 final class ClaudeAccount {
-    struct Info: Equatable {
+    struct Info: Equatable, Sendable {
         var loggedIn = false
         var authMethod = ""          // claude.ai, api_key, oauth_token, third_party, none…
         var email = ""
@@ -78,16 +78,18 @@ final class ClaudeAccount {
         Task.detached {
             let result = Self.run("claude auth status --json")
             let profile = Self.readProfile()
+            let info = Self.statusObject(result.output).map { Self.info(status: $0, profile: profile) }
+            let output = result.output
             await MainActor.run {
                 let account = AppModel.shared.account
                 account.isLoading = false
                 account.checkedAt = Date()
-                guard let json = Self.statusObject(result.output) else {
-                    account.error = result.output.isEmpty ? "Claude Code didn't answer (is `claude` installed?)" : result.output
+                guard let info else {
+                    account.error = output.isEmpty ? "Claude Code didn't answer (is `claude` installed?)" : output
                     return
                 }
                 account.error = nil
-                account.info = Self.info(status: json, profile: profile)
+                account.info = info
             }
         }
     }
