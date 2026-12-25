@@ -82,11 +82,7 @@ final class ClaudeAccount {
                 let account = AppModel.shared.account
                 account.isLoading = false
                 account.checkedAt = Date()
-                // A login shell may print its own lines first: keep the JSON object.
-                let text = result.output
-                let object = text.firstIndex(of: "{").flatMap { a in text.lastIndex(of: "}").map { String(text[a...$0]) } } ?? ""
-                guard let data = object.data(using: .utf8),
-                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                guard let json = Self.statusObject(result.output) else {
                     account.error = result.output.isEmpty ? "Claude Code didn't answer (is `claude` installed?)" : result.output
                     return
                 }
@@ -94,6 +90,12 @@ final class ClaudeAccount {
                 account.info = Self.info(status: json, profile: profile)
             }
         }
+    }
+
+    /// The JSON object in `claude auth status --json`'s output (a login shell may print its own lines first).
+    nonisolated static func statusObject(_ text: String) -> [String: Any]? {
+        guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}"), a < b else { return nil }
+        return readJSONObject(Data(text[a...b].utf8))
     }
 
     /// Signs Claude Code out on this Mac: every Claude Code session here, Maestro's and others, loses access
@@ -112,7 +114,7 @@ final class ClaudeAccount {
 
     // MARK: Reading
 
-    nonisolated private static func info(status s: [String: Any], profile p: [String: Any]) -> Info {
+    nonisolated static func info(status s: [String: Any], profile p: [String: Any]) -> Info {
         func str(_ d: [String: Any], _ k: String) -> String { d[k] as? String ?? "" }
         var i = Info()
         i.loggedIn = s["loggedIn"] as? Bool ?? false
@@ -135,7 +137,7 @@ final class ClaudeAccount {
         return i
     }
 
-    nonisolated private static func date(_ v: Any?) -> Date? {
+    nonisolated static func date(_ v: Any?) -> Date? {
         guard let s = v as? String else { return nil }
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -149,24 +151,19 @@ final class ClaudeAccount {
         let env = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].flatMap { $0.isEmpty ? nil : $0 }
         let url = env.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath).appendingPathComponent(".claude.json") }
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude.json")
-        guard let data = try? Data(contentsOf: url),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
-        return json["oauthAccount"] as? [String: Any] ?? [:]
+        return readJSONObject(url)?["oauthAccount"] as? [String: Any] ?? [:]
     }
 
-    /// Runs a command through a login shell, so `claude` is found as in your Terminal.
+    /// Runs a command through a login, interactive shell, so `claude` is found as in your Terminal (PATH set in
+    /// .zshrc too). stdin is /dev/null; stopped after 20 s (a shell start-up file waiting for input, a hung login…).
     nonisolated private static func run(_ command: String) -> (status: Int32, output: String) {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh")
-        p.arguments = ["-l", "-c", command]
-        let out = Pipe()
-        p.standardOutput = out
-        p.standardError = out
-        p.standardInput = FileHandle.nullDevice
-        do { try p.run() } catch { return (-1, error.localizedDescription) }
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        return (p.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
+        let r = Shell.run(executable: shell, args: ["-l", "-i", "-c", command], timeout: 20)
+        let out = r.out.trimmingCharacters(in: .whitespacesAndNewlines)
+        let err = r.err.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The JSON is on stdout (`auth status` may exit non-zero when signed out); stderr only when there is none.
+        if !r.timedOut, (r.status == 0 && !out.isEmpty) || out.contains("{") { return (r.status, out) }
+        return (r.timedOut ? -2 : r.status, [out, err].filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 }
 

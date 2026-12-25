@@ -9,20 +9,43 @@ enum PermissionRules {
         "python", "python3", "pip", "pip3", "make", "kubectl", "brew", "gh", "uv", "poetry", "dotnet", "gradle", "mvn",
     ]
 
-    /// (detail shown to you, rule)
-    static func describe(tool: String, input: [String: Any]?) -> (String, String) {
+    /// Programs that run other programs or code: a prefix rule for them (`Bash(sh:*)`, `Bash(env:*)`) would allow
+    /// anything, so their rule is the exact command.
+    static let interpreters: Set<String> = [
+        "sh", "bash", "zsh", "fish", "dash", "ksh", "env", "xargs", "sudo", "doas", "su", "python", "python3", "node", "deno",
+        "bun", "ruby", "perl", "php", "osascript", "eval", "exec", "nohup", "time", "watch", "ssh", "command", "nice",
+        "timeout", "find", "awk", "npx", "pnpx", "bunx", "uvx",
+    ]
+
+    /// Shell syntax that chains, pipes, backgrounds, substitutes or redirects: the rule is then the exact command.
+    static func hasShellOperators(_ cmd: String) -> Bool {
+        if cmd.contains("\n") || cmd.contains("`") || cmd.contains("$(") || cmd.contains("<(") || cmd.contains(">(") { return true }
+        // `&&` is handled (the cd before it is dropped); any other `&`, `|`, `;`, `<` or `>` is not.
+        let rest = cmd.replacingOccurrences(of: "&&", with: "")
+        return rest.contains { ";|&<>".contains($0) }
+    }
+
+    /// (detail shown to you, rule). `project`: the instance's folder; file rules are limited to it.
+    static func describe(tool: String, input: [String: Any]?, project: String? = nil) -> (String, String) {
         switch tool {
         case "Bash":
             let cmd = (input?["command"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cmd.isEmpty else { return (cmd, "Bash") }
+            let exact = (String(cmd.prefix(200)), "Bash(\(cmd))")
+            if hasShellOperators(cmd) { return exact }
             // "cd sub && npm test": the rule is for the command that runs, not for the cd before it.
             let segments = cmd.components(separatedBy: "&&").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            let main = segments.first { !$0.hasPrefix("cd ") && $0 != "cd" } ?? cmd
-            let words = main.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init)
+            let mains = segments.filter { !$0.hasPrefix("cd ") && $0 != "cd" && !$0.isEmpty }
+            // Several commands chained: one prefix rule wouldn't cover them all.
+            guard mains.count == 1, let main = mains.first else { return exact }
+            let words = main.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
                 .drop { $0.contains("=") && !$0.hasPrefix("-") }     // skip FOO=bar prefixes
-            guard let first = words.first else { return (cmd, "Bash") }
+            guard let first = words.first else { return exact }
+            let program = (first as NSString).lastPathComponent
+            if interpreters.contains(program) || first.contains("$") { return exact }
             var prefix = first
-            if twoWordCommands.contains(first), words.count > 1, !words.dropFirst().first!.hasPrefix("-") {
-                prefix += " " + words.dropFirst().first!
+            if twoWordCommands.contains(first), words.count > 1, let second = words.dropFirst().first, !second.hasPrefix("-") {
+                prefix += " " + second
             }
             return (String(cmd.prefix(200)), "Bash(\(prefix):*)")
         case "WebFetch":
@@ -31,7 +54,15 @@ enum PermissionRules {
             return (url, "WebFetch")
         case "Edit", "Write", "MultiEdit", "NotebookEdit", "Read":
             let f = input?["file_path"] as? String ?? input?["notebook_path"] as? String ?? ""
-            return (f, tool)
+            // Edit rules cover every tool that changes files. `/…` is relative to the project (where its
+            // settings.local.json is), `//…` is an absolute path.
+            let kind = tool == "Read" ? "Read" : "Edit"
+            if let project, !project.isEmpty {
+                let root = project.hasSuffix("/") ? String(project.dropLast()) : project
+                if f.isEmpty || f == root || f.hasPrefix(root + "/") || !f.hasPrefix("/") { return (f, "\(kind)(/**)") }
+            }
+            if f.hasPrefix("/") { return (f, "\(kind)(/\(f))") }
+            return (f, f.isEmpty ? "\(kind)(/**)" : "\(kind)(\(f))")
         default:
             let d = input.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             return (String(d.prefix(200)), tool)
@@ -43,8 +74,7 @@ enum PermissionRules {
     }
 
     static func isAllowed(_ rule: String, project: String) -> Bool {
-        guard let data = try? Data(contentsOf: settingsURL(project: project)),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let obj = readJSONObject(settingsURL(project: project)),
               let allow = (obj["permissions"] as? [String: Any])?["allow"] as? [String] else { return false }
         return allow.contains(rule)
     }
