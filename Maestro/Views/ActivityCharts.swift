@@ -183,9 +183,9 @@ struct InstancesTable: View {
                                 StatusDot(instance: inst)
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(inst.name).lineLimit(1).truncationMode(.middle)
-                                    Text(waiting ? "Waiting \(Fmt.duration(waited))" : inst.status.label)
+                                    Text(inst.failure.map { "Stopped: \($0)" } ?? (waiting ? "Waiting \(Fmt.duration(waited))" : inst.status.label))
                                         .font(.caption2).lineLimit(1)
-                                        .foregroundStyle(waiting && waited > 600 ? .orange : .secondary)
+                                        .foregroundStyle(inst.failure != nil ? .red : waiting && waited > 600 ? .orange : .secondary)
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)

@@ -96,6 +96,11 @@ is repeated in the main window: the window is for the work, the bar for the figu
 **Usage bar (always on top)**
 - A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps, so your usage
   stays in sight wherever you work:
+  - **Claude stopped**, in red and first, when Claude Code gets an error instead of an answer that stops every
+    request (payment or plan problem, account on hold, signed out, usage limit reached, Claude's servers not
+    answering), in any session on this Mac, with since when; then **Claude works again** in green for 2 minutes
+    once a reply works. Each change also sends a notification. The instance whose turn failed shows
+    "Stopped: <reason>" in red (pane header, sidebar, Activity) instead of "Waiting for you";
   - the account: plan badge and name, list price and until when the login is valid (email in the tooltip);
   - this 5-hour session and this week: % used, with a tick at how much of the window has passed (fill left of the
     tick = under pace), and each one's live reset countdown in hours (`72:24:14`). When your plan reports no

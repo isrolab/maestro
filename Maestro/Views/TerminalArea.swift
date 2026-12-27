@@ -164,7 +164,11 @@ private struct PaneHeader: View {
                 .help("Another instance changed the same file in the last 10 minutes")
                 .popover(isPresented: $showConflicts) { ConflictList(conflicts: shared, instance: instance) }
             }
-            if instance.needsAttention, let msg = instance.lastMessage {
+            if let failure = instance.failure {
+                Label("Stopped: \(failure)", systemImage: "exclamationmark.octagon.fill")
+                    .font(.caption).foregroundStyle(.red).lineLimit(1).fixedSize()
+                    .help(instance.lastMessage ?? failure)
+            } else if instance.needsAttention, let msg = instance.lastMessage {
                 Text(msg).font(.caption).foregroundStyle(.orange).lineLimit(1)
                     .help(msg)
             } else if instance.status == .waiting || instance.status == .idle {
@@ -346,10 +350,11 @@ struct StatusDot: View {
             .fill(color)
             .frame(width: 8, height: 8)
             .overlay(Circle().stroke(Color.primary.opacity(0.15)))
-            .help(instance.status.label)
-            .accessibilityLabel(instance.status.label)
+            .help(instance.failure.map { "Stopped: \($0)" } ?? instance.status.label)
+            .accessibilityLabel(instance.failure.map { "Stopped: \($0)" } ?? instance.status.label)
     }
     private var color: Color {
+        if instance.failure != nil { return .red }
         if instance.needsAttention { return .orange }
         switch instance.status {
         case .working: return .green

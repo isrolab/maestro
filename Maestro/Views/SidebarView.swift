@@ -82,8 +82,8 @@ private struct InstanceRow: View {
 
     private func subtitle(_ u: UsageTotals) -> String {
         let waiting = instance.status == .waiting || instance.status == .idle
-        var parts = [waiting ? "Waiting for you · \(Fmt.duration(Date().timeIntervalSince(instance.statusSince)))"
-                             : instance.status.label + " " + Fmt.since(instance.statusSince)]
+        var parts = [instance.failure.map { "Stopped: \($0)" } ?? (waiting ? "Waiting for you · \(Fmt.duration(Date().timeIntervalSince(instance.statusSince)))"
+                             : instance.status.label + " " + Fmt.since(instance.statusSince))]
         if !model.conflicts(for: instance).isEmpty { parts.insert("⚠ shared file", at: 0) }
         if u.messages > 0 { parts.append(Fmt.tokens(u.tokens) + " tok") }
         return parts.joined(separator: " · ")

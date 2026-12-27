@@ -34,6 +34,8 @@ final class ClaudeInstance: Identifiable {
     var needsAttention = false
     /// Last notification text from Claude (e.g. a permission request).
     var lastMessage: String?
+    /// The last turn ended on an API error (payment, limit, servers…): its headline, until a turn works.
+    var failure: String?
     var statusSince = Date()
     var terminalTitle: String = ""
     /// Every session id this instance has used (a /clear or /resume starts a new one).
@@ -58,6 +60,10 @@ final class ClaudeInstance: Identifiable {
     @ObservationIgnored var onPermission: ((ClaudeInstance, String, [String: Any]?) -> Void)?
     /// A session ended or was replaced (/clear, /resume): (instance, session id, its start)
     @ObservationIgnored var onSessionEnded: ((ClaudeInstance, String, Date) -> Void)?
+    /// A turn ended on an API error: (instance, error type, Claude Code's message)
+    @ObservationIgnored var onFailure: ((ClaudeInstance, String, String) -> Void)?
+    /// Claude answered (a tool call or a finished turn): the API works.
+    @ObservationIgnored var onReply: ((ClaudeInstance) -> Void)?
 
     /// Files this instance edited (absolute path → last edit), from its hooks.
     var recentEdits: [String: Date] = [:]
@@ -185,6 +191,7 @@ final class ClaudeInstance: Identifiable {
         case "SessionStart":
             if status == .starting || status == .shell { setStatus(.idle) }
         case "UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart":
+            if event == "PreToolUse" { failure = nil; onReply?(self) }
             if status != .working { workingStartedAt = Date() }
             lastMessage = nil
             needsAttention = false
@@ -205,11 +212,23 @@ final class ClaudeInstance: Identifiable {
             needsAttention = !terminal.isFocused
             onTurnFinished?(self, lastMessage)
         case "Stop":
+            failure = nil
+            onReply?(self)
             setStatus(.waiting)
             needsAttention = !terminal.isFocused
             let worked = workingStartedAt.map { Date().timeIntervalSince($0) } ?? 0
             workingStartedAt = nil
             if worked > 5 { onTurnFinished?(self, nil) }
+        case "StopFailure":
+            // Instead of Stop when an API error ended the turn.
+            let kind = payload["error"] as? String ?? "unknown"
+            let text = payload["last_assistant_message"] as? String ?? payload["error_details"] as? String ?? ""
+            workingStartedAt = nil
+            failure = ServiceStatus.isBlocking(kind: kind, text: text) ? ServiceStatus.headline(kind: kind, text: text) : nil
+            lastMessage = text.isEmpty ? nil : text
+            setStatus(.waiting)
+            needsAttention = !terminal.isFocused
+            onFailure?(self, kind, text)
         case "SessionEnd":
             onSessionEnded?(self, currentSessionID, sessionStarts[currentSessionID] ?? startedAt)
             setStatus(.shell)

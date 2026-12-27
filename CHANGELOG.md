@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Added
+- Claude stopped / works again: when Claude Code gets an error that stops every request (payment or plan problem,
+  account on hold, signed out, usage limit, servers down), in a Maestro instance (`StopFailure` hook) or any other
+  session (transcripts), the usage bar shows "Claude stopped" in red with the reason and since when, and a
+  notification says so; the first reply that works turns it into "Claude works again" (green, 2 minutes) with
+  another notification. The failed instance shows "Stopped: <reason>" in red instead of "Waiting for you".
 - Unit tests (`scripts/test.sh`, Swift Testing): plan usage and weekly forecast, the 5-hour window estimate, project
   roll-up, "Always allow" rules, git status parsing, account parsing, the iPhone file format, formatting, launch
   options. The app starts nothing when it hosts the tests.

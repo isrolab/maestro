@@ -127,6 +127,8 @@ final class AppModel {
             for (time, obj) in live.poll() { plan.ingest(statusJSON: obj, at: time) }
         }
         if tickCount % 10 == 0 { checkConflicts() }
+        if tickCount % 4 == 0, usage.version != outageCheckedVersion { checkTranscriptsForOutage() }
+        if let r = outageRecovered, Date().timeIntervalSince(r.at) > 120 { outageRecovered = nil }
         if tickCount % 60 == 0 { activity.save() }
         let waiting = instances.filter(\.needsAttention).count
         let badge = waiting > 0 ? "\(waiting)" : nil
@@ -277,6 +279,10 @@ final class AppModel {
         inst.onStatusChange = { [weak self] inst, old, since in self?.logSpan(inst, status: old, since: since) }
         inst.onPermission = { [weak self] inst, tool, input in self?.logPermission(inst, tool: tool, input: input) }
         inst.onSessionEnded = { [weak self] inst, sid, start in self?.summarize(inst, session: sid, start: start) }
+        inst.onFailure = { [weak self] inst, kind, text in
+            self?.reportFailure(kind: kind, text: text, at: Date(), project: inst.cwd, instance: inst.id)
+        }
+        inst.onReply = { [weak self] _ in self?.reportReply(at: Date()) }
         instances.append(inst)
         update(window) { $0.selectedInstanceID = inst.id }
         saveInstances()
@@ -451,6 +457,54 @@ final class AppModel {
 
     func conflicts(for inst: ClaudeInstance) -> [FileConflict] {
         conflicts.filter { $0.instances.contains { $0.id == inst.id } }
+    }
+
+    // MARK: Claude stopped / works again
+
+    /// Claude stopped answering (payment, account, limit, servers), in any session; shown in the usage bar.
+    var outage: ServiceOutage?
+    /// Claude answered again after an outage: shown in the bar for 2 minutes.
+    var outageRecovered: (headline: String, since: Date, at: Date)?
+    @ObservationIgnored private var outageCheckedVersion = -1
+    @ObservationIgnored private var outageErrorsSeen = Date.distantPast
+
+    /// A turn ended on an API error. Only errors that stop every request count (not a too-long reply).
+    func reportFailure(kind: String, text: String, at time: Date, project: String, instance: UUID?) {
+        guard ServiceStatus.isBlocking(kind: kind, text: text) else { return }
+        if var o = outage {
+            guard time > o.lastFailure else { return }
+            o.lastFailure = time; o.kind = kind; o.message = text; o.project = project
+            outage = o
+            return
+        }
+        let o = ServiceOutage(kind: kind, message: text, since: time, lastFailure: time, project: project)
+        outage = o
+        outageRecovered = nil
+        notify(title: "Claude stopped working: \(o.headline)",
+               body: text.isEmpty ? "Your Claude Code sessions get an error instead of an answer." : text,
+               instance: instance)
+    }
+
+    /// Claude answered after `time`: if that is after the last failure, it works again.
+    func reportReply(at time: Date) {
+        guard let o = outage, time > o.lastFailure else { return }
+        outage = nil
+        outageRecovered = (o.headline, o.since, Date())
+        notify(title: "Claude works again",
+               body: "It stopped \(Fmt.duration(time.timeIntervalSince(o.since))) (\(o.headline.lowercased())), "
+                   + "since \(o.since.formatted(date: .omitted, time: .shortened)).",
+               instance: nil)
+    }
+
+    /// Sessions outside Maestro (and Maestro's own, a few seconds later): API errors and replies in the transcripts.
+    private func checkTranscriptsForOutage() {
+        outageCheckedVersion = usage.version
+        let snap = usage.snapshot
+        if let e = ServiceStatus.latestFailure(in: snap.errors, after: outageErrorsSeen, lastReply: snap.lastReply) {
+            reportFailure(kind: e.kind, text: e.text, at: e.time, project: e.project, instance: nil)
+        }
+        if let last = snap.errors.last?.time { outageErrorsSeen = max(outageErrorsSeen, last) }
+        if let r = snap.lastReply { reportReply(at: r) }
     }
 
     // MARK: Notifications

@@ -357,6 +357,7 @@
 <p>A slim, half-transparent strip that floats above every app, on every Space and over full-screen apps. Drag it anywhere; it never takes the keyboard. It stays even when every Maestro window is closed (Maestro must be running). <b>Window › Show or Hide Usage Bar</b> (<kbd>⌥⌘U</kbd>).</p>
 <table>
   <tr><th>Section</th><th>What it shows</th></tr>
+  <tr><td><b>Claude stopped</b></td><td class="wrap">Only when it happens, in red and always first: Claude Code got an error instead of an answer that stops every request, in any session on this Mac. The reason (Payment or plan problem, Account on hold, Signed out, Usage limit reached, Claude's servers aren't answering), since when, and Claude Code's message on hover. At the first reply that works it turns into a green <b>Claude works again</b> for 2 minutes, with how long it lasted. Both moments also send a notification. The instance whose turn failed shows <b>Stopped: …</b> in red instead of "Waiting for you".</td></tr>
   <tr><td>Account</td><td class="wrap">The plan as a badge (MAX) and your name; under them the list price and until when the login is valid ("$100/mo · login → 19 Jan", orange within 3 days). Hover for the email, tier and organisation.</td></tr>
   <tr><td>This session</td><td class="wrap">% of the 5-hour limit, with the time-passed tick and a pace note; <b>Session reset in</b> (HH:MM:SS) and the time. If your plan has no 5-hour limit, the current 5-hour window estimated from your activity: tokens, time gone, ≈ end.</td></tr>
   <tr><td>This week</td><td class="wrap">% of the weekly limit, tick and pace; <b>Weekly reset in</b> (hours, e.g. 53:01:46) and the reset time.</td></tr>
@@ -464,6 +465,7 @@
 <table>
   <tr><th>Figure</th><th>Source</th></tr>
   <tr><td>Status, waiting, permissions, shared files</td><td class="wrap">Claude Code <b>hooks</b> that Maestro adds to its own instances (<code>claude --settings …</code>). Your own settings and hooks still apply.</td></tr>
+  <tr><td>Claude stopped / works again</td><td class="wrap">The hook Claude Code runs when an API error ends a turn (Maestro's instances, at once), and the errors and replies in the transcripts (every session on this Mac, within seconds).</td></tr>
   <tr><td>Plan session and week</td><td class="wrap">Claude Code's <b>status line</b> data, after each reply (Pro, Max, Ultra). Account-wide: it includes your other computers and claude.ai.</td></tr>
   <tr><td>Context, lines changed</td><td class="wrap">The status line, per session.</td></tr>
   <tr><td>Tokens, models, projects, turns, worked/waited, files edited, errors</td><td class="wrap">Claude Code's <b>transcripts</b> on this Mac (<code>~/.claude/projects</code>), read incrementally. So they cover every Claude Code session on the Mac, in Maestro or not, but not other computers.</td></tr>
@@ -483,6 +485,7 @@
   <tr><td class="wrap">The iPhone shows "updated 2 h ago"</td><td class="wrap">That Mac is asleep, or Maestro is closed on it. Figures update within a minute of it running again.</td></tr>
   <tr><td class="wrap">A commit fails</td><td class="wrap">Git's message is shown (a pre-commit hook, no <code>user.name</code>…). Fix it; your message is still in the box.</td></tr>
   <tr><td class="wrap">The Mac slows down</td><td class="wrap">Watch the usage bar's CPU and RAM rings, the sidebar footer's warning and the Activity panel's per-instance CPU and RAM. Close instances you don't need.</td></tr>
+  <tr><td class="wrap">The usage bar says "Claude stopped"</td><td class="wrap">Claude Code can't get answers. For a payment or plan problem, pay or renew at claude.ai › Settings › Billing (usage bar right-click › Account › Billing and Subscription), then send a message again: the bar turns green at the first reply that works. For a usage limit, wait for the reset shown in the bar.</td></tr>
   <tr><td class="wrap">Signed out by mistake</td><td class="wrap">Settings › Account › Sign In…, then restart the instances (⋯ › Restart).</td></tr>
 </table>
 

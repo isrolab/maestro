@@ -57,6 +57,9 @@ struct UsageBarView: View {
     /// Plan usage and Claude's time on the first row; tokens, top lists, machine and computers on the second.
     private func row1(_ st: UsageStats, now: Date) -> [AnyView] {
         var v: [AnyView] = []
+        // Always first and never hidden: Claude stopped answering, or just came back.
+        if let o = model.outage { v.append(AnyView(outage(o))) }
+        else if let r = model.outageRecovered { v.append(AnyView(recovered(r))) }
         if showAccount, let i = model.account.info { v.append(AnyView(account(i, now: now))) }
         if showSession { v.append(AnyView(session(now: now))) }
         if showWeek { v.append(AnyView(week(now: now))) }
@@ -83,6 +86,40 @@ struct UsageBarView: View {
 
     private var divider: some View {
         Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 38)
+    }
+
+    // MARK: Claude stopped / works again
+
+    private func outage(_ o: ServiceOutage) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: "exclamationmark.octagon.fill").font(.system(size: 20)).foregroundStyle(.red)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Claude stopped").font(.caption).foregroundStyle(.white.opacity(0.75))
+                Text(o.headline).font(.system(size: 15, weight: .semibold))
+                Text("since \(o.since.formatted(date: .omitted, time: .shortened)) · " + Fmt.since(o.lastFailure))
+                    .font(.caption2).foregroundStyle(.white.opacity(0.7))
+            }
+            .fixedSize()
+        }
+        .padding(.horizontal, 8).padding(.vertical, 3)
+        .background(RoundedRectangle(cornerRadius: 8).fill(.red.opacity(0.35)))
+        .help((o.message.isEmpty ? o.headline : o.message)
+              + "\n\nClaude Code sessions get this error instead of an answer. It goes away by itself at the next "
+              + "reply that works, in any session.")
+    }
+
+    private func recovered(_ r: (headline: String, since: Date, at: Date)) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Claude works again").font(.system(size: 15, weight: .semibold))
+                Text("stopped \(Fmt.duration(r.at.timeIntervalSince(r.since))): \(r.headline.lowercased())")
+                    .font(.caption2).foregroundStyle(.white.opacity(0.7))
+            }
+            .fixedSize()
+        }
+        .help("Claude stopped at \(r.since.formatted(date: .omitted, time: .shortened)) (\(r.headline.lowercased())) "
+              + "and answered again at \(r.at.formatted(date: .omitted, time: .shortened)).")
     }
 
     // MARK: Plan usage

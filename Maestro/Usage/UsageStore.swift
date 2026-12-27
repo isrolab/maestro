@@ -75,6 +75,8 @@ struct UsageSnapshot: Sendable {
     var turns: [TurnRecord] = []
     var compactions: [CompactionRecord] = []
     var errors: [APIErrorRecord] = []
+    /// The latest real reply from Claude in any session (an API error is not one).
+    var lastReply: Date?
     /// Transcript files found by the scan that produced this snapshot.
     var files = 0
     /// When this data was read: the last scan that found new lines (`UsageStore.lastScan` is the latest scan).
@@ -235,6 +237,7 @@ final class TranscriptScanner: @unchecked Sendable {
     private var turns: [TurnRecord] = []
     private var compactions: [CompactionRecord] = []
     private var errors: [APIErrorRecord] = []
+    private var lastReply: Date?
     private var seenSystemIDs: Set<String> = []
     private var titles: [String: String] = [:]
     private var fileCount = 0
@@ -280,7 +283,7 @@ final class TranscriptScanner: @unchecked Sendable {
             for r in records { sessionTotals[r.session, default: UsageTotals()].add(r) }
         }
         return UsageSnapshot(records: sorted, sessionTotals: sessionTotals, tools: tools, sessions: sessions,
-                             turns: turns, compactions: compactions, errors: errors,
+                             turns: turns, compactions: compactions, errors: errors, lastReply: lastReply,
                              files: fileCount, lastScan: Date(), changed: changed)
     }
 
@@ -366,6 +369,7 @@ final class TranscriptScanner: @unchecked Sendable {
         }
 
         guard model != "<synthetic>", let u = msg["usage"] as? [String: Any] else { return }
+        if time > (lastReply ?? .distantPast) { lastReply = time }
         let input = u["input_tokens"] as? Int ?? 0
         let output = u["output_tokens"] as? Int ?? 0
         let cacheRead = u["cache_read_input_tokens"] as? Int ?? 0

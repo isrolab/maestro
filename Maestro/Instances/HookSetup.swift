@@ -35,7 +35,7 @@ enum AppPaths {
 /// hooks are added on top, and only append events to a file the app reads.
 enum HookSetup {
     static let events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
-                         "Notification", "PermissionRequest", "Stop", "SubagentStart", "SessionEnd"]
+                         "Notification", "PermissionRequest", "Stop", "StopFailure", "SubagentStart", "SessionEnd"]
 
     /// Writes the scripts and settings. `clearEvents` only at launch: running instances keep reading their
     /// events file from an offset, so clearing it later (e.g. when "Track all sessions" changes) breaks them.

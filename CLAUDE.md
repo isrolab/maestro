@@ -79,6 +79,14 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   can't become key. Menu and view share the `usageBar*` defaults.
   `fit` switches to two rows when one row is wider than the screen, unless the user picked a layout
   (`usageBarRowsChosen`), and keeps the bar's left edge on screen.
+- "Claude stopped" (`AppModel.outage`, `Usage/ServiceStatus.swift`): blocking API errors (rate_limit,
+  authentication_failed, oauth_org_not_allowed, account_on_hold, billing_error, server_error, cloud_credential_error;
+  a payment past due came as `oauth_org_not_allowed` 403 on 2026-12-27) from the `StopFailure` hook (instant,
+  Maestro's instances; sets `ClaudeInstance.failure`) or from transcript `isApiErrorMessage` records (every
+  session, at each scan; older than 12 h ignored). Over when a reply comes after the last failure: hook
+  `PreToolUse` / `Stop`, or a transcript usage record newer than it (`UsageSnapshot.lastReply`). Bar shows it first
+  whatever sections are ticked, then "Claude works again" for 2 minutes; both send a notification. Account-wide, so
+  it is in the bar only, not the main window (only the failed instance's own status is there).
 - No forecast in the bar (the user finds it useless there); it is in the Activity panel.
 - **The main window never repeats what the usage bar shows** (the user's rule, 2026-12-25): no account line, plan
   bars or countdowns, token totals, top models / projects, or Mac CPU / RAM in the sidebar or panels. The window is
@@ -113,11 +121,12 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 
 ## Where the data comes from
 - **Hooks** (per instance, via `claude --settings maestro-settings.json`): SessionStart, UserPromptSubmit, Pre/PostToolUse,
-  Notification, PermissionRequest, Stop, SubagentStart, SessionEnd → appended to `$MAESTRO_EVENTS`; polled every 0.5 s.
+  Notification, PermissionRequest, Stop, StopFailure, SubagentStart, SessionEnd → appended to `$MAESTRO_EVENTS`; polled every 0.5 s.
   The hook script drops `tool_response` (sed cut at the first `,"tool_response":`, which can only be the key since
   quotes inside JSON strings are escaped; it comes after `tool_input`) and appends under a `mkdir` lock
   (`<events>.lock`), one `printf` per line. The app reads `hook_event_name`, `session_id` (must match
-  `ClaudeInstance.isValidSessionID`), `tool_name`, `tool_input`, `message`, `notification_type`.
+  `ClaudeInstance.isValidSessionID`), `tool_name`, `tool_input`, `message`, `notification_type`, and for StopFailure `error`,
+  `error_details`, `last_assistant_message`.
 - **Status line stdin** (single-line JSON): `rate_limits.five_hour/seven_day {used_percentage, resets_at}`,
   `context_window.used_percentage`, `cost.total_lines_added/removed` (cumulative per session), `session_id`.
   Saved to `<events>.status`, `global-status.json` (sessions outside the app) and `sessions/<id>.json`.
@@ -187,7 +196,7 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
 ## Conventions
 - Claude decides when to commit (one commit per feature/fix, then push). Before every commit: document the change
   (README, CHANGELOG, this file, docs/guide when the UI changes) and re-check the existing docs against the code. The .xcodeproj and build/ stay out of git.
-- Charts: Swift Charts; colours from `Palette` in `UsagePanel.swift` (working = green slot, waiting = orange, heatmap = blue).
+- Charts: Swift Charts; colours from `Palette` in `ActivityCharts.swift` (working = green slot, waiting = orange, heatmap = blue).
 - Shared with the iOS app (`Shared/`): `Fmt` (tokens, durations, countdowns, "5m ago"), `UsageLevel` (75% / 90%
   thresholds and colours of a plan limit), `readJSONObject(_:)` (file or data → `[String: Any]?`),
   `Data.writeAtomically(to:permissions:)`, `DashboardSnapshot`. Don't duplicate them per app.
