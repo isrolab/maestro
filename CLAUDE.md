@@ -164,6 +164,11 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   How: `--project <dir> --panel git` / `--role dashboard --instances 1`, a seeded `instances.json`, and the user
   looking (snapshots don't capture the sidebar list; `screencapture` needs Screen Recording permission).
 - Debug run with simulated events: shared-file warnings, waiting timers, permission prompt rows, git line counts.
+- "Claude stopped" / "works again" (2026-12-28, installed app, the user watching): a throwaway transcript
+  `~/.claude/projects/-maestro-outage-test/test.jsonl` with an `oauth_org_not_allowed` error record, then 30 s later
+  a reply record (non-synthetic model, zero usage): red bar section and notification, then green and notification.
+  Afterwards delete the folder and restart Maestro (the scanner keeps the fake records in memory). The
+  `StopFailure` hook path is not exercised yet (no real failure in a Maestro instance).
 
 ## Not yet verified with real use
 Permission prompts answered from Maestro ("Always allow…"), the Activity timeline with real instances,
