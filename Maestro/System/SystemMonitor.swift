@@ -98,15 +98,24 @@ final class SystemMonitor {
         }
     }
 
-    /// Every minute: the disk changes slowly, and the "important usage" figure costs a little more to compute.
+    /// Every minute, off the main thread: the "important usage" figure can take a moment to compute.
     private func sampleDisk() {
         diskSampled = Date()
+        Task.detached(priority: .utility) {
+            guard let (total, free) = Self.readDisk() else { return }
+            await MainActor.run {
+                self.diskTotal = total
+                self.diskFree = free
+            }
+        }
+    }
+
+    nonisolated private static func readDisk() -> (UInt64, UInt64)? {
         let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey,
                                          .volumeAvailableCapacityKey]
-        guard let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: keys), let total = v.volumeTotalCapacity else { return }
-        diskTotal = UInt64(max(0, total))
+        guard let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: keys), let total = v.volumeTotalCapacity else { return nil }
         let free = v.volumeAvailableCapacityForImportantUsage.map { Int($0) } ?? v.volumeAvailableCapacity ?? 0
-        diskFree = UInt64(max(0, free))
+        return (UInt64(max(0, total)), UInt64(max(0, free)))
     }
 
     /// A process and all its descendants.
