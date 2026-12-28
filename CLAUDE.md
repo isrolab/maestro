@@ -89,7 +89,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   it is in the bar only, not the main window (only the failed instance's own status is there).
 - No forecast in the bar (the user finds it useless there); it is in the Activity panel.
 - **The main window never repeats what the usage bar shows** (the user's rule, 2026-12-25): no account line, plan
-  bars or countdowns, token totals, top models / projects, or Mac CPU / RAM in the sidebar or panels. The window is
+  bars or countdowns, token totals, top models / projects, or Mac CPU / RAM / disk in the sidebar or panels. The window is
   for the work (instances, code, activity, charts the bar has no room for), the bar for the figures. Settings ›
   Account still shows the account next to Sign Out / Switch Account.
 - Side panel (since 2026-12-25): two tabs, `InspectorTab.code` (`CodePanel`: git header, Changes with editor tags /
@@ -179,7 +179,7 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
 - Target `MaestroMobile` (iOS 17, iPhone + iPad, bundle `com.isrolab.maestro.mobile`) shares `Shared/` with the Mac
   app. The Mac (not sandboxed, no entitlement needed) writes `~/Library/Mobile Documents/com~apple~CloudDocs/Maestro/
   <computer>.json` every 60 s (`DashboardExport`, observable: `lastWrite` / `lastError` and the list of what is
-  shared, `sharedItems`, show in Settings › iPhone & iPad; top models/projects are the bar's this-week shares,
+  shared, `sharedItems`, show in Settings › iPhone & iPad; top models/projects are the bar's last-7-days shares,
   `topPeriod`); the iOS app reads the folder through a security-scoped bookmark
   picked once (no iCloud container, so no CloudKit/entitlement setup). Which Apple developer team signs device builds: ask the
   user (`scripts/build-ios.sh --device <TEAMID>`). No real device has been installed yet.

@@ -34,7 +34,7 @@ struct DashboardSnapshot: Codable, Equatable {
     var compactions7d = 0
     var errors7d = 0
     var errorsToday = 0
-    /// Period of `topModels` and `topProjects`: "this week" or "7 days" (nil: files of older versions, 30 days).
+    /// Period of `topModels` and `topProjects`: "last 7 days" (older versions: "this week" or "7 days"; nil: 30 days).
     var topPeriod: String?
     var topModels: [Named] = []
     var topProjects: [Named] = []
@@ -100,6 +100,9 @@ struct DashboardSnapshot: Codable, Equatable {
         var memory: Double
         var usedMemory: UInt64
         var physicalMemory: UInt64
+        /// Startup disk used, 0…1, and its size (nil in files of older versions).
+        var disk: Double?
+        var diskTotal: UInt64?
     }
 
     struct Instance: Codable, Equatable {

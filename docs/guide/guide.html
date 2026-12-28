@@ -317,7 +317,7 @@
 
 <!-- ============================== 7 ============================== -->
 <h2><span class="num">7</span>Activity panel</h2>
-<p>Everything about the work, in one scrolling panel: who works and who waits, what they changed, how the tokens are spread over the days and hours, and the sessions. <b>This project</b> (its folder and subfolders) or <b>All projects</b>, at the top, with how many transcripts were read. The figures the usage bar already shows (plan usage, token totals, top models and projects, the Mac's CPU and RAM, the account) are not repeated here: the window is for the work, the bar for the figures.</p>
+<p>Everything about the work, in one scrolling panel: who works and who waits, what they changed, how the tokens are spread over the days and hours, and the sessions. <b>This project</b> (its folder and subfolders) or <b>All projects</b>, at the top, with how many transcripts were read. The figures the usage bar already shows (plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk, the account) are not repeated here: the window is for the work, the bar for the figures.</p>
 <div class="side narrow">
   <figure><img src="img/activity.jpg" alt=""><figcaption>Activity: running instances, forecast, timeline, lines changed, then the charts.</figcaption></figure>
   <div>
@@ -364,12 +364,12 @@
   <tr><td>Days</td><td class="wrap">The week's 8 days, from its start to its reset day: each day's % of the week, today outlined.</td></tr>
   <tr><td>Claude worked / Waited for you</td><td class="wrap">Today, across every Claude Code session on this Mac.</td></tr>
   <tr><td>Tokens</td><td class="wrap">Today, 5 h, 7 days, 30 days, with API calls; output today and cache hits; sessions (active in 24 h); compactions; API errors.</td></tr>
-  <tr><td>Models, Projects</td><td class="wrap">This week's top model and project with their share of the week's tokens ("Opus 5.5 99%"), the next two on a small line. Hover for the token counts.</td></tr>
-  <tr><td>CPU, RAM</td><td class="wrap">Two rings with the % used (green, orange from 70%, red from 90%), the number of cores and the memory size under them. Hover for the load and the GB used and free.</td></tr>
+  <tr><td>Models, Projects</td><td class="wrap">The top model and project of the last 7 days with their share of those tokens ("Opus 5.6 90%"), the next two on a small line. Hover for the token counts.</td></tr>
+  <tr><td>CPU, RAM, Disk</td><td class="wrap">Three rings with the % used (green, orange from 70%, red from 90%), the number of cores, the memory size and the startup disk's size under them. Hover for the load, and the GB used and free (on the disk, purgeable space counts as free, as in Finder).</td></tr>
   <tr><td>Computers</td><td class="wrap">Which computers the figures cover: plan % is your account's (every computer and claude.ai); tokens are this Mac's.</td></tr>
 </table>
 <h4>Right-click menu</h4>
-<p>Tick the sections to show (Account, This Session, This Week, Share per Day, Claude Worked / Waited, Tokens, Top Models and Projects, RAM and CPU, Computers); <b>Two Rows</b>; <b>Background Opacity</b>; <b>Account</b> (Billing and Subscription, Usage Limits on claude.ai, and Account Details, Sign Out, Switch Account…, which opens Settings › Account); <b>Open Maestro</b>; <b>Hide Usage Bar</b>. When one row is wider than the screen, the bar switches to two rows by itself, until you choose a layout.</p>
+<p>Tick the sections to show (Account, This Session, This Week, Share per Day, Claude Worked / Waited, Tokens, Top Models and Projects, CPU, RAM and Disk, Computers); <b>Two Rows</b>; <b>Background Opacity</b>; <b>Account</b> (Billing and Subscription, Usage Limits on claude.ai, and Account Details, Sign Out, Switch Account…, which opens Settings › Account); <b>Open Maestro</b>; <b>Hide Usage Bar</b>. When one row is wider than the screen, the bar switches to two rows by itself, until you choose a layout.</p>
 
 <!-- ============================== 10 ============================== -->
 <h2><span class="num">10</span>Settings <span class="muted" style="font-size:11pt">(<kbd>⌘,</kbd>)</span></h2>
@@ -427,10 +427,10 @@
 <ul>
   <li><b>Session (5 hours)</b> and <b>This week</b>, as in the bar: gauges, pace, live countdowns, forecast, the days.</li>
   <li><b>Today</b>: Claude worked / waited; <b>Tokens</b>; top <b>Models</b> and <b>Projects</b>; <b>Tokens per day</b> over 30 days.</li>
-  <li><b>Computers</b>: each Mac, "live" or when it last updated (asleep, or Maestro closed), its CPU and RAM, and its running instances with their status.</li>
+  <li><b>Computers</b>: each Mac, "live" or when it last updated (asleep, or Maestro closed), its CPU, RAM and disk, and its running instances with their status.</li>
 </ul>
 <p>With several Macs, tokens and activity are added up; plan usage is your account's, so the freshest reading is used. Pull down to refresh; the app also reads again every 30 seconds. The ⚙ button: the folder, the Macs, the account, and links to Billing and Usage limits on claude.ai.</p>
-<div class="box"><b class="t">What is shared</b>Figures and names only: plan %, tokens, top model and project names, instance names and status, CPU and RAM, your plan name, name and email. No code, prompts or conversations. The files stay in your own iCloud Drive.</div>
+<div class="box"><b class="t">What is shared</b>Figures and names only: plan %, tokens, top model and project names, instance names and status, CPU, RAM and disk, your plan name, name and email. No code, prompts or conversations. The files stay in your own iCloud Drive.</div>
 
 <!-- ============================== 12 ============================== -->
 <h2><span class="num">12</span>Menus, shortcuts and screens</h2>
@@ -484,7 +484,7 @@
   <tr><td class="wrap">Tokens of another computer are missing</td><td class="wrap">Tokens come from this Mac's transcripts. Run Maestro on the other Mac too: the iPhone/iPad app adds them up.</td></tr>
   <tr><td class="wrap">The iPhone shows "updated 2 h ago"</td><td class="wrap">That Mac is asleep, or Maestro is closed on it. Figures update within a minute of it running again.</td></tr>
   <tr><td class="wrap">A commit fails</td><td class="wrap">Git's message is shown (a pre-commit hook, no <code>user.name</code>…). Fix it; your message is still in the box.</td></tr>
-  <tr><td class="wrap">The Mac slows down</td><td class="wrap">Watch the usage bar's CPU and RAM rings, the sidebar footer's warning and the Activity panel's per-instance CPU and RAM. Close instances you don't need.</td></tr>
+  <tr><td class="wrap">The Mac slows down</td><td class="wrap">Watch the usage bar's CPU, RAM and disk rings, the sidebar footer's warning and the Activity panel's per-instance CPU and RAM. Close instances you don't need.</td></tr>
   <tr><td class="wrap">The usage bar says "Claude stopped"</td><td class="wrap">Claude Code can't get answers. For a payment or plan problem, pay or renew at claude.ai › Settings › Billing (usage bar right-click › Account › Billing and Subscription), then send a message again: the bar turns green at the first reply that works. For a usage limit, wait for the reset shown in the bar.</td></tr>
   <tr><td class="wrap">Signed out by mistake</td><td class="wrap">Settings › Account › Sign In…, then restart the instances (⋯ › Restart).</td></tr>
 </table>

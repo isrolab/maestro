@@ -140,7 +140,7 @@ final class UsageBarMenu: NSObject {
         ("Account", "usageBarShowAccount"), ("This Session", "usageBarShowSession"),
         ("This Week", "usageBarShowWeek"), ("Share per Day", "usageBarShowDays"),
         ("Claude Worked / Waited", "usageBarShowActivity"), ("Tokens", "usageBarShowTokens"),
-        ("Top Models and Projects", "usageBarShowTop"), ("RAM and CPU", "usageBarShowSystem"),
+        ("Top Models and Projects", "usageBarShowTop"), ("CPU, RAM and Disk", "usageBarShowSystem"),
         ("Computers", "usageBarShowComputers"),
     ]
 

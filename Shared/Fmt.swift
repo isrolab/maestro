@@ -40,6 +40,11 @@ enum Fmt {
         b == 0 ? "—" : ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .memory)
     }
 
+    /// Disk sizes in decimal units, as Finder shows them ("994 GB", "1 TB").
+    static func diskBytes(_ b: UInt64) -> String {
+        b == 0 ? "—" : ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .file)
+    }
+
     static func since(_ d: Date, now: Date = Date()) -> String {
         let s = Int(now.timeIntervalSince(d))
         switch s {

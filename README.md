@@ -54,7 +54,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 
 **The side panel: two tabs, Code and Activity**
 
-Nothing the usage bar shows (account, plan usage, token totals, top models and projects, the Mac's CPU and RAM)
+Nothing the usage bar shows (account, plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk)
 is repeated in the main window: the window is for the work, the bar for the figures.
 
 **Code**: everything about the project's code in one list.
@@ -112,8 +112,9 @@ is repeated in the main window: the window is for the work, the bar for the figu
   - Claude worked / waited for you today, across every session (from the transcripts: time spent on turns, and
     time between a reply and your next prompt in the same session);
   - tokens today / 5 h / 7 d / 30 d, output and cache hits, sessions, compactions, API errors;
-  - this week's top model and project with their share of the week's tokens, and the next two;
-  - the Mac's CPU and RAM as two rings (% used, cores, memory size), live;
+  - the top model and project of the last 7 days with their share of those tokens, and the next two;
+  - the Mac's CPU, RAM and startup disk as three rings (% used; cores, memory size, disk size), live (the disk
+    every minute; purgeable space counts as free, as in Finder);
   - which computers the figures cover: plan % is account-wide (every computer and claude.ai), the rest comes
     from this Mac's transcripts.
 - Projects are grouped by the folder you started Claude in: work in `acme-shop/web/services/api` counts for acme-shop.
@@ -170,7 +171,7 @@ Maestro/Files      FSEvents watcher, file tree, project context
 Maestro/Usage      transcript scanner, stats, plan usage and its history/forecast
 Maestro/Activity   activity log, live session data, permission rules
 Maestro/Layouts    saved window arrangements
-Maestro/System     CPU/RAM sampling
+Maestro/System     CPU/RAM/disk sampling, process runner
 Maestro/Account    Claude account (auth status, profile, sign in/out)
 Maestro/Sync       export of the usage figures to iCloud Drive for the iOS app
 Maestro/Views      SwiftUI views

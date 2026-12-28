@@ -3,7 +3,7 @@ import AppKit
 
 /// A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps:
 /// plan usage (5-hour session and week, pace, live reset countdowns, share per day), Claude worked / waited,
-/// token totals, the top models and projects, CPU / RAM, and which computers the figures cover; one or two rows.
+/// token totals, the top models and projects of the last 7 days, CPU / RAM / disk, and which computers the figures cover; one or two rows.
 /// The figures the main window doesn't repeat. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
 /// sections, rows and opacity.
 struct UsageBarView: View {
@@ -347,7 +347,7 @@ struct UsageBarView: View {
         return lines.joined(separator: "\n")
     }
 
-    // MARK: Claude worked / waited, RAM and CPU
+    // MARK: Claude worked / waited, CPU, RAM and disk
 
     private func activity(_ st: UsageStats) -> some View {
         HStack(alignment: .center, spacing: 14) {
@@ -373,7 +373,7 @@ struct UsageBarView: View {
 
     private static let computerName = DashboardExport.computerName
 
-    /// CPU and RAM as two small rings (% inside), with the cores and the memory size under them.
+    /// CPU, RAM and the startup disk as three small rings (% inside), with the cores, memory and disk size under them.
     private var system: some View {
         let sys = model.system
         return HStack(spacing: 8) {
@@ -382,6 +382,11 @@ struct UsageBarView: View {
             UsageBarRing(fraction: sys.memoryFraction, label: "RAM · \(Fmt.bytes(sys.physicalMemory))")
                 .help("RAM: \(Fmt.bytes(sys.usedMemory)) used of \(Fmt.bytes(sys.physicalMemory)), "
                       + "\(Fmt.bytes(sys.physicalMemory - min(sys.usedMemory, sys.physicalMemory))) free.")
+            if sys.diskTotal > 0 {
+                UsageBarRing(fraction: sys.diskFraction, label: "Disk · \(Fmt.diskBytes(sys.diskTotal))")
+                    .help("Startup disk: \(Fmt.diskBytes(sys.diskTotal - min(sys.diskFree, sys.diskTotal))) used of "
+                          + "\(Fmt.diskBytes(sys.diskTotal)), \(Fmt.diskBytes(sys.diskFree)) available (purgeable space counts as available, as in Finder).")
+            }
         }
     }
 
@@ -404,18 +409,15 @@ struct UsageBarView: View {
 
     // MARK: Top models and projects
 
-    /// The top model and project of the current week (since the plan's weekly window started; the last 7 days
-    /// when there is no reading), with their share of the week's tokens, and the next two on a small line.
+    /// The top model and project of the last 7 days (a rolling window, not the plan's week), with their share of
+    /// those tokens, and the next two on a small line.
     private func top(_ st: UsageStats) -> some View {
-        let week = model.plan.week.flatMap { $0.hasReset ? nil : $0 }
-        let since = week?.start ?? Date().addingTimeInterval(-7 * 86400)
-        let shares = model.usage.topShares(since: since)
-        let period = week != nil ? "this week" : "7 days"
+        let shares = model.usage.topShares(since: Date().addingTimeInterval(-7 * 86400))
         return HStack(alignment: .top, spacing: 12) {
-            UsageBarShareList(title: "Model, \(period)", items: shares.models, total: shares.total)
-            UsageBarShareList(title: "Project, \(period)", items: shares.projects, total: shares.total)
+            UsageBarShareList(title: "Model, last 7 days", items: shares.models, total: shares.total)
+            UsageBarShareList(title: "Project, last 7 days", items: shares.projects, total: shares.total)
         }
-        .help("Share of the tokens used \(week != nil ? "since your week started (" + since.formatted(.dateTime.weekday(.abbreviated).hour().minute()) + ")" : "in the last 7 days") "
+        .help("Share of the tokens used in the last 7 days "
               + "on this Mac: \(Fmt.tokens(shares.total)) in all. "
               + shares.models.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ") + "; "
               + shares.projects.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ") + ".")

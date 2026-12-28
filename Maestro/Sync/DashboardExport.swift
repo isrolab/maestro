@@ -34,9 +34,9 @@ final class DashboardExport {
         "Plan usage: session and week %, reset times, forecast, share per day",
         "Token totals (today, 5 h, 7 and 30 days, per day), output, cache hits, sessions, compactions, API errors",
         "Time Claude worked and waited today",
-        "Top models and project folder names (folder name only) with their tokens this week",
+        "Top models and project folder names (folder name only) with their tokens over the last 7 days",
         "Running instances: name, status, project folder name, tokens",
-        "CPU and memory use",
+        "CPU, memory and startup disk use",
     ]
 
     func start() {
@@ -101,10 +101,9 @@ final class DashboardExport {
         s.compactions7d = st.compactions7d
         s.errors7d = st.errors7d
         s.errorsToday = st.errorsToday.count
-        // The same shares as the usage bar: since the weekly window started (the last 7 days without a reading).
-        let week = plan.week.flatMap { $0.hasReset ? nil : $0 }
-        let shares = usage.topShares(since: week?.start ?? now.addingTimeInterval(-7 * 86400))
-        s.topPeriod = week != nil ? "this week" : "7 days"
+        // The same shares as the usage bar: the last 7 days.
+        let shares = usage.topShares(since: now.addingTimeInterval(-7 * 86400))
+        s.topPeriod = "last 7 days"
         s.topModels = shares.models.prefix(5).map { .init(name: $0.name, tokens: $0.value) }
         s.topProjects = shares.projects.prefix(5).map { .init(name: $0.name, tokens: $0.value) }
         var perDay: [Date: Int] = [:]
@@ -112,7 +111,8 @@ final class DashboardExport {
         s.tokensPerDay = perDay.sorted { $0.key < $1.key }.map { .init(day: $0.key, tokens: $0.value) }
         let sys = model.system
         s.system = .init(cpu: sys.cpuFraction, load1: sys.load1, cores: sys.cores, memory: sys.memoryFraction,
-                         usedMemory: sys.usedMemory, physicalMemory: sys.physicalMemory)
+                         usedMemory: sys.usedMemory, physicalMemory: sys.physicalMemory,
+                         disk: sys.diskTotal > 0 ? sys.diskFraction : nil, diskTotal: sys.diskTotal > 0 ? sys.diskTotal : nil)
         s.instances = model.instances.filter { $0.status != .exited }.map {
             .init(name: $0.name, status: $0.status.label, project: ($0.cwd as NSString).lastPathComponent,
                   since: $0.statusSince, tokens: usage.totals(sessions: $0.sessionIDs).tokens)

@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- Usage bar: a third ring for the startup disk (% used and its size; hover for used and available, purgeable space
+  counting as available as in Finder), also in the iPhone/iPad app's Computers card.
 - Claude stopped / works again: when Claude Code gets an error that stops every request (payment or plan problem,
   account on hold, signed out, usage limit, servers down), in a Maestro instance (`StopFailure` hook) or any other
   session (transcripts), the usage bar shows "Claude stopped" in red with the reason and since when, and a
@@ -29,6 +31,8 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- Usage bar and iPhone/iPad app: the top models and projects cover the last 7 days (a rolling window) instead of
+  the plan's current week.
 - The main window no longer repeats anything the usage bar shows: no account line, plan bars, countdowns, token
   totals, top models and projects, or CPU / RAM in the sidebar or panels. The sidebar footer keeps the instance
   counts (now with how many wait for you) and the overload warning.

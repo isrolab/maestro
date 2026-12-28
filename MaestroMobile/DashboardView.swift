@@ -281,7 +281,7 @@ private struct ComputersCard: View {
                             .font(.caption).foregroundStyle(age < 180 ? .green : .orange)
                     }
                     if let sys = s.system, age < 180 {
-                        Text("CPU \(Fmt.percent(sys.cpu)) · load \(String(format: "%.1f", sys.load1)) / \(sys.cores) · RAM \(Fmt.percent(sys.memory))")
+                        Text("CPU \(Fmt.percent(sys.cpu)) · load \(String(format: "%.1f", sys.load1)) / \(sys.cores) · RAM \(Fmt.percent(sys.memory))" + (sys.disk.map { " · Disk \(Fmt.percent($0))" } ?? ""))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if age >= 180 {

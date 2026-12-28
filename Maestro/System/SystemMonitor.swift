@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// Machine CPU, load and RAM, and each instance's CPU / memory: for the "too many instances" warning, the
+/// Machine CPU, load, RAM and startup disk, and each instance's CPU / memory: for the "too many instances" warning, the
 /// Activity panel's instance table and the usage bar.
 @MainActor @Observable
 final class SystemMonitor {
@@ -13,6 +13,12 @@ final class SystemMonitor {
     @ObservationIgnored private var lastTicks: (busy: UInt64, total: UInt64)?
     let cores = ProcessInfo.processInfo.activeProcessorCount
     @ObservationIgnored private var lastCPU: [pid_t: (UInt64, Date)] = [:]
+
+    /// The startup disk (the volume of /): size, and what is free counting purgeable space, as Finder does.
+    private(set) var diskTotal: UInt64 = 0
+    private(set) var diskFree: UInt64 = 0
+    @ObservationIgnored private var diskSampled = Date.distantPast
+    var diskFraction: Double { diskTotal == 0 ? 0 : Double(diskTotal - min(diskFree, diskTotal)) / Double(diskTotal) }
 
     var memoryFraction: Double { physicalMemory == 0 ? 0 : Double(usedMemory) / Double(physicalMemory) }
 
@@ -57,6 +63,7 @@ final class SystemMonitor {
     }()
 
     private func sampleMachine() {
+        if Date().timeIntervalSince(diskSampled) >= 60 { sampleDisk() }
         var loads = [Double](repeating: 0, count: 3)
         if getloadavg(&loads, 3) > 0 { load1 = loads[0] }
         var cpu = host_cpu_load_info()
@@ -89,6 +96,17 @@ final class SystemMonitor {
             let used = UInt64(stats.active_count + stats.wire_count + stats.compressor_page_count) * page
             usedMemory = min(used, physicalMemory)
         }
+    }
+
+    /// Every minute: the disk changes slowly, and the "important usage" figure costs a little more to compute.
+    private func sampleDisk() {
+        diskSampled = Date()
+        let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey,
+                                         .volumeAvailableCapacityKey]
+        guard let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: keys), let total = v.volumeTotalCapacity else { return }
+        diskTotal = UInt64(max(0, total))
+        let free = v.volumeAvailableCapacityForImportantUsage.map { Int($0) } ?? v.volumeAvailableCapacity ?? 0
+        diskFree = UInt64(max(0, free))
     }
 
     /// A process and all its descendants.
