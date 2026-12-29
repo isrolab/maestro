@@ -7,6 +7,7 @@ import AppKit
 final class UsageBarController {
     static let shared = UsageBarController()
     private var panel: NSPanel?
+    private var content: NSView?
     private var fitTimer: Timer?
     private var defaultsObserver: NSObjectProtocol?
     /// Each orientation keeps its own place on the screen.
@@ -100,9 +101,8 @@ final class UsageBarController {
         // The panel follows the content's size (see `refit`). Letting the hosting view size the window
         // itself (sizingOptions) loops between SwiftUI and AppKit layout and overflows the stack.
         let host = NSHostingView(rootView: UsageBarView().environment(AppModel.shared))
-        // Only report the ideal size (intrinsicContentSize); never let the hosting view resize the window.
-        host.sizingOptions = [.intrinsicContentSize]
-        p.contentView = host
+        p.embed(host)
+        content = host
         place(p, size: host.intrinsicContentSize)
         return p
     }
@@ -122,7 +122,7 @@ final class UsageBarController {
 
     /// Resizes the panel to the content, keeping its top-left corner in place.
     func refit() {
-        guard let panel, let content = panel.contentView else { return }
+        guard let panel, let content else { return }
         content.invalidateIntrinsicContentSize()
         content.layoutSubtreeIfNeeded()
         if placedVertical != Self.vertical { place(panel, size: content.intrinsicContentSize) }
@@ -158,6 +158,16 @@ final class UsageBarController {
 final class UsageBarPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    /// Inside a plain view: as the content view itself, a hosting view resizes the window to its content on its own.
+    func embed(_ host: NSHostingView<some View>) {
+        host.sizingOptions = [.intrinsicContentSize]    // only reports its ideal size
+        let container = NSView(frame: NSRect(origin: .zero, size: frame.size))
+        host.frame = container.bounds
+        host.autoresizingMask = [.width, .height]
+        container.addSubview(host)
+        contentView = container
+    }
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {

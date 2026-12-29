@@ -109,6 +109,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   - `fittingSize` is the minimum size, not the ideal one.
   - `fixedSize()` on the outer TimelineView doesn't reach its content: in two rows the second row was squeezed
     to the first row's width. Each row has its own `.fixedSize()`.
+  - A hosting view that is the window's `contentView` resizes the window to its content by itself, even hidden, whatever
+    `sizingOptions`; the frame was then autosaved under the wrong orientation. `UsageBarPanel.embed` puts it in a
+    plain NSView (tested).
   So: `sizingOptions = [.intrinsicContentSize]` (report only), and `UsageBarController.refit` measures
   `intrinsicContentSize` every second and on every defaults change, then `fit` sets the frame (top-left kept). Its right-click menu is AppKit
   (`UsageBarMenu`, opened from `UsageBarPanel.sendEvent`): SwiftUI `.contextMenu` never opens in a panel that
