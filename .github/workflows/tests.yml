@@ -19,7 +19,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Use the newest Xcode
         run: |
@@ -40,9 +40,18 @@ jobs:
       - name: iOS simulator build
         run: scripts/build-ios.sh
 
+      - name: Failures as annotations
+        if: failure()
+        run: |
+          for f in build/test.log build/xcodebuild.log; do
+            [ -f "$f" ] || continue
+            grep -E "✘|error:|Expectation failed|Issue recorded" "$f" | grep -v "^note:" | sort -u | head -30 |
+              while IFS= read -r line; do echo "::error title=$(basename "$f")::${line:0:900}"; done
+          done
+
       - name: Logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: logs
           path: |
