@@ -15,8 +15,7 @@
   options. The app starts nothing when it hosts the tests.
 - User guide (docs/Maestro-User-Guide.pdf) and a tooltip on every button, badge and figure.
 - Account: Settings › Account shows the signed-in Claude account (name, email, plan and tier, list price,
-  organisation, role, login expiry…), with Sign Out…, Switch Account… / Sign In… and claude.ai links; a summary line
-  at the top of the Usage panel; an Account section in the usage bar (plan, list price, name, email, login expiry)
+  organisation, role, login expiry…), with Sign Out…, Switch Account… / Sign In… and claude.ai links; an Account section in the usage bar (plan, list price, name, email, login expiry)
   and an Account submenu in its right-click menu (billing, usage limits, account details).
 - iPhone and iPad app: a dashboard of the usage figures, fed by a file each Mac writes to iCloud Drive › Maestro
   every minute (Settings › iPhone & iPad). `scripts/build-ios.sh`.
@@ -31,6 +30,10 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- iPhone/iPad sharing is off until turned on (the file holds your name and email); a Mac already sharing keeps it.
+  Turning it off removes every file the Mac wrote, under earlier Mac names too.
+- Swift 6 language mode, and any compiler warning now fails the build.
+- Docs: Xcode 26 or later is needed (SwiftTerm uses Swift 6.2); a real project name in examples replaced by acme-shop.
 - Usage bar and iPhone/iPad app: the top models and projects cover the last 7 days (a rolling window) instead of
   the plan's current week.
 - The main window no longer repeats anything the usage bar shows: no account line, plan bars, countdowns, token
@@ -69,6 +72,15 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Code panel in a repository subfolder: Commit no longer takes files staged outside the folder (it stops and lists them).
+- No second "waiting for you" notification a minute after each turn (Claude Code's idle reminder).
+- A build or `npm install` in the project no longer refreshes git several times a second.
+- Maestro left open for weeks no longer keeps every transcript record in memory (older than 35 days are dropped);
+  one transcript scan at a time.
+- Instance names reuse the lowest free number (no two "#2").
+- "Always allow…": `source`, `.`, `builtin`, `arch`, `open`, `tmux` and other wrappers, quoted program names, flags
+  after `git`/`npm` (`git -c … fetch`) and `npm exec` / `uv run` / `docker run` get the exact command, not a prefix
+  rule; a request without details never offers a rule for every command; the question says what the rule covers.
 - "Lines changed today" counted the whole repository when the project is a subfolder of it, and its uncommitted
   files couldn't be found: log and diff are now limited to the project folder.
 - Code panel: clicking a big diff and then a small one could show the big one under the small file's name; commit

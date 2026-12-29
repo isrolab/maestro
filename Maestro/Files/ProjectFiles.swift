@@ -137,6 +137,7 @@ final class ProjectFiles {
     private func handle(_ events: [(String, FSEventStreamEventFlags)]) {
         var gitInternal = false
         var structural = false
+        var relevant = false     // a change outside .git and the ignored folders (build/, node_modules…)
         let now = Date()
         for (path, flag) in events {
             guard let rel = Self.relative(path, to: realRoot) ?? Self.relative(path, to: root) else { continue }
@@ -147,6 +148,7 @@ final class ProjectFiles {
                 continue
             }
             if comps.contains(where: { Self.ignored.contains(String($0)) }) { continue }
+            relevant = true
             if (flag & UInt32(kFSEventStreamEventFlagItemIsDir)) != 0 { structural = true; continue }
             let removed = (flag & UInt32(kFSEventStreamEventFlagItemRemoved)) != 0 && !FileManager.default.fileExists(atPath: path)
             if (flag & UInt32(kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved | kFSEventStreamEventFlagItemRenamed)) != 0 {
@@ -164,7 +166,8 @@ final class ProjectFiles {
                 self?.reloadTree()
             }
         }
-        if !events.isEmpty || gitInternal { onChange?() }
+        // A build writing to build/ or node_modules must not refresh git every 0.3 s.
+        if relevant || gitInternal { onChange?() }
     }
 
     func changeTime(of rel: String) -> Date? { recent.first { $0.path == rel }?.time }

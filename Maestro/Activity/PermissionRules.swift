@@ -14,8 +14,13 @@ enum PermissionRules {
     static let interpreters: Set<String> = [
         "sh", "bash", "zsh", "fish", "dash", "ksh", "env", "xargs", "sudo", "doas", "su", "python", "python3", "node", "deno",
         "bun", "ruby", "perl", "php", "osascript", "eval", "exec", "nohup", "time", "watch", "ssh", "command", "nice",
-        "timeout", "find", "awk", "npx", "pnpx", "bunx", "uvx",
+        "timeout", "find", "awk", "npx", "pnpx", "bunx", "uvx", "source", ".", "builtin", "caffeinate", "arch",
+        "sandbox-exec", "open", "script", "tmux", "screen", "expect", "parallel", "stdbuf", "ionice", "chroot",
+        "runuser", "flock", "unbuffer", "lldb", "gdb",
     ]
+
+    /// Second words that run arbitrary code (`npm exec`, `uv run`, `docker run`): the rule is the exact command.
+    static let runSubcommands: Set<String> = ["run", "exec", "dlx", "x", "eval", "shell", "debug"]
 
     /// Shell syntax that chains, pipes, backgrounds, substitutes or redirects: the rule is then the exact command.
     static func hasShellOperators(_ cmd: String) -> Bool {
@@ -30,7 +35,8 @@ enum PermissionRules {
         switch tool {
         case "Bash":
             let cmd = (input?["command"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !cmd.isEmpty else { return (cmd, "Bash") }
+            // Never offer a rule for every command.
+            guard !cmd.isEmpty else { return ("", "") }
             let exact = (String(cmd.prefix(200)), "Bash(\(cmd))")
             if hasShellOperators(cmd) { return exact }
             // "cd sub && npm test": the rule is for the command that runs, not for the cd before it.
@@ -42,9 +48,14 @@ enum PermissionRules {
                 .drop { $0.contains("=") && !$0.hasPrefix("-") }     // skip FOO=bar prefixes
             guard let first = words.first else { return exact }
             let program = (first as NSString).lastPathComponent
-            if interpreters.contains(program) || first.contains("$") { return exact }
+            // Quotes or backslashes in the program name ('bash', \sh) hide what really runs.
+            if interpreters.contains(program) || first.contains(where: { "$'\"\\".contains($0) }) { return exact }
             var prefix = first
-            if twoWordCommands.contains(first), words.count > 1, let second = words.dropFirst().first, !second.hasPrefix("-") {
+            if twoWordCommands.contains(program) {
+                // No second word, or a flag there (`git -c x=y fetch`, `npm --prefix p install`): a prefix rule
+                // would cover every subcommand.
+                guard words.count > 1, let second = words.dropFirst().first, !second.hasPrefix("-"),
+                      !runSubcommands.contains(second) else { return exact }
                 prefix += " " + second
             }
             return (String(cmd.prefix(200)), "Bash(\(prefix):*)")
@@ -54,6 +65,7 @@ enum PermissionRules {
             return (url, "WebFetch")
         case "Edit", "Write", "MultiEdit", "NotebookEdit", "Read":
             let f = input?["file_path"] as? String ?? input?["notebook_path"] as? String ?? ""
+            if f.isEmpty { return ("", "") }
             // Edit rules cover every tool that changes files. `/…` is relative to the project (where its
             // settings.local.json is), `//…` is an absolute path.
             let kind = tool == "Read" ? "Read" : "Edit"
@@ -62,7 +74,7 @@ enum PermissionRules {
                 if f.isEmpty || f == root || f.hasPrefix(root + "/") || !f.hasPrefix("/") { return (f, "\(kind)(/**)") }
             }
             if f.hasPrefix("/") { return (f, "\(kind)(/\(f))") }
-            return (f, f.isEmpty ? "\(kind)(/**)" : "\(kind)(\(f))")
+            return (f, "\(kind)(\(f))")
         default:
             let d = input.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             return (String(d.prefix(200)), tool)
@@ -85,7 +97,11 @@ enum PermissionRules {
         let url = settingsURL(project: project)
         let alert = NSAlert()
         alert.messageText = "Always allow \(rule) in \((project as NSString).lastPathComponent)?"
-        alert.informativeText = """
+        let scope = rule.hasSuffix("(/**)")
+            ? "This covers EVERY file in the project, including .claude/settings.local.json, .git/hooks and .env files. "
+            : rule.hasPrefix("Bash(") && !rule.hasSuffix(":*)") ? "This covers this exact command only. "
+            : rule.hasSuffix(":*)") ? "This covers every command that starts with these words. " : ""
+        alert.informativeText = scope + """
         Claude Code will stop asking before this in the project. The rule is added to \
         .claude/settings.local.json (your personal settings for this project, normally not committed). \
         Instances already running pick it up on their next request. You can remove it there or with /permissions.

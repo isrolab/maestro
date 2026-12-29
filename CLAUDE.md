@@ -16,7 +16,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   (`project.xcworkspace/xcshareddata/swiftpm/`); build.sh, build-ios.sh and test.sh use it and build with
   `-onlyUsePackageVersionsFromResolvedFile`. SwiftTerm is pinned (`exactVersion: 1.99.6`): to update, change it,
   resolve in Xcode and copy the new Package.resolved back to the repo root.
-- `SWIFT_STRICT_CONCURRENCY: complete` (Swift 5 mode) on every target, with zero warnings: keep it that way.
+- Swift 6 language mode (`SWIFT_VERSION: "6.0"`, strict concurrency complete) and `SWIFT_TREAT_WARNINGS_AS_ERRORS: YES` on
+  every target: a warning fails the build (packages are not affected).
 - Tests: `scripts/test.sh` (target `MaestroTests`, Swift Testing, `@testable import Maestro`, log in
   `build/test.log`, derived data in `build/TestData`). The host is a Debug Maestro.app, same bundle id, so it would
   share the real app's settings and support folder: `MaestroMain` (MaestroApp.swift) checks
@@ -60,9 +61,21 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   programs); `ClaudeAccount` runs `claude auth …` through `$SHELL -l -i -c` (PATH from .zshrc), 20 s.
 - "Always allow…" rules (`PermissionRules.describe`): a prefix rule `Bash(git push:*)` only for a single plain
   command; any shell operator (`;`, `|`, `&`, `||`, backticks, `$(`, redirections), several `&&` commands or an interpreter/wrapper
-  (`interpreters`: sh, env, xargs, sudo, python, node, ssh, find, npx…) gives the exact `Bash(<command>)`. File
-  tools give `Edit(/**)` / `Read(/**)` (`/` = the project, where settings.local.json is) or `Edit(//abs/path)`
-  for a file outside it.
+  (`interpreters`: sh, env, xargs, sudo, python, node, ssh, find, npx, source, `.`, builtin, arch, open, tmux…), a
+  program name with a quote, `$` or backslash, a flag or a code-running subcommand after a two-word program
+  (`git -c … fetch`, `npm exec`, `uv run`: `runSubcommands`) gives the exact `Bash(<command>)`. A request without
+  a command or file gives no rule ("") and no button: never a bare `Bash`/`Edit`. File tools give `Edit(/**)` /
+  `Read(/**)` (`/` = the project, where settings.local.json is) or `Edit(//abs/path)` for a file outside it; the
+  confirmation says `(/**)` means every file of the project, settings and git hooks included.
+- Hook details: a `PermissionRequest` takes name and input from its own payload, or both from the last PreToolUse
+  (never mixed). `Notification` with `notification_type: "idle_prompt"` (60 s without input) doesn't notify again.
+- `TranscriptScanner.pruneIfDue`: once an hour, records, tools, turns, compactions and errors older than 35 days
+  are dropped (`recordIndex` remapped); `UsageStore.refresh` runs one scan at a time.
+- Commit in a repo subfolder (`GitModel.commit`): refused, with the list, when files outside the folder are staged
+  (`outsideFolder`), since `git commit` would take them too. Instance names: `AppModel.freeName` (lowest free #N).
+- iPhone export: off by default (`shareWithDevices` unset → off), except a Mac whose file already exists (set at
+  `DashboardExport.start`). Every file name written is kept in `shareWithDevicesFiles`; turning sharing off removes
+  them all (a renamed Mac leaves no old file).
 
 - Usage bar: `Views/UsageBarWindow.swift` (controller, panel, right-click menu), `Views/UsageBar.swift` (the view),
   `Views/UsageBarWidgets.swift` (pace bar, metric, share list, ring). The fit timer and the defaults observer run

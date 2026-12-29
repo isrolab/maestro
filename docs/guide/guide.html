@@ -180,7 +180,7 @@
   <li>Maestro turns that pane orange, shows "<b>2 waiting</b>" in the toolbar, puts a badge on the Dock icon, and sends a notification, even if you're in another app.</li>
   <li>Click the notification, or press <kbd>⌘J</kbd>: Maestro brings that pane forward with the cursor in it.</li>
   <li>Answer in the terminal (1 = Yes, 2 = Yes and don't ask again, 3 = No).</li>
-  <li>If the same question comes back often, open <b>Activity › Permission prompts</b>: it counts them per rule (<code>Bash(npm test:*)</code>), and <b>Always allow…</b> adds the rule to the project's <code>.claude/settings.local.json</code>, after asking you.</li>
+  <li>If the same question comes back often, open <b>Activity › Permission prompts</b>: it counts them per rule (<code>Bash(npm test:*)</code>), and <b>Always allow…</b> adds the rule to the project's <code>.claude/settings.local.json</code>, after asking you. The question says what the rule covers: one exact command, every command starting with those words, or (<code>Edit(/**)</code>) every file of the project, its settings and git hooks included.</li>
 </ol>
 <div class="result"><b>Result:</b> no instance waits for minutes without you noticing, and repeated prompts become rules in one click.</div>
 
@@ -299,7 +299,7 @@
   <div>
     <table>
       <tr><th>Element</th><th>What it does</th></tr>
-      <tr><td>Branch menu</td><td class="wrap">The current branch; pick another local branch to switch.</td></tr>
+      <tr><td>Branch menu</td><td class="wrap">The current branch; pick another to switch.</td></tr>
       <tr><td>↑N ↓N, no upstream</td><td class="wrap">Commits to push / to pull; "no upstream": the branch has no remote branch yet (the first push creates it).</td></tr>
       <tr><td>⟳ ↓ ↑</td><td class="wrap"><b>Fetch</b> (download the remotes' new commits, files unchanged), <b>Pull</b> (fast-forward only: never a merge), <b>Push</b>.</td></tr>
       <tr><td>Summary line</td><td class="wrap">Files changed, lines +/−, branches, files, last refresh.</td></tr>
@@ -310,7 +310,7 @@
       <tr><td><b>Commits</b></td><td class="wrap">The last 150, with author, date, branches and tags. Click one for its files; click a file for its diff.</td></tr>
       <tr><td><b>All files</b></td><td class="wrap">Folded at first. The project's files as a tree with their git status; type in <b>Filter files</b> to find one.</td></tr>
     </table>
-    <p class="muted">The panel refreshes when files change and every 15 s. If the project is a subfolder of a repository, only that folder's changes are listed.</p>
+    <p class="muted">The panel refreshes when files change and every 15 s. If the project is a subfolder of a repository, only that folder's changes are listed, and files staged outside it stop a commit.</p>
     <div class="box tip"><b class="t">Use case</b>Claude says it "updated the config": <b>Changing now</b> shows which file and when, its tag says which instance, and a click in Changes shows the diff.</div>
   </div>
 </div>
@@ -405,7 +405,7 @@
       <li><b>Track plan usage from all my Claude Code sessions</b>: also reads plan usage from Claude Code sessions outside Maestro (in Terminal, VS Code…). It points the <code>statusLine</code> in <code>~/.claude/settings.json</code> to Maestro's script, after a backup; your own status line keeps running. Turning it off restores yours.</li>
     </ul>
     <h3>iPhone &amp; iPad</h3>
-    <p><b>Share usage with the Maestro app on iPhone and iPad</b> (on by default) writes this Mac's figures to iCloud Drive › Maestro every minute. Under it: when the file was last written (or why it failed), <b>Show in Finder</b>, and <b>What is shared</b>, the exact list of what the file holds and what it never holds (code, file contents, prompts, conversations, full folder paths).</p>
+    <p><b>Share usage with the Maestro app on iPhone and iPad</b> (off until you turn it on, since the file holds your name and email) writes this Mac's figures to iCloud Drive › Maestro every minute. Under it: when the file was last written (or why it failed), <b>Show in Finder</b>, and <b>What is shared</b>, the exact list of what the file holds and what it never holds (code, file contents, prompts, conversations, full folder paths).</p>
     <figure><img src="img/settings-devices.jpg" alt="" style="width:80%"></figure>
   </div>
 </div>
@@ -420,7 +420,7 @@
 <p>The usage bar's figures as a dashboard. Claude Code runs only on the Mac, so the app shows figures; it doesn't run or control instances.</p>
 <h4>Set up (once)</h4>
 <ol class="flow">
-  <li>On the Mac: Settings › iPhone &amp; iPad › <b>Share usage</b> is on (default). A file appears in iCloud Drive › Maestro, named after the Mac.</li>
+  <li>On the Mac: Settings › iPhone &amp; iPad › turn on <b>Share usage</b>. A file appears in iCloud Drive › Maestro, named after the Mac.</li>
   <li>On the iPhone or iPad: open Maestro, tap <b>Choose the Maestro Folder</b>, pick iCloud Drive › Maestro.</li>
 </ol>
 <h4>What it shows</h4>
@@ -518,7 +518,7 @@
 <ul>
   <li><b>Shared components:</b> one process runner for git and <code>claude</code>; one set of formatting and limit colours for the Mac and the iPhone/iPad app; the usage bar split into smaller files; dead code removed.</li>
   <li><b>Swift concurrency:</b> strict checking is on for every target, with no warnings.</li>
-  <li><b>Tests:</b> there were none; there are now 54 unit tests (plan usage and forecast, the 5-hour estimate, project grouping, "Always allow" rules, git parsing, account parsing, the iPhone file format, formatting, launch options, saved window settings). They run with <code>scripts/test.sh</code> and start nothing of the app.</li>
+  <li><b>Tests:</b> there were none; there are now unit tests for plan usage and forecast, the 5-hour estimate, project grouping, "Always allow" rules, git parsing, account parsing, the iPhone file format, formatting, launch options, saved window settings, "Claude stopped", instance names, commits in a subfolder. They run with <code>scripts/test.sh</code> and start nothing of the app.</li>
   <li><b>Packages and tools:</b> SwiftTerm 1.99.6 is the latest release; Xcode 27.3, Swift 6.4 and XcodeGen 2.45 are current. Build scripts stop on errors and wait for Maestro to quit before replacing it.</li>
 </ul>
 

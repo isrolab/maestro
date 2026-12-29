@@ -4,3 +4,4 @@ DerivedData/
 .DS_Store
 xcuserdata/
 .claude/worktrees/
+.claude/settings.local.json

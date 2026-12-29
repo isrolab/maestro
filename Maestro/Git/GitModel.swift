@@ -268,7 +268,28 @@ final class GitModel {
     func stageAll() { act(["add", "-A", "--", "."]) }
     func unstageAll() { act(["reset", "-q", "--", "."]) }
     /// Returns whether the commit succeeded, so the message is kept when it fails (hook, missing identity…).
-    func commit(message: String) async -> Bool { await actNow(["commit", "-m", message], show: true) }
+    /// In a repository subfolder the panel lists only the folder's changes, but `git commit` takes everything
+    /// staged in the repository: refuse when files outside the folder are staged, rather than commit them unseen.
+    func commit(message: String) async -> Bool {
+        if !prefix.isEmpty {
+            let staged = await Git.run(["diff", "--cached", "--name-only"], in: root).out
+                .split(separator: "\n").map(String.init)
+            let outside = Self.outsideFolder(staged, prefix: prefix)
+            if !outside.isEmpty {
+                actionOutput = "Not committed: \(outside.count) staged file\(outside.count == 1 ? " is" : "s are") outside "
+                    + "this folder (\(prefix)) and would go into the same commit:\n"
+                    + outside.prefix(8).joined(separator: "\n") + (outside.count > 8 ? "\n…" : "")
+                    + "\nUnstage them (git restore --staged <file>) or commit from the repository's top folder."
+                return false
+            }
+        }
+        return await actNow(["commit", "-m", message], show: true)
+    }
+
+    /// Repository-relative paths that are not inside `prefix` ("app/").
+    nonisolated static func outsideFolder(_ paths: [String], prefix: String) -> [String] {
+        prefix.isEmpty ? [] : paths.filter { !$0.isEmpty && !$0.hasPrefix(prefix) }
+    }
     func checkout(_ b: GitBranch) { act(["switch", b.name], show: true) }
     func fetch() { act(["fetch", "--all", "--prune"], show: true) }
     func pull() { act(["pull", "--ff-only"], show: true) }

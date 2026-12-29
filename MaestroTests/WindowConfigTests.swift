@@ -30,3 +30,11 @@ struct WindowConfigTests {
         #expect(try JSONDecoder().decode(WindowConfig.self, from: Data(odd.utf8)).inspectorTab == .code)
     }
 }
+
+struct InstanceNameTests {
+    @Test func lowestFreeNumber() {
+        #expect(AppModel.freeName(base: "shop", taken: []) == "shop #1")
+        #expect(AppModel.freeName(base: "shop", taken: ["shop #2"]) == "shop #1")
+        #expect(AppModel.freeName(base: "shop", taken: ["shop #1", "shop #2", "other #3"]) == "shop #3")
+    }
+}

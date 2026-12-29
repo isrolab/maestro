@@ -1,7 +1,8 @@
 import Foundation
 
 /// Writes this Mac's usage bar figures to iCloud Drive › Maestro › <computer>.json every minute, for the
-/// iPhone and iPad app. Off with Settings › iPhone & iPad. Only figures and names (no code or prompts):
+/// iPhone and iPad app. Off until turned on in Settings › iPhone & iPad (it holds your name and email); a Mac
+/// that already wrote its file before this default existed keeps sharing. Only figures and names (no code or prompts):
 /// see `sharedItems` for the exact list.
 @MainActor @Observable
 final class DashboardExport {
@@ -9,8 +10,10 @@ final class DashboardExport {
     static let defaultsKey = "shareWithDevices"
 
     static var enabled: Bool {
-        UserDefaults.standard.object(forKey: defaultsKey) as? Bool ?? true
+        UserDefaults.standard.object(forKey: defaultsKey) as? Bool ?? false
     }
+    /// Every file name this Mac wrote (it changes when the Mac is renamed): all are removed when sharing stops.
+    static let writtenKey = "shareWithDevicesFiles"
 
     /// iCloud Drive's folder on this Mac (exists when iCloud Drive is on).
     static let iCloudDrive = FileManager.default.homeDirectoryForCurrentUser
@@ -40,6 +43,10 @@ final class DashboardExport {
     ]
 
     func start() {
+        // Sharing used to be on by default: a Mac whose file is already there keeps it on.
+        if UserDefaults.standard.object(forKey: Self.defaultsKey) == nil {
+            UserDefaults.standard.set(FileManager.default.fileExists(atPath: Self.file.path), forKey: Self.defaultsKey)
+        }
         timer?.invalidate()
         // First write once the transcripts have been scanned.
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { DashboardExport.shared.write() }
@@ -55,6 +62,11 @@ final class DashboardExport {
         do {
             try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
             try DashboardSnapshot.encoder.encode(snapshot).write(to: Self.file, options: .atomic)
+            var written = UserDefaults.standard.stringArray(forKey: Self.writtenKey) ?? []
+            if !written.contains(Self.file.lastPathComponent) {
+                written.append(Self.file.lastPathComponent)
+                UserDefaults.standard.set(written, forKey: Self.writtenKey)
+            }
             lastWrite = Date()
             lastError = nil
         } catch {
@@ -62,9 +74,11 @@ final class DashboardExport {
         }
     }
 
-    /// Removes this Mac's file (when sharing is turned off).
+    /// Removes this Mac's files, under its current and earlier names (when sharing is turned off).
     func removeFile() {
-        try? FileManager.default.removeItem(at: Self.file)
+        let names = Set((UserDefaults.standard.stringArray(forKey: Self.writtenKey) ?? []) + [Self.file.lastPathComponent])
+        for n in names { try? FileManager.default.removeItem(at: Self.folder.appendingPathComponent(n)) }
+        UserDefaults.standard.removeObject(forKey: Self.writtenKey)
     }
 
     static func make(_ model: AppModel, now: Date = Date()) -> DashboardSnapshot {

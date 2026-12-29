@@ -259,6 +259,14 @@ final class AppModel {
 
     // MARK: Instances
 
+    /// "<folder> #N" with the lowest N no instance uses: closing #1 of two and opening one gives #1, not a second #2.
+    nonisolated static func freeName(base: String, taken: [String]) -> String {
+        let used = Set(taken)
+        var n = 1
+        while used.contains("\(base) #\(n)") { n += 1 }
+        return "\(base) #\(n)"
+    }
+
     @discardableResult
     /// `launchArgs`: extra `claude` arguments for this instance only, after the ones from Settings (see `--claude-args`).
     /// `name`: keep an existing instance's name when it starts a new conversation (no transcript to resume yet).
@@ -269,8 +277,7 @@ final class AppModel {
             guard config(window).projectPath != nil else { return nil }
             return newInstance(in: window, launchArgs: launchArgs)
         }
-        let n = (instances.filter { $0.cwd == dir }.count) + 1
-        let name = name ?? resume?.name ?? "\((dir as NSString).lastPathComponent) #\(n)"
+        let name = name ?? resume?.name ?? Self.freeName(base: (dir as NSString).lastPathComponent, taken: instances.map(\.name))
         let inst = ClaudeInstance(id: resume?.id ?? UUID(), name: name, cwd: dir, windowID: window,
                                   resumeSessionID: resume?.sessionID,
                                   fontSize: CGFloat(fontSize),

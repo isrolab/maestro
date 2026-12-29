@@ -85,3 +85,12 @@ struct GitTests {
         #expect(slow.timedOut)
     }
 }
+
+struct GitCommitScopeTests {
+    @Test func stagedFilesOutsideTheFolderAreFound() {
+        let staged = ["app/a.swift", "lib/b.swift", "README.md", "app/sub/c.swift"]
+        #expect(GitModel.outsideFolder(staged, prefix: "app/") == ["lib/b.swift", "README.md"])
+        #expect(GitModel.outsideFolder(staged, prefix: "").isEmpty)
+        #expect(GitModel.outsideFolder(["application/x"], prefix: "app/") == ["application/x"])
+    }
+}

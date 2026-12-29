@@ -303,16 +303,21 @@ private struct PermissionRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        // No rule (the request had no command or file) or a bare tool name, from older versions: nothing to offer,
+        // since it would allow every command or file.
+        let offerable = !rule.isEmpty && rule.contains("(")
         let allowed = model.activity.allowedRules.contains("\(project)|\(rule)") || PermissionRules.isAllowed(rule, project: project)
         HStack(alignment: .firstTextBaseline) {
             Text("\(count)×").font(.callout.monospacedDigit()).frame(minWidth: 28, alignment: .trailing)
             VStack(alignment: .leading, spacing: 1) {
-                Text(rule).font(.callout.monospaced()).lineLimit(1)
+                Text(rule.isEmpty ? "(request without details)" : rule).font(.callout.monospaced()).lineLimit(1)
                 Text((showProject ? (project as NSString).lastPathComponent + " · " : "") + example)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
             }
             Spacer()
-            if allowed {
+            if !offerable {
+                EmptyView()
+            } else if allowed {
                 Label("Allowed", systemImage: "checkmark").font(.caption).foregroundStyle(.green)
             } else {
                 Button("Always allow…") {

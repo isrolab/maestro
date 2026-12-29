@@ -119,11 +119,16 @@ final class UsageStore {
         }
     }
 
+    @ObservationIgnored private var scanning = false
+
     func refresh() {
-        guard !isIndexing else { return }
+        // One scan at a time: a slow scan must not queue more behind it every 5 s.
+        guard !scanning else { return }
+        scanning = true
         isIndexing = lastScan == nil
         Task {
             let snap = await scanner.scan()
+            self.scanning = false
             self.lastScan = snap.lastScan
             if self.isIndexing { self.isIndexing = false }
             // Only when something was read: `version` keys the stats cache and re-renders every usage view.
@@ -274,6 +279,7 @@ final class TranscriptScanner: @unchecked Sendable {
             }
         }
         if changed {
+            pruneIfDue()
             rebuildSessions()
             sorted = records.sorted { $0.time < $1.time }
             turns.sort { $0.time < $1.time }
@@ -405,6 +411,31 @@ final class TranscriptScanner: @unchecked Sendable {
                                                 tokensBefore: (meta?["preTokens"] as? NSNumber)?.intValue ?? 0))
         default: break
         }
+    }
+
+    /// Nothing shows more than 30 days: once an hour, drop what is older than 35, so a Maestro left open for weeks
+    /// doesn't keep every record it ever read (memory, and the sorts and totals redone at each scan).
+    static let keepDays = 35.0
+    private var lastPrune = Date.distantPast
+
+    private func pruneIfDue(now: Date = Date()) {
+        guard now.timeIntervalSince(lastPrune) > 3600 else { return }
+        lastPrune = now
+        let cutoff = now.addingTimeInterval(-Self.keepDays * 86400)
+        guard records.contains(where: { $0.time < cutoff }) || tools.contains(where: { $0.time < cutoff }) else { return }
+        var newIndex: [Int: Int] = [:]
+        var kept: [UsageRecord] = []
+        kept.reserveCapacity(records.count)
+        for (i, r) in records.enumerated() where r.time >= cutoff {
+            newIndex[i] = kept.count
+            kept.append(r)
+        }
+        records = kept
+        recordIndex = recordIndex.compactMapValues { newIndex[$0] }
+        tools.removeAll { $0.time < cutoff }
+        turns.removeAll { $0.time < cutoff }
+        compactions.removeAll { $0.time < cutoff }
+        errors.removeAll { $0.time < cutoff }
     }
 
     private func rebuildSessions() {

@@ -198,10 +198,18 @@ final class ClaudeInstance: Identifiable {
             setStatus(.working)
         case "PermissionRequest":
             lastPermissionRequest = Date()
-            onPermission?(self, toolName ?? lastTool?.name ?? "?", toolInput ?? lastTool?.input)
+            // Name and input from one source: mixing this request's name with the previous tool's input could
+            // describe a different request.
+            if let toolName { onPermission?(self, toolName, toolInput) }
+            else if let t = lastTool { onPermission?(self, t.name, t.input) }
         case "Notification":
-            lastMessage = payload["message"] as? String
             let kind = payload["notification_type"] as? String
+            // Claude Code's reminder after 60 s without input: the turn already finished (and notified).
+            if kind == "idle_prompt" {
+                if status == .working { setStatus(.waiting) }
+                break
+            }
+            lastMessage = payload["message"] as? String
             let isPermission = kind == "permission_prompt" || (kind == nil && (lastMessage ?? "").localizedCaseInsensitiveContains("permission"))
             // Older Claude Code versions have no PermissionRequest hook: use the tool that was about to run.
             if isPermission, lastPermissionRequest.map({ Date().timeIntervalSince($0) > 10 }) ?? true,

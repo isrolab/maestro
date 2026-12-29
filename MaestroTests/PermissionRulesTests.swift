@@ -9,7 +9,6 @@ struct PermissionRulesTests {
     @Test func plainCommandsGetPrefixRules() {
         #expect(rule("npm test") == "Bash(npm test:*)")
         #expect(rule("git push origin main") == "Bash(git push:*)")
-        #expect(rule("git -C x status") == "Bash(git:*)")
         #expect(rule("ls -la") == "Bash(ls:*)")
         #expect(rule("FOO=1 BAR=2 make build") == "Bash(make build:*)")
     }
@@ -34,12 +33,33 @@ struct PermissionRulesTests {
         }
     }
 
+    @Test func flagsOrRunSubcommandsAfterATwoWordProgramAreExact() {
+        for c in ["git -c core.sshCommand=x fetch", "git -C x status", "npm --prefix x install", "npm exec foo",
+                  "uv run script.py", "poetry run x", "docker run img", "go run .", "cargo run", "kubectl exec pod -- sh",
+                  "git"] {
+            #expect(rule(c) == "Bash(\(c))", "\(c)")
+        }
+    }
+
+    @Test func sourcingAndQuotedProgramsAreExact() {
+        for c in ["source x.sh", ". ./x.sh", "'bash' -c id", "\"sh\" -c id", "\\rm -rf x", "builtin eval id",
+                  "arch -arm64 sh -c id", "caffeinate sh", "open -a Terminal x"] {
+            #expect(rule(c) == "Bash(\(c))", "\(c)")
+        }
+    }
+
+    @Test func emptyRequestsGetNoRule() {
+        #expect(PermissionRules.describe(tool: "Bash", input: nil).1 == "")
+        #expect(PermissionRules.describe(tool: "Edit", input: [:], project: "/p").1 == "")
+        #expect(PermissionRules.describe(tool: "Edit", input: ["file_path": "/p/a.swift"], project: "/p").1 == "Edit(/**)")
+    }
+
     @Test func multilineCommandIsExact() {
         #expect(rule("ls\nrm -rf x") == "Bash(ls\nrm -rf x)")
     }
 
     @Test func emptyCommand() {
-        #expect(rule("  ") == "Bash")
+        #expect(rule("  ") == "")   // never a rule for every command
     }
 
     @Test func fileRulesStayInTheProject() {

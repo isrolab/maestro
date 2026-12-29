@@ -64,7 +64,7 @@ private struct GeneralSettings: View {
 
 /// Sharing the usage bar's figures with the iPhone and iPad app through iCloud Drive.
 private struct DevicesSection: View {
-    @AppStorage(DashboardExport.defaultsKey) private var share = true
+    @AppStorage(DashboardExport.defaultsKey) private var share = false
     private var export: DashboardExport { DashboardExport.shared }
 
     var body: some View {

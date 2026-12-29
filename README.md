@@ -12,7 +12,7 @@ with the flows of a working day on a demo project. Every button also has a toolt
 ## Build & run
 
 ```sh
-brew install xcodegen        # once (Xcode 15 or later, macOS 14 or later)
+brew install xcodegen        # once (Xcode 26 or later for Swift 6.2; the app runs on macOS 14 or later)
 scripts/build.sh             # → build/Release/Maestro.app, universal (add --install to copy it to /Applications)
 scripts/test.sh              # unit tests (safe while Maestro runs: the test host starts nothing)
 open "build/Release/Maestro.app"
@@ -89,7 +89,9 @@ is repeated in the main window: the window is for the work, the bar for the figu
 - Permission prompts of the last 7 days per rule (and per instance when several asked), with "Always allow…":
   adds the rule to the project's `.claude/settings.local.json` after asking. For `cd dir && cmd` the rule is for
   `cmd`; commands with `;`, `|`, `||`, `&`, redirections or substitutions, and interpreters or wrappers (`python3`,
-  `bash`, `env`, `sudo`…), get a rule for that exact command only; file edits are allowed inside the project only.
+  `bash`, `env`, `sudo`, `source`…), a flag or `run`/`exec` after `git`/`npm`/`uv`… (`git -c … fetch`, `npm exec`),
+  get a rule for that exact command only; file edits are allowed inside the project only, and the confirmation says
+  that this means every file of the project. A request without a command or file offers no rule.
 - Sessions: the 15 latest (all Claude Code sessions), with model, tool calls and tokens, plus files, commits and
   lines for the ones that ran in Maestro (right-click: resume in a new instance, copy the session ID).
 
@@ -135,7 +137,8 @@ is repeated in the main window: the window is for the work, the bar for the figu
   login expiry. Sign Out… (`claude auth logout`, after confirming), Switch Account… / Sign In… (runs
   `claude auth login` in a small terminal), links to billing and usage on claude.ai. The usage bar shows an Account
   section (plan, price, name, email, login expiry) with an Account submenu in its right-click menu.
-- **iPhone & iPad**: share this Mac's usage figures with the iOS app (on by default), with when the file was last
+- **iPhone & iPad**: share this Mac's usage figures with the iOS app (off until you turn it on: the file holds your name
+  and email; turning it off removes every file this Mac wrote), with when the file was last
   written (or why it failed) and the exact list of what is shared.
 
 **iPhone and iPad**
@@ -154,7 +157,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
 ## How status works
 
 Each instance runs `claude --settings <app support>/maestro-settings.json`, which adds hooks
-(SessionStart, UserPromptSubmit, Pre/PostToolUse, Notification, PermissionRequest, Stop, SubagentStart, SessionEnd) and a status line on top of your own settings.
+(SessionStart, UserPromptSubmit, Pre/PostToolUse, Notification, PermissionRequest, Stop, StopFailure, SubagentStart, SessionEnd) and a status line on top of your own settings.
 The hook script appends the event JSON to a per-instance file; the status line script saves its latest input (plan usage, context)
 and a copy per session in `sessions/` (lines changed, context), then runs your own `statusLine` command, if you have one, so it still shows.
 Instance activity (timeline, permission prompts, session summaries, rules you allowed) is kept 30 days in `activity.json`;
@@ -175,7 +178,8 @@ Maestro/System     CPU/RAM/disk sampling, process runner
 Maestro/Account    Claude account (auth status, profile, sign in/out)
 Maestro/Sync       export of the usage figures to iCloud Drive for the iOS app
 Maestro/Views      SwiftUI views
-Shared             DashboardSnapshot (the exported file's format), used by both apps
+Shared             used by both apps: DashboardSnapshot (the exported file's format), Fmt, UsageLevel, JSON helpers
+MaestroTests       unit tests (Swift Testing), run with scripts/test.sh
 MaestroMobile      iPhone/iPad app
 scripts/demo       demo home (fake project, fake claude) used for the guide's screenshots
 docs/guide         the user guide's source (HTML + images); render.sh prints it to docs/Maestro-User-Guide.pdf
