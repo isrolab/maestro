@@ -125,7 +125,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   toolbar item gets the width it asks for and the buttons go into the » menu when that is too much; `.principal`
   and the window title each take ~100 pt more. So the item is `.navigation`, the project's name is in the folder button
   (`NoToolbarTitle`), and `UsageBarToolbarItem.freeWidth` computes the exact width: **changing the toolbar's buttons
-  means changing its numbers**. macOS 26+ joins neighbouring plain buttons in one capsule: a `ControlGroup` separates
+  means changing its numbers** (`labelsWidth` is for Icon and Text, seen by `ToolbarLabels`). macOS 26+ joins neighbouring plain buttons in one capsule: a `ControlGroup` separates
   them (`ToolbarSpacer` didn't). The item stays, empty, when the bar is hidden: it keeps the buttons on the right.
   `ViewThatFits` picks roomy, compact, then fewer sections (`leastImportantFirst`) with "+N". A `Label` in a toolbar shows
   only its icon. Leave `.fullSizeContentView` alone: removing it shipped with a report that windows couldn't be moved.
@@ -145,6 +145,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `PreToolUse` / `Stop`, or a transcript usage record newer than it (`UsageSnapshot.lastReply`). Bar shows it first
   whatever sections are ticked, then "Claude works again" for 2 minutes; both send a notification. Account-wide, so
   it is in the bar only, not the main window (only the failed instance's own status is there).
+- Sidebar (`sidebarShown`, off by default since 2026-12-29: the user found it a waste, it repeated the pane headers). While
+  it is hidden, toolbar buttons say what only it knew: "N hidden" (`unplacedInstances`) and "Mac busy".
 - No forecast in the bar (the user finds it useless there); it is in the Activity panel.
 - **The main window, outside its toolbar's usage bar, never repeats what the bar shows** (the user's rule, 2026-12-25): no account line, plan
   bars or countdowns, token totals, top models / projects, or Mac CPU / RAM / disk in the sidebar or panels. The window is
@@ -261,6 +263,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 ## Not yet verified with real use
 The usage bar in the toolbar (dragging the window by it, its right-click menu, tooltips, "+N"): rendered in hidden windows
 900 to 1,920 pt wide with a replica of the buttons (`NSToolbar.visibleItems`, hit tests), macOS 27 only.
+The sidebar opening from its toolbar button and staying as left; "N hidden" and "Mac busy" (rendered in a replica).
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
 The horizontal ⇄ vertical round trip keeping both places, the slim bar's tooltips, the floating bar after minimising or
 ⌘H, Close Project's dialog and relaunch, instances resumed into the launch window.

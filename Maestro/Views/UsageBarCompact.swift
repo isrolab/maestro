@@ -343,13 +343,16 @@ struct UsageBarToolbarItem: ToolbarContent {
     let width: CGFloat
     let shown: Bool
 
+    /// How much wider the names make the buttons.
+    static let labelsWidth: CGFloat = 115
+
     /// The toolbar gives an item the width it asks for, and moves the buttons into its » menu when that is too much:
     /// so the bar asks for what the rest leaves. `detail`: the split view's detail column (side panel included), in the
-    /// window. Tested: every button stays visible.
-    static func freeWidth(detail: CGRect, title: String, role: WindowRole, waiting: Bool) -> CGFloat {
+    /// window. `notices`: the buttons that come and go (waiting, hidden, Mac busy). `labels`: the toolbar shows names too.
+    static func freeWidth(detail: CGRect, title: String, role: WindowRole, notices: Int, labels: Bool = false) -> CGFloat {
         let titleWidth = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
         let leading: CGFloat = (detail.minX < 100 ? 150 : 0) + 72 + titleWidth     // window and sidebar buttons, folder, title
-        let buttons: CGFloat = (role == .terminals ? 324 : 106) + (waiting ? 120 : 0)
+        let buttons: CGFloat = (role == .terminals ? 324 : 106) + CGFloat(notices) * 120 + (labels ? labelsWidth : 0)
         return max(0, (detail.width - leading - buttons - 8).rounded(.down))
     }
 
@@ -375,5 +378,24 @@ struct UsageBarToolbarItem: ToolbarContent {
 struct NoToolbarTitle: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15, *) { content.toolbar(removing: .title) } else { content }
+    }
+}
+
+/// Whether a window's toolbar shows names under its icons (right-click it › Icon and Text): the buttons are wider then.
+@MainActor @Observable
+final class ToolbarLabels {
+    private(set) var shown = false
+    @ObservationIgnored private weak var toolbar: NSToolbar?
+    @ObservationIgnored private var observation: NSKeyValueObservation?
+
+    func watch(_ toolbar: NSToolbar?) {
+        guard let toolbar, toolbar !== self.toolbar else { return }
+        self.toolbar = toolbar
+        observation = toolbar.observe(\.displayMode, options: [.initial, .new]) { [weak self] bar, _ in
+            MainActor.assumeIsolated {
+                let labels = bar.displayMode == .iconAndLabel
+                if self?.shown != labels { self?.shown = labels }
+            }
+        }
     }
 }

@@ -45,12 +45,13 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there). ⌘J goes to the next instance waiting for you. ⌘1…⌘9 focus panes.
 - ⋯ menu on a pane: rename, restart (resumes the same conversation, or starts fresh if nothing was said yet),
   move to another window or screen, copy the session ID, reveal the folder in Finder, close.
-- Instances you can't see (their window is closed, or it shows the dashboard) are listed in the other windows'
-  sidebars under "Not in a window", with a button to bring them into the current window (a dashboard window
-  lists its own instances under "This window").
+- Instances you can't see (their window is closed, or it shows the dashboard) are counted in the
+  toolbar ("2 hidden"): click it for the sidebar's "Not in a window" list, with a button to bring them into the window.
+- The sidebar lists every instance, in all windows. It is hidden until you open it (first toolbar button): the pane
+  headers already show the window's own instances. It stays as you leave it.
 - Quitting asks first; the conversations are resumed next launch (`claude --resume`), unless you turn that off in Settings.
   With nothing to resume, Maestro opens on the project list, not on your last project.
-- The sidebar footer warns when RAM is nearly full or the machine is overloaded (1-minute load above 1.5 × cores)
+- "Mac busy" in the toolbar (and the sidebar's footer) warns when RAM is nearly full or the machine is overloaded (1-minute load above 1.5 × cores)
   before you add more instances. The Activity panel shows each instance's CPU and RAM; the usage bar the Mac's.
 - ⌘O opens a project in the window; ⇧⌘W closes it (and the window's terminals, after asking). Opening the
   project again brings those terminals back, in the same layout and conversations (unless resuming is off in Settings). ⌘+ / ⌘− change the terminal text size.

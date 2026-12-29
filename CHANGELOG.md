@@ -47,6 +47,10 @@
   come back with their project, now in the window that opens instead of under "Not in a window".
 - The project list is one centred column (Open Project…, then recent projects); the side panel hides until a project
   is open.
+- The sidebar is hidden until you open it, and stays as you leave it: with the grid it repeated the pane headers and took
+  250 pt from the terminals. What only it said is in the toolbar when it happens: "2 hidden" (terminals no window shows)
+  and "Mac busy" (overload).
+- The toolbar keeps every button in view with Icon and Text too (right-click the toolbar).
 - The toolbar's New Terminal (+, ⌘T) and side panel buttons are separate, icons only like the others.
 - Colour levels are the same everywhere: orange from 75%, red from 90% (the CPU/RAM/disk rings and the context
   gauge used 70% and 70/85%).

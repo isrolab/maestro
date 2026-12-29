@@ -8,11 +8,15 @@ struct WorkspaceWindow: View {
 
     @AppStorage("usageBarVisible") private var showUsageBar = true
     @State private var detailFrame: CGRect = .zero
+    @State private var toolbarLabels = ToolbarLabels()
+    /// Hidden until you open it: the pane headers already show this window's terminals.
+    @AppStorage("sidebarShown") private var showSidebar = false
 
     private var config: WindowConfig { model.config(windowID) }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: Binding(get: { showSidebar ? .all : .detailOnly },
+                                                      set: { showSidebar = $0 != .detailOnly })) {
             SidebarView(windowID: windowID)
                 .navigationSplitViewColumnWidth(min: 210, ideal: 250, max: 360)
         } detail: {
@@ -40,6 +44,7 @@ struct WorkspaceWindow: View {
             openSettings()
         }
         .background(WindowAccessor { window in
+            toolbarLabels.watch(window.toolbar)
             guard model.nsWindows[windowID] !== window else { return }
             // SwiftUI can hand the same window a different (restored) id after the first render.
             if let old = model.nsWindows.first(where: { $0.value === window && $0.key != windowID })?.key {
@@ -88,8 +93,13 @@ struct WorkspaceWindow: View {
             }
             .help("Project folder for this window: new instances start there and the panels follow it. Click to switch, open another or close it")
         }
+        // What only the sidebar tells, while it is hidden.
+        let hidden = showSidebar ? 0 : model.unplacedInstances.count
+        let busy = showSidebar ? nil : model.system.warning
         let usageWidth = UsageBarToolbarItem.freeWidth(detail: detailFrame, title: model.windowTitle(windowID), role: config.role,
-                                                       waiting: model.instances.contains(where: \.needsAttention))
+                                                       notices: (model.instances.contains(where: \.needsAttention) ? 1 : 0)
+                                                           + (hidden > 0 ? 1 : 0) + (busy != nil ? 1 : 0),
+                                                       labels: toolbarLabels.shown)
         UsageBarToolbarItem(width: usageWidth, shown: showUsageBar)
         ToolbarItemGroup(placement: .primaryAction) {
             let waiting = model.instances.filter(\.needsAttention).count
@@ -100,6 +110,19 @@ struct WorkspaceWindow: View {
                 }
                 .tint(.orange)
                 .help("Go to the next instance waiting for you (⌘J)")
+            }
+            if hidden > 0 {
+                Button { showSidebar = true } label: {
+                    Label("\(hidden) hidden", systemImage: "eye.slash").labelStyle(.titleAndIcon)
+                }
+                .help("\(hidden) terminal\(hidden == 1 ? " runs" : "s run") without a window showing \(hidden == 1 ? "it" : "them"). Click for the list, to bring \(hidden == 1 ? "it" : "them") here")
+            }
+            if let busy {
+                Button { showSidebar = true } label: {
+                    Label("Mac busy", systemImage: "exclamationmark.triangle.fill").labelStyle(.titleAndIcon)
+                }
+                .tint(.orange)
+                .help(busy + ": think twice before adding terminals")
             }
             Picker("Window", selection: Binding(get: { config.role }, set: { r in model.update(windowID) { $0.role = r } })) {
                 Label("Terminals", systemImage: "terminal").tag(WindowRole.terminals)
