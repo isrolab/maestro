@@ -65,6 +65,8 @@ final class ClaudeInstance: Identifiable {
     @ObservationIgnored var onFailure: ((ClaudeInstance, String, String) -> Void)?
     /// Claude answered (a tool call or a finished turn): the API works.
     @ObservationIgnored var onReply: ((ClaudeInstance) -> Void)?
+    /// You left the shell that follows claude (`exit`, ⌃D): the pane has nothing left to run.
+    @ObservationIgnored var onShellExited: ((ClaudeInstance) -> Void)?
 
     /// Files this instance edited (absolute path → last edit), from its hooks.
     var recentEdits: [String: Date] { state.recentEdits }
@@ -126,7 +128,7 @@ final class ClaudeInstance: Identifiable {
         let exitStatus = (shell as NSString).lastPathComponent == "fish" ? "$status" : "$?"
         let report = #"[ -n "$MAESTRO_EVENTS" ] && printf "{\"hook_event_name\":\"\#(HookEvent.claudeExited)\",\"exit_code\":%d}\n" "$1" >> "$MAESTRO_EVENTS""#
         return "\(claude); /bin/sh -c \(shellQuote(report)) maestro \(exitStatus); "
-            + "printf '\\n[claude exited — this pane is now a shell]\\n'; "
+            + "printf '\\n[claude exited — this pane is now a shell; type exit to close it]\\n'; "
             + "exec /usr/bin/env -u MAESTRO_EVENTS -u MAESTRO_INSTANCE -u MAESTRO_HOOK \(shellQuote(shell)) -l -i"
     }
 
@@ -198,8 +200,10 @@ final class ClaudeInstance: Identifiable {
     }
 
     fileprivate func processEnded() {
-        apply(state.setStatus(.exited, now: Date()))
-        state.needsAttention = false
+        pollEvents()   // claude's own exit may not have been read yet (polled every 0.5 s)
+        let ended = state.processEnded(now: Date())
+        apply(ended.effects)
+        if ended.closePane { onShellExited?(self) }
     }
 }
 

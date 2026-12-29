@@ -312,6 +312,10 @@ final class AppModel {
             self?.outageMonitor.reportFailure(kind: kind, text: text, at: Date(), project: inst.cwd, instance: inst.id)
         }
         inst.onReply = { [weak self] _ in self?.outageMonitor.reportReply(at: Date()) }
+        inst.onShellExited = { [weak self] inst in
+            guard let self, !self.isShuttingDown else { return }
+            self.close(inst)
+        }
         instances.append(inst)
         update(window) { $0.selectedInstanceID = inst.id }
         saveInstances()
@@ -398,7 +402,11 @@ final class AppModel {
         }
     }
 
+    /// Quitting ends every shell too: those panes must stay in the saved list.
+    @ObservationIgnored private var isShuttingDown = false
+
     func shutdown() {
+        isShuttingDown = true
         for i in instances { logSpan(i, status: i.status, since: i.statusSince) }
         activity.save()
         saveInstances()

@@ -168,7 +168,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   run in tests with /bin/sh. Lines over 256 KB (a big Write) are not JSON-decoded: `HookEvent` finds the needed
   keys by byte search. The pane command (`ClaudeInstance.startCommand`) writes a `MaestroClaudeExited` line with
   claude's exit code, then starts the shell with `env -u MAESTRO_*`; claude missing (127) or exiting before any hook
-  shows a failure instead of "Starting". A new session id is accepted only after its SessionStart (or if known), so
+  shows a failure instead of "Starting". When that shell ends (`exit`), `InstanceState.processEnded` closes the pane
+  (not while quitting: `isShuttingDown`); a process that dies before claude exited leaves it, "Exited". A new session id is accepted only after its SessionStart (or if known), so
   a nested claude's hooks can't switch the instance. Decisions live in `InstanceState.apply` (pure, tested). The app reads `hook_event_name`, `session_id` (must match
   `ClaudeInstance.isValidSessionID`), `tool_name`, `tool_input`, `message`, `notification_type`, and for StopFailure `error`,
   `error_details`, `last_assistant_message`.

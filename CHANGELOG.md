@@ -79,6 +79,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- `exit` (or ⌃D) in the shell left after `claude` quits closes the pane; it stayed on screen, dead, with a cursor that
+  took no input.
 - Git: file names with `*`, `?`, `[`, quotes, tabs or new lines show and stage correctly (`-z`, literal paths); a
   slow `git status` keeps the last state with a note instead of "not a repository"; without the Command Line Tools
   the Code panel says so instead of calling a stub; push without an upstream uses the branch's remote.

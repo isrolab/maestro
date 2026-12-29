@@ -36,7 +36,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 ## What it does
 
 **Claude instances (no limit)**
-- ⌘T starts a new `claude` in the window's project folder, a real terminal (SwiftTerm) through your login shell, so PATH, keys and behaviour match Terminal.
+- ⌘T starts a new `claude` in the window's project folder, a real terminal (SwiftTerm) through your login shell, so PATH, keys and behaviour match Terminal. When `claude` quits, the pane becomes a plain shell; `exit` closes it.
 - Grid (auto or 1–6 columns, draggable dividers) or tabs; double-click a pane header to zoom it.
 - Each pane shows its status, how long it has been waiting for you, the session title, lines added/removed, tokens, and a context gauge (orange from 75%, red from 90%, ⟲ = times compacted).
 - **Shared files**: when two instances change the same file within 10 minutes (they share the folder), both panes show "⚠ shared file", the file is marked in the Code panel and listed at the top of the Activity panel, and you get a notification.

@@ -208,6 +208,22 @@ struct HookEventTests {
         #expect(HookEvent.stringValue(forKey: "n", in: Data(#"{"n":3}"#.utf8)) == nil)
     }
 
+    @Test func leavingTheShellClosesThePaneButACrashKeepsIt() {
+        let t = Date(timeIntervalSince1970: 1_000)
+        // claude quit, then `exit` in the shell.
+        var s = InstanceState(sessionID: "s-1", now: t)
+        _ = s.apply(HookEvent(name: HookEvent.claudeExited, exitCode: 0), now: t, focused: true)
+        #expect(s.status == .shell)
+        let left = s.processEnded(now: t)
+        #expect(left.closePane && s.status == .exited)
+        // A second report (closing the pane terminates it) doesn't close again.
+        #expect(!s.processEnded(now: t).closePane)
+        // The process died before claude ever exited: keep the pane to show why.
+        var died = InstanceState(sessionID: "s-2", now: t)
+        #expect(!died.processEnded(now: t).closePane)
+        #expect(died.status == .exited)
+    }
+
     @Test func startCommandReportsClaudesExitAndDropsTheVariables() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("maestro-start-\(UUID().uuidString)")
         let bin = dir.appendingPathComponent("bin")

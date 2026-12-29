@@ -139,6 +139,14 @@ struct InstanceState {
         return effects
     }
 
+    /// The pane's process is gone. True when it was the shell left after claude (`exit`, ⌃D): nothing remains to
+    /// use, so the pane closes. Otherwise it stays, "Exited", with whatever the terminal says about why.
+    mutating func processEnded(now: Date) -> (effects: [Effect], closePane: Bool) {
+        let wasShell = status == .shell
+        needsAttention = false
+        return (setStatus(.exited, now: now), wasShell)
+    }
+
     mutating func setStatus(_ s: InstanceStatus, now: Date) -> [Effect] {
         guard s != status else { return [] }
         let old = status, since = statusSince
