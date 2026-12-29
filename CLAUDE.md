@@ -174,6 +174,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 - `AppModel.project(_:)` caches a `ProjectContext` per folder (git poll every 15 s + FSEvents);
   `releaseUnusedProjects()` stops the ones no open window shows, on project change and window close.
 - `AppModel.closeProject(in:)`: closes the instances the window shows (none for a dashboard) and sets `projectPath` to nil.
+  Before that, `ClosedProjects` (closed-projects.json) keeps them with the layout; `openProject` (the UI's way to open a
+  project; `setProject` only changes the folder) reopens them in an empty window, once, when "Resume terminals…"
+  (`restoreInstances`) is on. Terminals closed one by one are not remembered.
+- `GridShape` (Views/StartButtons.swift) is the one rule for the grid's rows: the panes and the start buttons' previews.
 - Never load a project nobody chose (the user's rule, 2026-12-29): a new window has none (`ProjectChooser`), and
   `configsAtLaunch` drops the saved project of terminal windows with nothing to resume. Instances resumed at launch
   whose window macOS didn't reopen go to an open window without a project (`windowForResuming`).
@@ -208,7 +212,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `file_path` / `notebook_path` for files edited and who edited them). Scanned incrementally by `UsageStore`.
 - Kept by the app: `plan-history.json` (weekly readings, 35 days), `activity.json` (spans, permission prompts,
   session summaries, rules allowed from Maestro, 30 days), `instances.json` (plus the previous run's list kept
-  when launched with `--project`), `layouts.json`; `sessions/*.json` pruned after 30 days; latest plan usage in
+  when launched with `--project`), `layouts.json`, `closed-projects.json`; `sessions/*.json` pruned after 30 days; latest plan usage in
   UserDefaults `planUsage`.
 
 ## Verified (2026-12-22)
@@ -251,6 +255,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   app covering Maestro was missed that way.
 
 ## Not yet verified with real use
+Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
 The horizontal ⇄ vertical round trip keeping both places, the slim bar's tooltips, the floating bar after minimising or
 ⌘H, Close Project's dialog and relaunch, instances resumed into the launch window.
 Permission prompts answered from Maestro ("Always allow…"), the Activity timeline with real instances,
@@ -276,7 +281,7 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   user's Maestro first (the script refuses otherwise) and relaunch it afterwards. Transcript records must be compact
   JSON: the scanner matches `"type":"assistant"` byte for byte.
 - Snapshot mode draws the sidebar with `.inset` (the `.sidebar` style's vibrancy can't be captured).
-- The guide's screenshots predate 2026-12-29 (old + button, no docked bar, old project list, no vertical bar, Settings
+- The guide's screenshots predate 2026-12-29 (old + button, "Start N" buttons, no docked bar, old project list, no vertical bar, Settings
   without "Usage bar"): retake them with the demo when the user agrees to quit Maestro.
 - Guide: `docs/guide/guide.html` + `img/`; `docs/guide/render.sh` inlines the images (headless Chrome printed before
   file images loaded) and prints `docs/Maestro-User-Guide.pdf` with a throwaway Chrome profile (`CHROME=` overrides

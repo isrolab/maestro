@@ -14,11 +14,8 @@ struct TerminalArea: View {
                 Text("Each instance is a full `claude` terminal in \(((config.projectPath ?? "") as NSString).lastPathComponent), like your Terminal windows.")
             } actions: {
                 VStack(spacing: 12) {
-                    HStack {
-                        ForEach([1, 2, 4, 6], id: \.self) { n in
-                            Button("Start \(n)") { for _ in 0..<n { model.newInstance(in: windowID) } }
-                                .help("Start \(n) Claude instance\(n == 1 ? "" : "s") in this project")
-                        }
+                    StartButtons(layout: config.layout, columns: config.columns) { n in
+                        for _ in 0..<n { model.newInstance(in: windowID) }
                     }
                     if !model.unplacedInstances.isEmpty {
                         Button("Bring \(model.unplacedInstances.count) running instance(s) here") {
@@ -44,8 +41,8 @@ private struct GridLayout: View {
     let columns: Int
 
     var body: some View {
-        let cols = columns > 0 ? columns : Self.autoColumns(list.count)
-        let rows = stride(from: 0, to: list.count, by: cols).map { Array(list[$0..<min($0 + cols, list.count)]) }
+        let shape = GridShape.rows(list.count, columns: columns)
+        let rows = shape.indices.map { r in Array(list.dropFirst(shape[..<r].reduce(0, +)).prefix(shape[r])) }
         // Split views give draggable dividers between panes.
         VSplitView {
             ForEach(rows.indices, id: \.self) { r in
@@ -56,17 +53,6 @@ private struct GridLayout: View {
                     }
                 }
             }
-        }
-    }
-
-    static func autoColumns(_ n: Int) -> Int {
-        switch n {
-        case 0...1: 1
-        case 2: 2
-        case 3...4: 2
-        case 5...6: 3
-        case 7...9: 3
-        default: 4
         }
     }
 }

@@ -165,7 +165,7 @@
     <ol class="flow">
       <li>Open Maestro. Yesterday's instances come back in their conversations (unless you turned that off in Settings). With none to resume, you get the project list.</li>
       <li>In a new window, pick the project: <b>Open Project…</b> (<kbd>⌘O</kbd>) or a recent one.</li>
-      <li>Click <b>Start 4</b>: four Claude instances open in <code>~/Code/acme-shop</code>.</li>
+      <li>Click the <b>2 × 2</b> button (each button draws the terminals it opens): four Claude instances open in <code>~/Code/acme-shop</code>.</li>
       <li>Give each one a task, in its terminal: "Add a discount code field to the checkout page", "Totals like 19.999 show as 20.00…", "Move the tax logic out of cartTotal".</li>
     </ol>
     <div class="result"><b>Result:</b> four sessions work in parallel. The sidebar and pane headers show who works (<span class="dot" style="background:#2fb357"></span>green), who waits for you (<span class="dot" style="background:#f28c28"></span>orange), who is starting (<span class="dot" style="background:#0a84ff"></span>blue) or idle (<span class="dot" style="background:#8e8e93"></span>grey).</div>
@@ -400,7 +400,7 @@
     <ul>
       <li><b>Text size</b> of the terminals (also <kbd>⌘+</kbd> <kbd>⌘−</kbd>).</li>
       <li><b>Extra claude arguments</b> for every new instance, e.g. <code>--model opus --permission-mode acceptEdits</code>.</li>
-      <li><b>Resume running instances when the app opens again.</b></li>
+      <li><b>Resume terminals when the app or a project opens again.</b> Closing a project remembers its terminals and layout; opening it brings them back.</li>
       <li><b>Floating bar</b>: Horizontal or Vertical, the shape of the usage bar when no Maestro window is visible (section 9).</li>
       <li><b>Notify when an instance finishes or needs you.</b></li>
       <li><b>Track plan usage from all my Claude Code sessions</b>: also reads plan usage from Claude Code sessions outside Maestro (in Terminal, VS Code…). It points the <code>statusLine</code> in <code>~/.claude/settings.json</code> to Maestro's script, after a backup; your own status line keeps running. Turning it off restores yours.</li>
@@ -440,7 +440,7 @@
   <tr><td><kbd>⌘T</kbd></td><td class="wrap">File › New Claude Instance (in the window's project)</td></tr>
   <tr><td><kbd>⌥⌘N</kbd></td><td class="wrap">File › New Dashboard Window</td></tr>
   <tr><td><kbd>⌘O</kbd></td><td class="wrap">File › Open Project…</td></tr>
-  <tr><td><kbd>⇧⌘W</kbd></td><td class="wrap">File › Close Project: stops this window's terminals (asks first) and shows the project list. Conversations stay saved.</td></tr>
+  <tr><td><kbd>⇧⌘W</kbd></td><td class="wrap">File › Close Project: stops this window's terminals (asks first) and shows the project list. Opening the project again brings them back.</td></tr>
   <tr><td><kbd>⌘J</kbd></td><td class="wrap">Instances › Go to Next Waiting Instance</td></tr>
   <tr><td><kbd>⌘1</kbd> … <kbd>⌘9</kbd></td><td class="wrap">Instances › Focus Pane 1…9</td></tr>
   <tr><td><kbd>⌘+</kbd> / <kbd>⌘−</kbd></td><td class="wrap">Instances › Bigger / Smaller Text</td></tr>

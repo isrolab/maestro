@@ -39,7 +39,7 @@ private struct GeneralSettings: View {
                 TextField("Extra claude arguments", text: $extraArgs, prompt: Text("e.g. --model opus --permission-mode acceptEdits"))
                     .help("Options added to the claude command of each new instance")
                 Text("Added to every new instance's `claude` command.").font(.caption).foregroundStyle(.secondary)
-                Toggle("Resume running instances when the app opens again", isOn: $restoreInstances)
+                Toggle("Resume terminals when the app or a project opens again", isOn: $restoreInstances)
                     .help("At launch, reopen the instances that were running when you quit, in the same conversations")
             }
             Section("Usage bar") {

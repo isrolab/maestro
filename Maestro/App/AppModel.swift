@@ -77,6 +77,8 @@ final class AppModel {
     @ObservationIgnored var nsWindows: [UUID: NSWindow] = [:]
     @ObservationIgnored private var projects: [String: ProjectContext] = [:]
     @ObservationIgnored private var timer: Timer?
+    /// Not created in tests (real file).
+    @ObservationIgnored private lazy var closedProjects = ClosedProjects()
 
     // Settings (also editable in Settings…)
     var fontSize: Double {
@@ -132,6 +134,9 @@ final class AppModel {
             usage.start()
             account.start()
             restoreSavedInstances()
+            canResume = true
+            for w in reopenWhenReady { reopenTerminals(in: w) }
+            reopenWhenReady = []
         }
     }
 
@@ -273,7 +278,46 @@ final class AppModel {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Open Project"
-        if panel.runModal() == .OK, let url = panel.url { setProject(url.path, for: window) }
+        if panel.runModal() == .OK, let url = panel.url { openProject(url.path, in: window) }
+    }
+
+    /// The user opens a project: its terminals come back as they were when it was closed.
+    /// (`setProject` alone only changes the window's folder: `--project`, an instance moved to an empty window.)
+    func openProject(_ path: String, in window: UUID) {
+        setProject(path, for: window)
+        if canResume { reopenTerminals(in: window) } else { reopenWhenReady.append(window) }
+    }
+
+    /// False until Claude Code's folder is known (a moment after launch): conversations are looked up there.
+    @ObservationIgnored private var canResume = false
+    @ObservationIgnored private var reopenWhenReady: [UUID] = []
+
+    private func reopenTerminals(in window: UUID) {
+        guard restoreInstances, config(window).role == .terminals, instances(in: window).isEmpty,
+              let path = config(window).projectPath,
+              let closed = closedProjects.take(path, running: Set(instances.map(\.currentSessionID))) else { return }
+        update(window) {
+            $0.layout = closed.layout
+            $0.columns = closed.columns
+        }
+        let opened = closed.instances.map { old in
+            // A new id: the closed process may still be writing its last events under the old one.
+            var s = old
+            s.id = UUID()
+            if instances.contains(where: { $0.name == s.name }) {
+                s.name = Self.freeName(base: (s.cwd as NSString).lastPathComponent, taken: instances.map(\.name))
+            }
+            return resume(s, in: window)
+        }
+        if let i = closed.selected, let inst = opened[i] { update(window) { $0.selectedInstanceID = inst.id } }
+    }
+
+    /// Continues the saved conversation, or starts a new one when nothing was said in it (Claude saves a
+    /// conversation after the first message).
+    @discardableResult
+    private func resume(_ s: SavedInstance, in window: UUID) -> ClaudeInstance? {
+        UsageStore.transcriptExists(sessionID: s.sessionID)
+            ? newInstance(in: window, resume: s) : newInstance(in: window, cwd: s.cwd, name: s.name)
     }
 
     /// Back to "Choose a project folder" in this window, after closing the terminals it shows (asks first when some
@@ -286,11 +330,17 @@ final class AppModel {
             let alert = NSAlert()
             alert.messageText = "Close \((path as NSString).lastPathComponent)?"
             alert.informativeText = Self.closeProjectMessage(running: running.count,
-                                                             working: running.filter { $0.status == .working }.count)
+                                                             working: running.filter { $0.status == .working }.count,
+                                                             reopens: restoreInstances)
             alert.addButton(withTitle: "Close Project")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
+        if restoreInstances {
+            let c = config(window)
+            closedProjects.remember(ClosedProject(instances: running.map(saved), layout: c.layout, columns: c.columns,
+                                                  selected: running.firstIndex { $0.id == c.selectedInstanceID }), for: path)
+        } else { closedProjects.forget(path) }
         for inst in shown { close(inst) }
         update(window) {
             $0.projectPath = nil
@@ -300,10 +350,12 @@ final class AppModel {
         releaseUnusedProjects()
     }
 
-    nonisolated static func closeProjectMessage(running: Int, working: Int) -> String {
+    nonisolated static func closeProjectMessage(running: Int, working: Int, reopens: Bool) -> String {
         "This stops the \(running == 1 ? "terminal" : "\(running) terminals") in this window. "
             + (working > 0 ? "\(working) \(working == 1 ? "is" : "are") still working. " : "")
-            + "Conversations stay saved: resume them from Activity › Sessions. No files are changed."
+            + (reopens ? "Opening the project again brings \(running == 1 ? "it" : "them") back, with the same conversations. "
+                : "Conversations stay saved: resume them from Activity › Sessions. ")
+            + "No files are changed."
     }
 
     func project(_ path: String) -> ProjectContext {
@@ -340,6 +392,7 @@ final class AppModel {
         guard let dir = cwd ?? resume?.cwd ?? config(window).projectPath else {
             chooseProject(for: window)
             guard config(window).projectPath != nil else { return nil }
+            if let reopened = instances(in: window).last { return reopened }   // the project came back with its terminals
             return newInstance(in: window, launchArgs: launchArgs)
         }
         let name = name ?? resume?.name ?? Self.freeName(base: (dir as NSString).lastPathComponent, taken: instances.map(\.name))
@@ -423,10 +476,12 @@ final class AppModel {
     @ObservationIgnored private var toRestore: [SavedInstance] = []
 
     func saveInstances() {
-        let saved = instances.filter { $0.status != .exited }.map {
-            SavedInstance(id: $0.id, name: $0.name, cwd: $0.cwd, windowID: $0.windowID, sessionID: $0.currentSessionID)
-        } + toRestore + keptForNextLaunch
-        StoredFile.save(saved, to: AppPaths.savedInstances)
+        StoredFile.save(instances.filter { $0.status != .exited }.map(saved) + toRestore + keptForNextLaunch,
+                        to: AppPaths.savedInstances)
+    }
+
+    private func saved(_ i: ClaudeInstance) -> SavedInstance {
+        SavedInstance(id: i.id, name: i.name, cwd: i.cwd, windowID: i.windowID, sessionID: i.currentSessionID)
     }
 
     private func loadSavedInstances() -> [SavedInstance] {
@@ -455,13 +510,9 @@ final class AppModel {
     private func restoreSavedInstances() {
         let saved = toRestore
         toRestore = []
-        // Only resume sessions that actually have a transcript (Claude saves one after the first message).
         for var s in saved where FileManager.default.fileExists(atPath: s.cwd) {
             s.windowID = windowForResuming(s)
-            let hasTranscript = UsageStore.transcriptExists(sessionID: s.sessionID)
-            let window = s.windowID ?? openWindows.first ?? UUID()
-            if hasTranscript { newInstance(in: window, resume: s) }
-            else { newInstance(in: window, cwd: s.cwd, name: s.name) }
+            resume(s, in: s.windowID ?? openWindows.first ?? UUID())
         }
     }
 

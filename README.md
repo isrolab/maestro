@@ -37,6 +37,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 
 **Claude instances (no limit)**
 - **New Terminal** in the toolbar (⌘T) starts a new `claude` in the window's project folder, a real terminal (SwiftTerm) through your login shell, so PATH, keys and behaviour match Terminal. When `claude` quits, the pane becomes a plain shell; `exit` closes it.
+- An empty window offers 1, 2, 4 or 6 terminals; each button draws the layout you will get (e.g. 2 × 2).
 - Grid (auto or 1–6 columns, draggable dividers) or tabs; double-click a pane header to zoom it.
 - Each pane shows its status, how long it has been waiting for you, the session title, lines added/removed, tokens, and a context gauge (orange from 75%, red from 90%, ⟲ = times compacted).
 - **Shared files**: when two instances change the same file within 10 minutes (they share the folder), both panes show "⚠ shared file", the file is marked in the Code panel and listed at the top of the Activity panel, and you get a notification.
@@ -51,7 +52,8 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
   With nothing to resume, Maestro opens on the project list, not on your last project.
 - The sidebar footer warns when RAM is nearly full or the machine is overloaded (1-minute load above 1.5 × cores)
   before you add more instances. The Activity panel shows each instance's CPU and RAM; the usage bar the Mac's.
-- ⌘O opens a project in the window; ⇧⌘W closes it (and the window's terminals, after asking); ⌘+ / ⌘− change the terminal text size.
+- ⌘O opens a project in the window; ⇧⌘W closes it (and the window's terminals, after asking). Opening the
+  project again brings those terminals back, in the same layout and conversations (unless resuming is off in Settings). ⌘+ / ⌘− change the terminal text size.
 
 **The side panel: two tabs, Code and Activity**
 
@@ -134,8 +136,8 @@ is repeated in the main window: the window is for the work, the bar for the figu
   until you pick a layout yourself.
 
 **Settings (⌘,)**: three tabs.
-- **General**: terminal text size, extra `claude` arguments for every new instance, resume instances at the next
-  launch, floating usage bar horizontal or vertical, notifications.
+- **General**: terminal text size, extra `claude` arguments for every new instance, resume terminals when the app or
+  a project opens again, floating usage bar horizontal or vertical, notifications.
 - "Track plan usage from all my Claude Code sessions": also reads plan usage from Claude Code sessions outside
   Maestro, by pointing the `statusLine` in `~/.claude/settings.json` to Maestro's script (a backup,
   `settings.json.maestro-backup`, is written first; your own status line still runs). Turning it off restores yours.

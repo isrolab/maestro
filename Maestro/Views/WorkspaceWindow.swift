@@ -68,7 +68,7 @@ struct WorkspaceWindow: View {
         } else {
             ProjectChooser(recent: Array(model.recentProjects.prefix(5)), running: model.unplacedInstances.count,
                            choose: { model.chooseProject(for: windowID) },
-                           open: { model.setProject($0, for: windowID) },
+                           open: { model.openProject($0, in: windowID) },
                            bringRunning: { for i in model.unplacedInstances { model.move(i, to: windowID) } })
         }
     }
@@ -77,7 +77,7 @@ struct WorkspaceWindow: View {
         ToolbarItem(placement: .navigation) {
             Menu {
                 ForEach(model.recentProjects, id: \.self) { p in
-                    Button((p as NSString).abbreviatingWithTildeInPath) { model.setProject(p, for: windowID) }
+                    Button((p as NSString).abbreviatingWithTildeInPath) { model.openProject(p, in: windowID) }
                 }
                 Divider()
                 Button("Open Project…") { model.chooseProject(for: windowID) }

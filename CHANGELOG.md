@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Added
+- Opening a closed project brings back the terminals it had: same layout, names and conversations (a terminal where
+  nothing was said starts a new one). Off with Settings › General › "Resume terminals when the app or a project opens again".
+- An empty window's start buttons draw the terminals they open (side by side, 2 × 2, 3 × 2, tabs…), following the
+  window's layout and columns, instead of "Start 1 / 2 / 4 / 6".
 - Vertical floating usage bar: Settings › General › Usage bar › Horizontal / Vertical. A slim centred
   strip (112 pt wide) with each section's main figure, the rest in the tooltips (right-click: Two Columns; automatic
   when taller than the screen). Each shape remembers where you drag it.

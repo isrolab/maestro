@@ -34,6 +34,7 @@ enum AppPaths {
     static let activity = support.appendingPathComponent("activity.json")
     static let planHistory = support.appendingPathComponent("plan-history.json")
     static let savedInstances = support.appendingPathComponent("instances.json")
+    static let closedProjects = support.appendingPathComponent("closed-projects.json")
     static let layouts = support.appendingPathComponent("layouts.json")
     /// Claude Code's config folder: $CLAUDE_CONFIG_DIR if set (in your login shell, as `claude` sees it, or in
     /// the app's environment), else ~/.claude.

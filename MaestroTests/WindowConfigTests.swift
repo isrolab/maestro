@@ -86,8 +86,9 @@ struct InstanceNameTests {
     }
 
     @Test func closeProjectMessageCountsTerminals() {
-        #expect(AppModel.closeProjectMessage(running: 1, working: 0).hasPrefix("This stops the terminal in this window. Conv"))
-        let several = AppModel.closeProjectMessage(running: 3, working: 2)
-        #expect(several.contains("the 3 terminals") && several.contains("2 are still working."))
+        #expect(AppModel.closeProjectMessage(running: 1, working: 0, reopens: false).hasPrefix("This stops the terminal in this window. Conv"))
+        #expect(AppModel.closeProjectMessage(running: 1, working: 0, reopens: true).contains("brings it back"))
+        let several = AppModel.closeProjectMessage(running: 3, working: 2, reopens: true)
+        #expect(several.contains("the 3 terminals") && several.contains("2 are still working.") && several.contains("brings them back"))
     }
 }
