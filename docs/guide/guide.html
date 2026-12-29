@@ -528,7 +528,7 @@
 <ul>
   <li><b>Bugs fixed:</b> a commit in a repository subfolder could take files staged outside it; a second "waiting" notification came a minute after each turn; builds made git refresh several times a second; memory grew when Maestro stayed open for weeks; two instances could both be "#2"; file names with <code>*</code>, quotes, tabs or new lines broke staging; a slow <code>git status</code> showed "not a repository".</li>
   <li><b>Safety:</b> "Always allow…" no longer turns <code>source</code>, quoted programs, <code>git -c …</code> or <code>npm exec</code> / <code>uv run</code> into broad rules, and says what a rule covers; iPhone sharing starts off; the app has the hardened runtime; a missing <code>claude</code> or Command Line Tools now says so; files that can't be read are kept aside (<code>.bad</code>) instead of overwritten; old team IDs and project names were removed from the public history.</li>
-  <li><b>Code and tests:</b> Swift 6 language mode, warnings fail the build; the main model split into smaller parts; 127 tests (were 58), including the transcript reader, instance status, the hook scripts, the settings.json edits and the iPhone export; GitHub runs them on every push.</li>
+  <li><b>Code and tests:</b> Swift 6 language mode, warnings fail the build; the main model split into smaller parts; 127 tests (were 58), including the transcript reader, instance status, the hook scripts, the settings.json edits and the iPhone export.</li>
 </ul>
 
 <h3>Known limits, left as they are</h3>

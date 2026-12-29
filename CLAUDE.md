@@ -7,12 +7,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 - `scripts/build.sh` → `build/Release/Maestro.app`; `--install` quits the running app, waits up to 20 s until it is
   gone (aborts if it still runs, e.g. its quit confirmation is open; the app is matched by its /Applications path, so a
   Debug test host doesn't count), copies it to `Maestro.app.new` with ditto and swaps it in (rollback on failure).
-- CI: `.github/workflows/tests.yml` on `macos-26` (newest non-beta Xcode): test.sh, build.sh, build-ios.sh on every
-  push to main and every pull request. No `gh` on the dev Mac: read runs with
-  `curl https://api.github.com/repos/isrolab/maestro/actions/runs` (public repo). Job logs need a login (403), so on
-  failure the workflow turns the failing lines of build/test.log and build/xcodebuild.log into `::error::`
-  annotations, readable at `…/check-runs/<job id>/annotations`. Anonymous API use is limited to 60 requests an
-  hour: poll every minute or two, not every 30 s. macOS runners can queue for a long time.
+- No CI: a GitHub Actions workflow was tried on 2026-12-29 and removed at the user's request (failed runs emailed
+  them; the app doesn't need it). Run `scripts/test.sh` before committing. Keep type-checking fast: GitHub's slower
+  runner failed on a long `+` string chain; check with `OTHER_SWIFT_FLAGS=-Xfrontend
+  -warn-long-expression-type-checking=100` (derived data outside ~/Documents).
 - History: rewritten on 2026-12-29 (git filter-branch, then a force-push with lease) to remove Apple team IDs, a
   work project name and another project's name from all commits; the final tree was unchanged. Never put such
   personal or workplace details in the repo: it is public.

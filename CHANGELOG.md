@@ -32,7 +32,7 @@
 ### Changed
 - Colour levels are the same everywhere: orange from 75%, red from 90% (the CPU/RAM/disk rings and the context
   gauge used 70% and 70/85%).
-- Hardened runtime on the Release build. GitHub runs the tests and builds on every push.
+- Hardened runtime on the Release build.
 - Inside: the main model split (outage, conflicts, notifications), instance decisions as a tested value type,
   injectable folders for the transcript reader, hook scripts and settings edits; 127 tests (were 63). `scripts/test.sh`
   builds outside ~/Documents (macOS asked for Documents access at every run); `build.sh --install` swaps the app in

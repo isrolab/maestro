@@ -187,8 +187,7 @@ docs/guide         the user guide's source (HTML + images); render.sh prints it 
 
 Project: XcodeGen spec `project.yml` → `Maestro.xcodeproj` (generated, not in git), target and scheme `Maestro`,
 app identifier `com.isrolab.maestro`. Release builds are universal (`arm64 x86_64`), ad-hoc signed with the hardened
-runtime, not sandboxed, and carry no entitlements (no `get-task-allow`). GitHub runs the tests and the Mac and iOS
-builds on every push (`.github/workflows/tests.yml`).
+runtime, not sandboxed, and carry no entitlements (no `get-task-allow`).
 
 Icon: `scripts/make-icon.sh` redraws it (`scripts/make-icon.swift`: a prompt chevron with an AI sparkle as its cursor) at every size.
 The other candidates are in `docs/design/icon-options.png` (`scripts/icon-variants.swift`).
