@@ -24,7 +24,7 @@ struct SettingsView: View {
 
 private struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
-    @AppStorage("fontSize") private var fontSize = 13.0
+    @AppStorage("fontSize") private var fontSize = AppModel.defaultFontSize
     @AppStorage("restoreInstances") private var restoreInstances = true
     @AppStorage("notifications") private var notifications = true
     @AppStorage("claudeExtraArgs") private var extraArgs = ""

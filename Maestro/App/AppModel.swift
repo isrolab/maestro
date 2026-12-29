@@ -76,8 +76,10 @@ final class AppModel {
     @ObservationIgnored private lazy var closedProjects = ClosedProjects()
 
     // Settings (also editable in Settings…)
+    /// The terminals' text size until the user picks one: the panels' (`Font.panelText`).
+    nonisolated static let defaultFontSize = 10.0
     var fontSize: Double {
-        get { UserDefaults.standard.object(forKey: "fontSize") as? Double ?? 13 }
+        get { UserDefaults.standard.object(forKey: "fontSize") as? Double ?? Self.defaultFontSize }
         set { UserDefaults.standard.set(newValue, forKey: "fontSize") }
     }
     var restoreInstances: Bool { UserDefaults.standard.object(forKey: "restoreInstances") as? Bool ?? true }

@@ -52,7 +52,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - "Mac busy" in the toolbar warns when RAM is nearly full or the machine is overloaded (1-minute load above 1.5 × cores)
   before you add more instances. The Activity panel shows each instance's CPU and RAM; the usage bar the Mac's.
 - ⌘O opens a project in the window; ⇧⌘W closes it (and the window's terminals, after asking). Opening the
-  project again brings those terminals back, in the same layout and conversations (unless resuming is off in Settings). ⌘+ / ⌘− change the terminal text size.
+  project again brings those terminals back, in the same layout and conversations (unless resuming is off in Settings). ⌘+ / ⌘− change the terminal text size (10 pt at first, like the panels).
 
 **Two panels: Activity on the left, Code on the right**
 

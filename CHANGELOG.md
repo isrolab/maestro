@@ -55,7 +55,7 @@
 - Usage bar in the toolbar: everything the floating bar says when the window has room (price and login date, % of the week
   gone, reset date, cores, GB…), instead of the short form.
 - One text scale for the whole window, the top bar's: smaller, lighter text in the Activity and Code panels and in the
-  terminals' title bars.
+  terminals' title bars. Terminals start at 10 pt instead of 13 (⌘+ / ⌘−, or Settings › General; a size you chose stays).
 - Activity always opens on "This project"; it used to remember "All projects".
 - Activity's timeline: the instances' names are beside the bars instead of over them.
 - The toolbar keeps every button in view with Icon and Text too (right-click the toolbar).
