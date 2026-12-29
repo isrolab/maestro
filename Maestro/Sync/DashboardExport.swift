@@ -1,4 +1,5 @@
 import Foundation
+import SystemConfiguration
 
 /// Writes this Mac's usage bar figures to iCloud Drive › Maestro › <computer>.json every minute, for the
 /// iPhone and iPad app. Off until turned on in Settings › iPhone & iPad (it holds your name and email); a Mac
@@ -20,7 +21,9 @@ final class DashboardExport {
         .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
     static var folder: URL { iCloudDrive.appendingPathComponent(DashboardSnapshot.folderName, isDirectory: true) }
     /// This Mac's name (MAESTRO_COMPUTER_NAME overrides it, for the documentation demo).
-    static let computerName = ProcessInfo.processInfo.environment["MAESTRO_COMPUTER_NAME"] ?? Host.current().localizedName ?? "Mac"
+    /// From the system configuration store (fast; `Host.current().localizedName` can block on the network).
+    static let computerName: String = ProcessInfo.processInfo.environment["MAESTRO_COMPUTER_NAME"]
+        ?? (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? "Mac"
     static var file: URL { folder.appendingPathComponent(DashboardSnapshot.fileName(for: computerName)) }
 
     static var iCloudDriveAvailable: Bool { FileManager.default.fileExists(atPath: iCloudDrive.path) }
@@ -29,6 +32,8 @@ final class DashboardExport {
     private(set) var lastWrite: Date?
     private(set) var lastError: String?
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private weak var model: AppModel?
+    @ObservationIgnored private var writing = false
 
     /// What the file contains, as Settings describes it.
     static let sharedItems = [
@@ -42,36 +47,62 @@ final class DashboardExport {
         "CPU, memory and startup disk use",
     ]
 
-    func start() {
+    func start(model: AppModel) {
+        self.model = model
         // Sharing used to be on by default: a Mac whose file is already there keeps it on.
         if UserDefaults.standard.object(forKey: Self.defaultsKey) == nil {
             UserDefaults.standard.set(FileManager.default.fileExists(atPath: Self.file.path), forKey: Self.defaultsKey)
         }
         timer?.invalidate()
         // First write once the transcripts have been scanned.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { DashboardExport.shared.write() }
-        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
-            MainActor.assumeIsolated { DashboardExport.shared.write() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.write() }
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.write() }
         }
     }
 
+    /// Encodes on the main thread, writes in the background (iCloud Drive may make the write wait).
     func write() {
-        guard Self.enabled else { return }
+        guard Self.enabled, let model, !writing else { return }
         guard Self.iCloudDriveAvailable else { lastError = "iCloud Drive is off on this Mac."; return }
-        let snapshot = Self.make(AppModel.shared)
-        do {
-            try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-            try DashboardSnapshot.encoder.encode(snapshot).write(to: Self.file, options: .atomic)
-            var written = UserDefaults.standard.stringArray(forKey: Self.writtenKey) ?? []
-            if !written.contains(Self.file.lastPathComponent) {
-                written.append(Self.file.lastPathComponent)
-                UserDefaults.standard.set(written, forKey: Self.writtenKey)
+        let data: Data
+        do { data = try DashboardSnapshot.encoder.encode(Self.make(Self.inputs(model))) }
+        catch { lastError = error.localizedDescription; return }
+        writing = true
+        let folder = Self.folder, file = Self.file
+        Task.detached(priority: .utility) { [weak self] in
+            let error = Self.coordinatedWrite(data, folder: folder, file: file)
+            await MainActor.run {
+                guard let self else { return }
+                self.writing = false
+                if let error {
+                    self.lastError = error
+                    Log.files.error("Can't write the iPhone file: \(error, privacy: .public)")
+                    return
+                }
+                var written = UserDefaults.standard.stringArray(forKey: Self.writtenKey) ?? []
+                if !written.contains(file.lastPathComponent) {
+                    written.append(file.lastPathComponent)
+                    UserDefaults.standard.set(written, forKey: Self.writtenKey)
+                }
+                self.lastWrite = Date()
+                self.lastError = nil
             }
-            lastWrite = Date()
-            lastError = nil
-        } catch {
-            lastError = error.localizedDescription
         }
+    }
+
+    /// Writes through a file coordinator, as iCloud Drive expects (its daemon may be reading or uploading the file).
+    /// Returns the error message, nil when written.
+    nonisolated static func coordinatedWrite(_ data: Data, folder: URL, file: URL) -> String? {
+        do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        catch { return error.localizedDescription }
+        var coordinatorError: NSError?
+        var writeError: Error?
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: file, options: .forReplacing,
+                                                         error: &coordinatorError) { url in
+            do { try data.writeAtomically(to: url) } catch { writeError = error }
+        }
+        return (coordinatorError ?? writeError)?.localizedDescription
     }
 
     /// Removes this Mac's files, under its current and earlier names (when sharing is turned off).
@@ -81,28 +112,72 @@ final class DashboardExport {
         UserDefaults.standard.removeObject(forKey: Self.writtenKey)
     }
 
-    static func make(_ model: AppModel, now: Date = Date()) -> DashboardSnapshot {
+    /// Everything the file is made from, as plain values (so `make` is tested without the app).
+    struct Inputs {
+        struct Instance {
+            var name: String
+            var status: InstanceStatus
+            /// Full path: only its folder name is exported.
+            var cwd: String
+            var since: Date
+            var tokens: Int
+        }
+        var now: Date
+        var computer: String
+        var account: DashboardSnapshot.Account?
+        var planUpdatedAt: Date?
+        var week: LimitWindow?
+        var session: LimitWindow?
+        var stats: UsageStats
+        /// Tokens and calls since `stats.windowStart`.
+        var sessionWindow: UsageTotals?
+        var forecast: WeekForecast?
+        var topShares: TopShares
+        var system: DashboardSnapshot.System?
+        var instances: [Instance]
+    }
+
+    static func inputs(_ model: AppModel, now: Date = Date()) -> Inputs {
         let usage = model.usage
         let st = usage.stats(project: nil)
-        let plan = model.plan
+        let account = model.account.info.map {
+            DashboardSnapshot.Account(plan: model.account.planLabel, name: $0.name, email: $0.email, signedIn: $0.loggedIn)
+        }
+        let sys = model.system
+        return Inputs(
+            now: now, computer: computerName, account: account,
+            planUpdatedAt: model.plan.updatedAt, week: model.plan.week, session: model.plan.session,
+            stats: st, sessionWindow: st.windowStart.map { usage.totals(since: $0) },
+            forecast: model.plan.weekForecast(usage: usage, now: now),
+            // The same shares as the usage bar: the last 7 days.
+            topShares: usage.topShares(since: now.addingTimeInterval(-7 * 86400)),
+            system: .init(cpu: sys.cpuFraction, load1: sys.load1, cores: sys.cores, memory: sys.memoryFraction,
+                          usedMemory: sys.usedMemory, physicalMemory: sys.physicalMemory,
+                          disk: sys.diskTotal > 0 ? sys.diskFraction : nil, diskTotal: sys.diskTotal > 0 ? sys.diskTotal : nil),
+            instances: model.instances.filter { $0.status != .exited }.map {
+                .init(name: $0.name, status: $0.status, cwd: $0.cwd, since: $0.statusSince,
+                      tokens: usage.totals(sessions: $0.sessionIDs).tokens)
+            })
+    }
+
+    nonisolated static func make(_ i: Inputs) -> DashboardSnapshot {
+        let st = i.stats
         func tok(_ t: UsageTotals) -> DashboardSnapshot.Tokens { .init(tokens: t.tokens, calls: t.messages) }
         func limit(_ w: LimitWindow?) -> DashboardSnapshot.Limit? {
             w.map { .init(usedPercent: $0.usedPercent, resetsAt: $0.resetsAt, length: $0.length) }
         }
+        func folder(_ path: String) -> String { (path as NSString).lastPathComponent }
 
-        var s = DashboardSnapshot(generatedAt: now, computer: computerName,
+        var s = DashboardSnapshot(generatedAt: i.now, computer: i.computer,
                                   today: tok(st.today), last5h: tok(st.last5h), last7d: tok(st.last7d), last30d: tok(st.last30d))
-        if let i = model.account.info {
-            s.account = .init(plan: model.account.planLabel, name: i.name, email: i.email, signedIn: i.loggedIn)
-        }
-        s.planUpdatedAt = plan.updatedAt
-        s.week = limit(plan.week)
-        s.session = limit(plan.session)
-        if let start = st.windowStart {
-            let t = usage.totals(since: start)
+        s.account = i.account
+        s.planUpdatedAt = i.planUpdatedAt
+        s.week = limit(i.week)
+        s.session = limit(i.session)
+        if let start = st.windowStart, let t = i.sessionWindow {
             s.sessionEstimate = .init(start: start, end: start.addingTimeInterval(5 * 3600), tokens: t.tokens, calls: t.messages)
         }
-        if let f = plan.weekForecast(usage: usage, now: now) {
+        if let f = i.forecast {
             s.forecast = .init(ratePerHour: f.ratePerHour, projectedAtReset: f.projectedAtReset, runsOutAt: f.runsOutAt)
             s.weekDays = f.days.map { .init(day: $0.day, percent: $0.percent, estimated: $0.estimated) }
         }
@@ -111,25 +186,20 @@ final class DashboardExport {
         s.outputToday = st.today.output
         s.cacheHitToday = st.today.cacheHitRate
         s.sessions = st.sessions.count
-        s.activeSessions24h = st.sessions.filter { $0.last > now.addingTimeInterval(-86400) }.count
+        s.activeSessions24h = st.sessions.filter { $0.last > i.now.addingTimeInterval(-86400) }.count
         s.compactions7d = st.compactions7d
         s.errors7d = st.errors7d
         s.errorsToday = st.errorsToday.count
-        // The same shares as the usage bar: the last 7 days.
-        let shares = usage.topShares(since: now.addingTimeInterval(-7 * 86400))
         s.topPeriod = "last 7 days"
-        s.topModels = shares.models.prefix(5).map { .init(name: $0.name, tokens: $0.value) }
-        s.topProjects = shares.projects.prefix(5).map { .init(name: $0.name, tokens: $0.value) }
+        s.topModels = i.topShares.models.prefix(5).map { .init(name: $0.name, tokens: $0.value) }
+        s.topProjects = i.topShares.projects.prefix(5).map { .init(name: folder($0.name), tokens: $0.value) }
         var perDay: [Date: Int] = [:]
         for p in st.daily { perDay[p.day, default: 0] += p.tokens }
         s.tokensPerDay = perDay.sorted { $0.key < $1.key }.map { .init(day: $0.key, tokens: $0.value) }
-        let sys = model.system
-        s.system = .init(cpu: sys.cpuFraction, load1: sys.load1, cores: sys.cores, memory: sys.memoryFraction,
-                         usedMemory: sys.usedMemory, physicalMemory: sys.physicalMemory,
-                         disk: sys.diskTotal > 0 ? sys.diskFraction : nil, diskTotal: sys.diskTotal > 0 ? sys.diskTotal : nil)
-        s.instances = model.instances.filter { $0.status != .exited }.map {
-            .init(name: $0.name, status: $0.status.label, project: ($0.cwd as NSString).lastPathComponent,
-                  since: $0.statusSince, tokens: usage.totals(sessions: $0.sessionIDs).tokens)
+        s.system = i.system
+        s.instances = i.instances.map {
+            .init(name: $0.name, status: $0.status.label, project: folder($0.cwd), since: $0.since, tokens: $0.tokens,
+                  statusKey: $0.status.rawValue)
         }
         return s
     }

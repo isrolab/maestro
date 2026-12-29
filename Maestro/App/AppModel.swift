@@ -105,7 +105,7 @@ final class AppModel {
         usage.start()
         system.start()
         account.start()
-        DashboardExport.shared.start()
+        DashboardExport.shared.start(model: self)
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }

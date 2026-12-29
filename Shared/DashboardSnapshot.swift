@@ -107,10 +107,25 @@ struct DashboardSnapshot: Codable, Equatable {
 
     struct Instance: Codable, Equatable {
         var name: String
+        /// As the Mac shows it ("Working", "Waiting for you"…); kept for iOS versions before `statusKey`.
         var status: String
         var project: String
         var since: Date
         var tokens: Int
+        /// Stable status: starting, working, waiting, idle, shell (nil in files of older Macs).
+        var statusKey: String? = nil
+
+        /// `statusKey`, or for an older Mac's file, worked out from the label.
+        var kind: String {
+            if let statusKey { return statusKey }
+            switch status {
+            case "Working": return "working"
+            case "Waiting for you": return "waiting"
+            case "Starting": return "starting"
+            case "Idle": return "idle"
+            default: return status.lowercased()
+            }
+        }
     }
 
     static let encoder: JSONEncoder = {

@@ -293,7 +293,7 @@ private struct ComputersCard: View {
                     }
                     ForEach(s.instances, id: \.name) { i in
                         HStack(spacing: 8) {
-                            Circle().fill(Color.status(i.status)).frame(width: 8, height: 8)
+                            Circle().fill(Color.status(i)).frame(width: 8, height: 8)
                             Text(i.name).font(.callout).lineLimit(1)
                             Spacer()
                             SinceText(prefix: "\(i.status) · ", date: i.since).font(.caption).foregroundStyle(.secondary)
@@ -376,12 +376,12 @@ struct Metric: View {
 }
 
 extension Color {
-    /// Colour of an instance status, as the Mac reports it ("Working", "Waiting for you"…).
-    static func status(_ status: String) -> Color {
-        switch status {
-        case "Working": .green
-        case "Waiting for you": .orange
-        case "Starting": .blue
+    /// Colour of an instance's status (its stable key; worked out from the label in an older Mac's file).
+    static func status(_ instance: DashboardSnapshot.Instance) -> Color {
+        switch instance.kind {
+        case "working": .green
+        case "waiting": .orange
+        case "starting": .blue
         default: .gray
         }
     }
