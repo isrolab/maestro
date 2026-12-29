@@ -2,6 +2,45 @@ import SwiftUI
 
 // Small pieces of the usage bar (UsageBar.swift).
 
+extension EnvironmentValues {
+    /// The sections are laid out in the vertical floating bar.
+    @Entry var usageBarVertical = false
+}
+
+enum UsageBarColumn {
+    /// Room for the week's 8 days, the widest part that can't wrap.
+    static let width: CGFloat = 232
+    static func gauge(_ vertical: Bool) -> CGFloat { vertical ? width : 170 }
+}
+
+/// Side by side in the horizontal bar, one under the other in the vertical one.
+struct UsageBarStack<Content: View>: View {
+    var alignment: VerticalAlignment = .center
+    let spacing: CGFloat
+    @ViewBuilder let content: Content
+    @Environment(\.usageBarVertical) private var vertical
+
+    var body: some View {
+        let layout = vertical ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                              : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content }
+    }
+}
+
+/// Figures in a line, or two per line in the vertical bar.
+struct UsageBarMetricGrid<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.usageBarVertical) private var vertical
+
+    var body: some View {
+        if vertical {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 2), alignment: .leading, spacing: 8) { content }
+        } else {
+            HStack(alignment: .center, spacing: 14) { content }
+        }
+    }
+}
+
 /// Filled bar with a tick where the window's elapsed time is.
 struct UsageBarPace: View {
     var used: Double
@@ -52,6 +91,7 @@ struct UsageBarShareList: View {
     var title: String
     var items: [NamedValue]
     var total: Int
+    @Environment(\.usageBarVertical) private var vertical
 
     private func share(_ v: Double) -> String {
         guard total > 0 else { return "—" }
@@ -74,7 +114,7 @@ struct UsageBarShareList: View {
                 Text("no tokens yet").font(.caption2).foregroundStyle(.white.opacity(0.7))
             }
         }
-        .fixedSize()
+        .fixedSize(horizontal: !vertical, vertical: true)
     }
 }
 

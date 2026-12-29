@@ -96,6 +96,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
   lines for the ones that ran in Maestro (right-click: resume in a new instance, copy the session ID).
 
 **Usage bar (always on top)**
+- The floating bar can be horizontal or vertical (Settings › General › Usage bar); each shape remembers its place.
 - While a Maestro window is visible on any screen, focused or not, the bar is fixed across the top of it; when none is (covered, minimised, hidden, on another Space or closed), it floats above every window.
 - A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps, so your usage
   stays in sight wherever you work:
@@ -128,7 +129,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
   switches to two rows until you pick a layout yourself.
 
 **Settings (⌘,)**: three tabs.
-- **General**: terminal text size, extra `claude` arguments for every new instance, resume instances at the next launch,
+- **General**: floating usage bar horizontal or vertical, terminal text size, extra `claude` arguments for every new instance, resume instances at the next launch,
   notifications.
 - "Track plan usage from all my Claude Code sessions": also reads plan usage from Claude Code sessions outside
   Maestro, by pointing the `statusLine` in `~/.claude/settings.json` to Maestro's script (a backup,

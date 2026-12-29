@@ -28,6 +28,7 @@ private struct GeneralSettings: View {
     @AppStorage("restoreInstances") private var restoreInstances = true
     @AppStorage("notifications") private var notifications = true
     @AppStorage("claudeExtraArgs") private var extraArgs = ""
+    @AppStorage("usageBarVertical") private var verticalBar = false
 
     var body: some View {
         Form {
@@ -40,6 +41,16 @@ private struct GeneralSettings: View {
                 Text("Added to every new instance's `claude` command.").font(.caption).foregroundStyle(.secondary)
                 Toggle("Resume running instances when the app opens again", isOn: $restoreInstances)
                     .help("At launch, reopen the instances that were running when you quit, in the same conversations")
+            }
+            Section("Usage bar") {
+                Picker("Floating bar", selection: $verticalBar) {
+                    Text("Horizontal").tag(false)
+                    Text("Vertical").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .help("Shape of the bar that floats over other apps when no Maestro window is visible")
+                Text("The bar that floats when no Maestro window is visible. Each shape remembers where you drag it. The one inside Maestro's windows is always horizontal.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Notifications") {
                 Toggle("Notify when an instance finishes or needs you", isOn: $notifications)

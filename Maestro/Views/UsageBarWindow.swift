@@ -9,7 +9,11 @@ final class UsageBarController {
     private var panel: NSPanel?
     private var fitTimer: Timer?
     private var defaultsObserver: NSObjectProtocol?
-    private static let frameName = "UsageBar"
+    /// Each orientation keeps its own place on the screen.
+    private static func frameName(vertical: Bool) -> String { vertical ? "UsageBarVertical" : "UsageBar" }
+    private static var vertical: Bool { UserDefaults.standard.bool(forKey: "usageBarVertical") }
+    /// The orientation the panel is placed for.
+    private var placedVertical: Bool?
 
     /// On by default; remembered across launches.
     static var enabled: Bool {
@@ -99,22 +103,29 @@ final class UsageBarController {
         // Only report the ideal size (intrinsicContentSize); never let the hosting view resize the window.
         host.sizingOptions = [.intrinsicContentSize]
         p.contentView = host
-        let size = host.intrinsicContentSize
-        if !p.setFrameUsingName(Self.frameName), let screen = NSScreen.main {
-            // First time: centred at the top of the main screen, under the menu bar.
-            let v = screen.visibleFrame
-            p.setFrame(NSRect(x: v.midX - size.width / 2, y: v.maxY - size.height - 8,
+        place(p, size: host.intrinsicContentSize)
+        return p
+    }
+
+    /// Where the panel was last left in this orientation. First time: centred at the top of the screen under the menu
+    /// bar, or at its right edge when vertical.
+    private func place(_ p: NSPanel, size: CGSize) {
+        let vertical = Self.vertical, name = Self.frameName(vertical: vertical)
+        p.setFrameAutosaveName("")      // or the move below would be saved as the other orientation's place
+        if !p.setFrameUsingName(name), let v = (placedVertical == nil ? NSScreen.main : p.screen ?? NSScreen.main)?.visibleFrame {
+            p.setFrame(NSRect(x: vertical ? v.maxX - size.width - 8 : v.midX - size.width / 2, y: v.maxY - size.height - 8,
                               width: size.width, height: size.height), display: false)
         }
-        p.setFrameAutosaveName(Self.frameName)
-        return p
+        p.setFrameAutosaveName(name)
+        placedVertical = vertical
     }
 
     /// Resizes the panel to the content, keeping its top-left corner in place.
     func refit() {
-        guard let content = panel?.contentView else { return }
+        guard let panel, let content = panel.contentView else { return }
         content.invalidateIntrinsicContentSize()
         content.layoutSubtreeIfNeeded()
+        if placedVertical != Self.vertical { place(panel, size: content.intrinsicContentSize) }
         fit(content.intrinsicContentSize)
     }
 
@@ -122,7 +133,13 @@ final class UsageBarController {
         guard let panel, panel.isVisible, size.width > 1, size.height > 1 else { return }
         let screen = (panel.screen ?? NSScreen.main)?.visibleFrame
         let d = UserDefaults.standard
-        if let screen, size.width > screen.width - 16, !d.bool(forKey: "usageBarTwoRows"),
+        if Self.vertical {
+            if let screen, size.height > screen.height - 16, !d.bool(forKey: "usageBarTwoColumns"),
+               !d.bool(forKey: "usageBarColumnsChosen") {
+                d.set(true, forKey: "usageBarTwoColumns")   // taller than this screen
+                return
+            }
+        } else if let screen, size.width > screen.width - 16, !d.bool(forKey: "usageBarTwoRows"),
            !d.bool(forKey: "usageBarRowsChosen") {
             d.set(true, forKey: "usageBarTwoRows")   // too wide for this screen: the view re-lays out in two rows
             return
@@ -131,7 +148,9 @@ final class UsageBarController {
         guard abs(f.width - size.width) > 0.5 || abs(f.height - size.height) > 0.5 else { return }
         var x = f.minX
         if let screen { x = min(max(x, screen.minX), max(screen.minX, screen.maxX - size.width)) }
-        panel.setFrame(NSRect(x: x, y: f.maxY - size.height, width: size.width, height: size.height), display: true)
+        var y = f.maxY - size.height
+        if let screen { y = max(screen.minY, min(y, screen.maxY - size.height)) }
+        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
     }
 }
 
@@ -143,7 +162,7 @@ final class UsageBarPanel: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown where event.modifierFlags.contains(.control), .rightMouseDown:
-            if let view = contentView { NSMenu.popUpContextMenu(UsageBarMenu.shared.make(), with: event, for: view) }
+            if let view = contentView { NSMenu.popUpContextMenu(UsageBarMenu.shared.make(docked: false), with: event, for: view) }
         case .leftMouseDown:
             performDrag(with: event)
         default:
@@ -162,9 +181,9 @@ struct UsageBarMouse: NSViewRepresentable {
             default: nil
             }
         }
-        override func menu(for event: NSEvent) -> NSMenu? { UsageBarMenu.shared.make() }
+        override func menu(for event: NSEvent) -> NSMenu? { UsageBarMenu.shared.make(docked: true) }
         override func mouseDown(with event: NSEvent) {
-            if event.modifierFlags.contains(.control) { NSMenu.popUpContextMenu(UsageBarMenu.shared.make(), with: event, for: self) }
+            if event.modifierFlags.contains(.control) { NSMenu.popUpContextMenu(UsageBarMenu.shared.make(docked: true), with: event, for: self) }
             else { window?.performDrag(with: event) }
         }
     }
@@ -184,8 +203,9 @@ final class UsageBarMenu: NSObject {
         ("Computers", "usageBarShowComputers"),
     ]
 
-    func make() -> NSMenu {
+    func make(docked: Bool) -> NSMenu {
         let d = UserDefaults.standard
+        let vertical = !docked && d.bool(forKey: "usageBarVertical")
         let menu = NSMenu()
         menu.autoenablesItems = false
         for s in Self.sections {
@@ -197,10 +217,11 @@ final class UsageBarMenu: NSObject {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        let rows = NSMenuItem(title: "Two Rows", action: #selector(toggle(_:)), keyEquivalent: "")
+        let rows = NSMenuItem(title: vertical ? "Two Columns" : "Two Rows", action: #selector(toggle(_:)), keyEquivalent: "")
         rows.target = self
-        rows.representedObject = "usageBarTwoRows"
-        rows.state = d.bool(forKey: "usageBarTwoRows") ? .on : .off
+        let rowsKey = vertical ? "usageBarTwoColumns" : "usageBarTwoRows"
+        rows.representedObject = rowsKey
+        rows.state = d.bool(forKey: rowsKey) ? .on : .off
         menu.addItem(rows)
         let current = d.object(forKey: "usageBarOpacity") as? Double ?? 0.5
         let opacity = NSMenuItem(title: "Background Opacity", action: nil, keyEquivalent: "")
@@ -249,6 +270,7 @@ final class UsageBarMenu: NSObject {
         UserDefaults.standard.set(item.state != .on, forKey: key)
         // Your choice of rows wins over the automatic switch.
         if key == "usageBarTwoRows" { UserDefaults.standard.set(true, forKey: "usageBarRowsChosen") }
+        if key == "usageBarTwoColumns" { UserDefaults.standard.set(true, forKey: "usageBarColumnsChosen") }
     }
     @objc private func setOpacity(_ item: NSMenuItem) {
         if let v = item.representedObject as? Double { UserDefaults.standard.set(v, forKey: "usageBarOpacity") }
