@@ -499,9 +499,16 @@ private struct UsageBarTop: View {
             UsageBarShareList(title: "Model, last 7 days", items: shares.models, total: shares.total)
             UsageBarShareList(title: "Project, last 7 days", items: shares.projects, total: shares.total)
         }
-        .help("Share of the tokens used in the last 7 days "
-              + "on this Mac: \(Fmt.tokens(shares.total)) in all. "
-              + shares.models.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ") + "; "
-              + shares.projects.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ") + ".")
+        .help(Self.help(shares))
+    }
+
+    /// Built in steps: one long `+` chain took the type checker too long on slower machines (CI).
+    private static func help(_ shares: TopShares) -> String {
+        func list(_ items: [NamedValue]) -> String {
+            items.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ")
+        }
+        let total = Fmt.tokens(shares.total)
+        return "Share of the tokens used in the last 7 days on this Mac: \(total) in all. "
+            + "\(list(shares.models)); \(list(shares.projects))."
     }
 }

@@ -2,9 +2,10 @@
 # Needs Xcode 26 or later (SwiftTerm declares swift-tools-version 6.2).
 name: Tests
 
-# Started by hand only (Actions › Tests › Run workflow) until it passes on GitHub's runners: every failed run sends
-# the owner an email.
+# Main is switched back on once a run on the `ci` branch passes: every failed run sends the owner an email.
 on:
+  push:
+    branches: [ci]
   workflow_dispatch:
 
 permissions:

@@ -57,10 +57,13 @@ struct TranscriptScannerTests {
     private func t(_ hoursAgo: Double) -> Date { now.addingTimeInterval(-hoursAgo * 3600) }
 
     @Test func linesSplitAcrossChunksParse() async throws {
-        try write((0..<6).map { Self.assistant(id: "m\($0)", at: t(Double(6 - $0))) })
+        let times: [Date] = (0..<6).map { (i: Int) -> Date in t(Double(6 - i)) }
+        let lines: [String] = (0..<6).map { (i: Int) -> String in Self.assistant(id: "m\(i)", at: times[i]) }
+        try write(lines)
         let snap = await TranscriptScanner(root: dir, chunkSize: 37).scan(now: now)
         #expect(snap.records.count == 6)
-        #expect(snap.records.map(\.time) == (0..<6).map { t(Double(6 - $0)) })
+        let readTimes: [Date] = snap.records.map(\.time)
+        #expect(readTimes == times)
         #expect(snap.sessionTotals["s1"]?.messages == 6)
         #expect(snap.files == 1)
     }
