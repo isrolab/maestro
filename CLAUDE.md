@@ -101,7 +101,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   them all (a renamed Mac leaves no old file).
 
 - Usage bar: `Views/UsageBarWindow.swift` (controller, panel, right-click menu), `Views/UsageBar.swift` (the view),
-  `Views/UsageBarWidgets.swift` (pace bar, metric, share list, ring). The fit timer and the defaults observer run
+  `Views/UsageBarWidgets.swift` (pace bar, metric, share list, ring, `SessionEstimate`), `Views/UsageBarSlim.swift` (the
+  vertical bar's sections), `System/WindowCover.swift` (is a window of ours visible?). The fit timer and the defaults observer run
   only while the bar shows. An `NSPanel` (level `.statusBar`, all Spaces, full-screen auxiliary,
   never key). Sizing, learned the hard way (2026-12-22):
   - `sizingOptions = .preferredContentSize` makes SwiftUI and AppKit resize each other until the stack overflows.
@@ -128,10 +129,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `cacheDisplay`.
   Vertical floating bar (`usageBarVertical`, Settings › General): `Views/UsageBarSlim.swift`, design B of three shown to
   the user (2026-12-29, a wide column wasted space): 92 pt of content, main figure of each section, details in
-  tooltips, no Computers. A new section needs a slim form there too. The docked bar is always horizontal. `place` keeps one autosaved frame per orientation (the autosave
-  name is cleared before moving, or the move overwrites the other's). `usageBarTwoColumns` mirrors `usageBarTwoRows`.
+  tooltips, no Computers. A new section needs a slim form there too. The docked bar is always horizontal.
+  `place` keeps one autosaved frame per orientation (the autosave name is cleared before moving, or the move overwrites the other's). `usageBarTwoColumns` mirrors `usageBarTwoRows`.
   `fit` switches to two rows when one row is wider than the screen, unless the user picked a layout
-  (`usageBarRowsChosen`), and keeps the bar's left edge on screen.
+  (`usageBarRowsChosen`), and keeps the bar on screen; a vertical bar on the right half keeps its right edge.
 - "Claude stopped" (`AppModel.outage`, `Usage/ServiceStatus.swift`): blocking API errors (rate_limit,
   authentication_failed, oauth_org_not_allowed, account_on_hold, billing_error, server_error, cloud_credential_error;
   a payment past due came as `oauth_org_not_allowed` 403 on 2026-12-27) from the `StopFailure` hook (instant,
@@ -190,7 +191,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   keys by byte search. The pane command (`ClaudeInstance.startCommand`) writes a `MaestroClaudeExited` line with
   claude's exit code, then starts the shell with `env -u MAESTRO_*`; claude missing (127) or exiting before any hook
   shows a failure instead of "Starting". When that shell ends (`exit`), `InstanceState.processEnded` closes the pane
-  (not while quitting: `isShuttingDown`); a process that dies before claude exited leaves it, "Exited". A new session id is accepted only after its SessionStart (or if known), so
+  (not while quitting: `isShuttingDown`); a process that dies before claude exited leaves it, "Exited".
+  A new session id is accepted only after its SessionStart (or if known), so
   a nested claude's hooks can't switch the instance. Decisions live in `InstanceState.apply` (pure, tested). The app reads `hook_event_name`, `session_id` (must match
   `ClaudeInstance.isValidSessionID`), `tool_name`, `tool_input`, `message`, `notification_type`, and for StopFailure `error`,
   `error_details`, `last_assistant_message`.
@@ -242,7 +244,15 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Afterwards delete the folder and restart Maestro (the scanner keeps the fake records in memory). The
   `StopFailure` hook path is not exercised yet (no real failure in a Maestro instance).
 
+- Installed app, 2026-12-29, the user confirming: `exit` in the shell after claude closes the pane; the window moves
+  again since `.fullSizeContentView` is left alone. Measured from outside with `CGWindowListCopyWindowInfo` (owner,
+  layer 25 = floating bar, bounds) and a throwaway cover window: half covered → no floating bar, fully covered → shown,
+  uncovered → gone; vertical bar 112 pt wide against the right edge. Don't filter that list by app name: a third
+  app covering Maestro was missed that way.
+
 ## Not yet verified with real use
+The horizontal ⇄ vertical round trip keeping both places, the slim bar's tooltips, the floating bar after minimising or
+⌘H, Close Project's dialog and relaunch, instances resumed into the launch window.
 Permission prompts answered from Maestro ("Always allow…"), the Activity timeline with real instances,
 the pane-header context gauge / lines, layout presets across 3 screens.
 Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with git on a test repo, not in the panel.
@@ -266,6 +276,8 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   user's Maestro first (the script refuses otherwise) and relaunch it afterwards. Transcript records must be compact
   JSON: the scanner matches `"type":"assistant"` byte for byte.
 - Snapshot mode draws the sidebar with `.inset` (the `.sidebar` style's vibrancy can't be captured).
+- The guide's screenshots predate 2026-12-29 (old + button, no docked bar, old project list, no vertical bar, Settings
+  without "Usage bar"): retake them with the demo when the user agrees to quit Maestro.
 - Guide: `docs/guide/guide.html` + `img/`; `docs/guide/render.sh` inlines the images (headless Chrome printed before
   file images loaded) and prints `docs/Maestro-User-Guide.pdf` with a throwaway Chrome profile (`CHROME=` overrides
   the browser path; it fails when the PDF wasn't rewritten).

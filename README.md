@@ -48,6 +48,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
   sidebars under "Not in a window", with a button to bring them into the current window (a dashboard window
   lists its own instances under "This window").
 - Quitting asks first; the conversations are resumed next launch (`claude --resume`), unless you turn that off in Settings.
+  With nothing to resume, Maestro opens on the project list, not on your last project.
 - The sidebar footer warns when RAM is nearly full or the machine is overloaded (1-minute load above 1.5 × cores)
   before you add more instances. The Activity panel shows each instance's CPU and RAM; the usage bar the Mac's.
 - ⌘O opens a project in the window; ⇧⌘W closes it (and the window's terminals, after asking); ⌘+ / ⌘− change the terminal text size.
@@ -95,11 +96,14 @@ is repeated in the main window: the window is for the work, the bar for the figu
 - Sessions: the 15 latest (all Claude Code sessions), with model, tool calls and tokens, plus files, commits and
   lines for the ones that ran in Maestro (right-click: resume in a new instance, copy the session ID).
 
-**Usage bar (always on top)**
-- The floating bar can be horizontal or vertical (Settings › General › Usage bar); each shape remembers its place.
-- While a Maestro window is visible on any screen, focused or not, the bar is fixed across the top of it; when none is (covered, minimised, hidden, on another Space or closed), it floats above every window.
-- A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps, so your usage
-  stays in sight wherever you work:
+**Usage bar (always in sight)**
+- While a Maestro window is visible on any screen, focused or not, the bar is fixed across the top of it (one row or
+  two, depending on the width; drag it to move the window). When none is visible (covered, minimised, hidden, on
+  another Space or closed), it floats: a half-transparent bar above every app, on every Space and over full-screen apps.
+- The floating bar is horizontal or vertical (Settings › General › Usage bar). Vertical is a slim strip, 112 pt wide,
+  with each section's main figure; the rest is in its tooltips, and the computer's name is left out. Each shape
+  remembers where you drag it.
+- What it shows:
   - **Claude stopped**, in red and first, when Claude Code gets an error instead of an answer that stops every
     request (payment or plan problem, account on hold, signed out, usage limit reached, Claude's servers not
     answering), in any session on this Mac, with since when; then **Claude works again** in green for 2 minutes
@@ -123,14 +127,15 @@ is repeated in the main window: the window is for the work, the bar for the figu
     from this Mac's transcripts.
 - Projects are grouped by the folder you started Claude in: work in `acme-shop/web/services/api` counts for acme-shop.
   Only this Mac's transcripts are read, so projects you work on on another Mac don't appear.
-- Window ▸ Show or Hide Usage Bar (⌥⌘U). On by default; it stays even when every Maestro window is closed
-  (Maestro itself must be running). Drag it anywhere; it never takes focus. Right-click (or Control-click):
-  choose sections (the session and the week separately), one or two rows, background opacity, hide. When one row is wider than the screen, the bar
-  switches to two rows until you pick a layout yourself.
+- Window ▸ Show or Hide Usage Bar (⌥⌘U). On by default, for both the fixed and the floating bar; the floating
+  one stays when every Maestro window is closed (Maestro itself must be running) and never takes focus. Right-click
+  (or Control-click): choose sections (the session and the week separately), one or two rows (columns when vertical),
+  background opacity, hide. A floating bar too wide (or too tall) for the screen switches to two rows (or columns)
+  until you pick a layout yourself.
 
 **Settings (⌘,)**: three tabs.
-- **General**: floating usage bar horizontal or vertical, terminal text size, extra `claude` arguments for every new instance, resume instances at the next launch,
-  notifications.
+- **General**: terminal text size, extra `claude` arguments for every new instance, resume instances at the next
+  launch, floating usage bar horizontal or vertical, notifications.
 - "Track plan usage from all my Claude Code sessions": also reads plan usage from Claude Code sessions outside
   Maestro, by pointing the `statusLine` in `~/.claude/settings.json` to Maestro's script (a backup,
   `settings.json.maestro-backup`, is written first; your own status line still runs). Turning it off restores yours.

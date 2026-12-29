@@ -1,10 +1,10 @@
 import SwiftUI
 import AppKit
 
-/// A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps:
+/// The usage bar, docked across the top of Maestro's windows (`docked`), or floating above every app, on every Space and
+/// over full-screen apps, when none of them is visible (horizontal, or vertical: UsageBarSlim.swift):
 /// plan usage (5-hour session and week, pace, live reset countdowns, share per day), Claude worked / waited,
 /// token totals, the top models and projects of the last 7 days, CPU / RAM / disk, and which computers the figures cover; one or two rows.
-/// While a Maestro window is visible on any screen it is docked across the top of that window instead (`docked`).
 /// The figures the rest of the main window doesn't repeat. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
 /// sections, rows and opacity.
 ///

@@ -163,7 +163,7 @@
   <figure><img src="img/empty.jpg" alt=""><figcaption>A window with a project and no instance yet.</figcaption></figure>
   <div>
     <ol class="flow">
-      <li>Open Maestro. Yesterday's instances come back in their conversations (unless you turned that off in Settings).</li>
+      <li>Open Maestro. Yesterday's instances come back in their conversations (unless you turned that off in Settings). With none to resume, you get the project list.</li>
       <li>In a new window, pick the project: <b>Open Project…</b> (<kbd>⌘O</kbd>) or a recent one.</li>
       <li>Click <b>Start 4</b>: four Claude instances open in <code>~/Code/acme-shop</code>.</li>
       <li>Give each one a task, in its terminal: "Add a discount code field to the checkout page", "Totals like 19.999 show as 20.00…", "Move the tax logic out of cartTotal".</li>
@@ -369,7 +369,7 @@
   <tr><td>Computers</td><td class="wrap">Which computers the figures cover: plan % is your account's (every computer and claude.ai); tokens are this Mac's.</td></tr>
 </table>
 <h4>Right-click menu</h4>
-<p>Tick the sections to show (Account, This Session, This Week, Share per Day, Claude Worked / Waited, Tokens, Top Models and Projects, CPU, RAM and Disk, Computers); <b>Two Rows</b> (<b>Two Columns</b> on the vertical bar); <b>Background Opacity</b>; <b>Account</b> (Billing and Subscription, Usage Limits on claude.ai, and Account Details, Sign Out, Switch Account…, which opens Settings › Account); <b>Open Maestro</b>; <b>Hide Usage Bar</b>. When one row is wider than the screen, the bar switches to two rows by itself, until you choose a layout.</p>
+<p>Tick the sections to show (Account, This Session, This Week, Share per Day, Claude Worked / Waited, Tokens, Top Models and Projects, CPU, RAM and Disk, Computers); <b>Two Rows</b> (<b>Two Columns</b> on the vertical bar); <b>Background Opacity</b>; <b>Account</b> (Billing and Subscription, Usage Limits on claude.ai, and Account Details, Sign Out, Switch Account…, which opens Settings › Account); <b>Open Maestro</b>; <b>Hide Usage Bar</b>. When the floating bar is wider than the screen (or taller, when vertical), it switches to two rows (or columns) by itself, until you choose a layout. The bar inside a window has the same menu; dragging it moves the window.</p>
 
 <!-- ============================== 10 ============================== -->
 <h2><span class="num">10</span>Settings <span class="muted" style="font-size:11pt">(<kbd>⌘,</kbd>)</span></h2>
@@ -401,6 +401,7 @@
       <li><b>Text size</b> of the terminals (also <kbd>⌘+</kbd> <kbd>⌘−</kbd>).</li>
       <li><b>Extra claude arguments</b> for every new instance, e.g. <code>--model opus --permission-mode acceptEdits</code>.</li>
       <li><b>Resume running instances when the app opens again.</b></li>
+      <li><b>Floating bar</b>: Horizontal or Vertical, the shape of the usage bar when no Maestro window is visible (section 9).</li>
       <li><b>Notify when an instance finishes or needs you.</b></li>
       <li><b>Track plan usage from all my Claude Code sessions</b>: also reads plan usage from Claude Code sessions outside Maestro (in Terminal, VS Code…). It points the <code>statusLine</code> in <code>~/.claude/settings.json</code> to Maestro's script, after a backup; your own status line keeps running. Turning it off restores yours.</li>
     </ul>
