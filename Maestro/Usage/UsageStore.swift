@@ -46,9 +46,12 @@ struct APIErrorRecord: Sendable, Identifiable {
     var project: String
     var kind: String
     var text: String
-    /// You hit a plan limit (as opposed to a server or network error).
+    /// You hit a plan limit (as opposed to a server or network error). Claude Code's error type says so; only
+    /// an untyped error ("error", "unknown") falls back to the message text.
     var isLimit: Bool {
-        let t = (kind + " " + text).lowercased()
+        if kind == "rate_limit" { return true }
+        guard kind == "error" || kind == "unknown" else { return false }
+        let t = text.lowercased()
         return t.contains("limit") && !t.contains("time limit")
     }
 }
@@ -107,15 +110,20 @@ final class UsageStore {
     private(set) var version = 0
     /// The latest scan, even one that found nothing new.
     @ObservationIgnored private(set) var lastScan: Date?
-    @ObservationIgnored private let scanner = TranscriptScanner()
+    @ObservationIgnored private let scanner: TranscriptScanner
     @ObservationIgnored var statsCache: [String: UsageStats] = [:]
     @ObservationIgnored var topSharesCache: (key: String, value: TopShares)?
     @ObservationIgnored private var timer: Timer?
 
+    /// `scanner`: a scanner of another folder in tests.
+    init(scanner: TranscriptScanner = TranscriptScanner()) {
+        self.scanner = scanner
+    }
+
     func start() {
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
-            MainActor.assumeIsolated { AppModel.shared.usage.refresh() }
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
         }
     }
 
@@ -124,18 +132,22 @@ final class UsageStore {
     func refresh() {
         // One scan at a time: a slow scan must not queue more behind it every 5 s.
         guard !scanning else { return }
+        Task { await scanNow() }
+    }
+
+    /// One scan, awaited (tests; `refresh` runs it in the background).
+    func scanNow(now: Date = Date()) async {
+        guard !scanning else { return }
         scanning = true
         isIndexing = lastScan == nil
-        Task {
-            let snap = await scanner.scan()
-            self.scanning = false
-            self.lastScan = snap.lastScan
-            if self.isIndexing { self.isIndexing = false }
-            // Only when something was read: `version` keys the stats cache and re-renders every usage view.
-            if snap.changed || snap.files != self.snapshot.files {
-                self.snapshot = snap
-                self.version += 1
-            }
+        let snap = await scanner.scan(now: now)
+        scanning = false
+        lastScan = snap.lastScan
+        if isIndexing { isIndexing = false }
+        // Only when something was read: `version` keys the stats cache and re-renders every usage view.
+        if snap.changed || snap.files != snapshot.files {
+            snapshot = snap
+            version += 1
         }
     }
 
@@ -224,10 +236,21 @@ final class UsageStore {
 /// Background parser on its own serial queue. Keeps file offsets so later scans only read new lines.
 final class TranscriptScanner: @unchecked Sendable {
     private let queue = DispatchQueue(label: "maestro.transcripts", qos: .utility)
+    /// The folder scanned; nil = Claude Code's projects folder (`AppPaths.claudeProjects`, read at each scan).
+    private let root: URL?
+    /// Size of the pieces a transcript is read in: a long first scan never holds a whole big file in memory.
+    let chunkSize: Int
+    static let defaultChunkSize = 8 * 1024 * 1024
 
-    func scan() async -> UsageSnapshot {
+    init(root: URL? = nil, chunkSize: Int = TranscriptScanner.defaultChunkSize) {
+        self.root = root
+        self.chunkSize = max(1, chunkSize)
+    }
+
+    /// `now`: the time the 35-day pruning counts from.
+    func scan(now: Date = Date()) async -> UsageSnapshot {
         await withCheckedContinuation { cont in
-            queue.async { cont.resume(returning: self.scanSync()) }
+            queue.async { cont.resume(returning: self.scanSync(now: now)) }
         }
     }
 
@@ -259,10 +282,10 @@ final class TranscriptScanner: @unchecked Sendable {
         return f
     }()
 
-    private func scanSync() -> UsageSnapshot {
+    private func scanSync(now: Date) -> UsageSnapshot {
         let fm = FileManager.default
         var files: [URL] = []
-        if let e = fm.enumerator(at: AppPaths.claudeProjects, includingPropertiesForKeys: [.fileSizeKey]) {
+        if let e = fm.enumerator(at: root ?? AppPaths.claudeProjects, includingPropertiesForKeys: [.fileSizeKey]) {
             for case let url as URL in e where url.pathExtension == "jsonl" { files.append(url) }
         }
         fileCount = files.count
@@ -279,7 +302,7 @@ final class TranscriptScanner: @unchecked Sendable {
             }
         }
         if changed {
-            pruneIfDue()
+            pruneIfDue(now: now)
             rebuildSessions()
             sorted = records.sorted { $0.time < $1.time }
             turns.sort { $0.time < $1.time }
@@ -290,11 +313,8 @@ final class TranscriptScanner: @unchecked Sendable {
         }
         return UsageSnapshot(records: sorted, sessionTotals: sessionTotals, tools: tools, sessions: sessions,
                              turns: turns, compactions: compactions, errors: errors, lastReply: lastReply,
-                             files: fileCount, lastScan: Date(), changed: changed)
+                             files: fileCount, lastScan: now, changed: changed)
     }
-
-    /// Size of the pieces a transcript is read in: a long first scan never holds a whole big file in memory.
-    static let chunkSize = 8 * 1024 * 1024
 
     /// Reads complete lines in [from, to), in chunks; returns bytes consumed (nil when the file can't be opened).
     private func read(_ url: URL, from: UInt64, to: UInt64) -> UInt64? {
@@ -303,7 +323,7 @@ final class TranscriptScanner: @unchecked Sendable {
         var pos = from
         var carry = Data()          // a line cut by the end of the previous chunk
         while pos < to {
-            let want = Int(min(UInt64(Self.chunkSize), to - pos))
+            let want = Int(min(UInt64(chunkSize), to - pos))
             guard (try? h.seek(toOffset: pos)) != nil,
                   let chunk = try? h.read(upToCount: want), !chunk.isEmpty else { break }
             pos += UInt64(chunk.count)
@@ -418,7 +438,7 @@ final class TranscriptScanner: @unchecked Sendable {
     static let keepDays = 35.0
     private var lastPrune = Date.distantPast
 
-    private func pruneIfDue(now: Date = Date()) {
+    private func pruneIfDue(now: Date) {
         guard now.timeIntervalSince(lastPrune) > 3600 else { return }
         lastPrune = now
         let cutoff = now.addingTimeInterval(-Self.keepDays * 86400)
