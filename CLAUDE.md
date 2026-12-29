@@ -130,7 +130,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Toolbar: an item gets the width it asks for and the buttons go into the » menu when that is too much; `.principal`
   and the window title each take ~100 pt more. So the project's name is in the folder button (`NoToolbarTitle`), and
   `ToolbarFiller`, an empty `.navigation` item, keeps the other buttons on the right; `freeWidth` computes its exact width:
-  **changing the toolbar's buttons means changing its numbers** (`labelsWidth` is for Icon and Text, seen by
+  **changing the toolbar's buttons means changing its numbers** (measure in a replica: frames of the
+  `ToolbarItemViewer` views, and `visibleItems` must count every item, with Icon and Text too; `labelsWidth` is for Icon and Text, seen by
   `ToolbarLabels`). macOS 26+ joins neighbouring plain buttons in one capsule: a `ControlGroup` separates them
   (`ToolbarSpacer` did neither). A `Label` in a toolbar shows
   only its icon. Leave `.fullSizeContentView` alone: removing it shipped with a report that windows couldn't be moved.
@@ -277,7 +278,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   panels' edges; the usage row's right-click menu and tooltips.
 
 ## Not yet verified with real use
-The ✕ and Close All (their rules are unit-tested, the toolbar was rendered in a replica).
+The ✕ and Close All, installed on 2026-12-29 (their rules are unit-tested, the toolbar was rendered in a replica).
 Dragging the window by the usage bar's row, its "+N", and the row in narrower windows (only rendered hidden, with a replica of the buttons, macOS 27).
 "N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
