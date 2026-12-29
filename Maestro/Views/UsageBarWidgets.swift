@@ -50,8 +50,8 @@ struct UsageBarPace: View {
     var title = "Usage"
 
     /// A gauge's width: 170, or just what its note needs when the bar is tight.
-    static func gaugeWidth(_ note: String, dense: Bool) -> CGFloat {
-        guard dense else { return 170 }
+    static func gaugeWidth(_ note: String, dense: Bool, scale: CGFloat = 1) -> CGFloat {
+        guard dense else { return 170 * scale }
         return max(120, (note as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 9)]).width.rounded(.up) + 1)
     }
 
@@ -77,7 +77,24 @@ struct UsageBarPace: View {
 /// The small lines under the figures: caption2, or a thinner 9 pt when the bar is tight.
 struct UsageBarDetailFont: ViewModifier {
     @Environment(\.usageBarDense) private var dense
-    func body(content: Content) -> some View { content.font(dense ? .system(size: 9) : .caption2) }
+    @Environment(\.usageBarScale) private var scale
+    func body(content: Content) -> some View { content.font(dense ? .system(size: 9) : .system(size: 10 * scale, weight: .medium)) }
+}
+
+/// A size in points, multiplied by the bar's scale.
+struct UsageBarFont: ViewModifier {
+    let size: CGFloat, weight: Font.Weight, mono: Bool
+    @Environment(\.usageBarScale) private var scale
+    func body(content: Content) -> some View {
+        let font = Font.system(size: size * scale, weight: weight)
+        content.font(mono ? font.monospacedDigit() : font)
+    }
+}
+
+extension View {
+    func barFont(_ size: CGFloat, _ weight: Font.Weight = .regular, mono: Bool = false) -> some View {
+        modifier(UsageBarFont(size: size, weight: weight, mono: mono))
+    }
 }
 
 struct UsageBarMetric: View {
@@ -88,10 +105,10 @@ struct UsageBarMetric: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption).foregroundStyle(.foreground.opacity(0.75))
-            Text(value).font(.system(size: 15, weight: .semibold).monospacedDigit())
+            Text(title).barFont(10).foregroundStyle(.foreground.opacity(0.75))
+            Text(value).barFont(15, .semibold, mono: true)
                 .foregroundStyle(alert ? AnyShapeStyle(.red) : AnyShapeStyle(.foreground))
-            Text(detail).font(.caption2.monospacedDigit()).foregroundStyle(.foreground.opacity(0.7))
+            Text(detail).barFont(10, .medium, mono: true).foregroundStyle(.foreground.opacity(0.7))
         }
         .fixedSize()
     }
@@ -105,16 +122,16 @@ struct UsageBarShareList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption).foregroundStyle(.foreground.opacity(0.75))
+            Text(title).barFont(10).foregroundStyle(.foreground.opacity(0.75))
             if let first = items.first {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(first.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(usageShare(first.value, of: total)).font(.caption.monospacedDigit()).foregroundStyle(.foreground.opacity(0.7))
+                    Text(first.name).barFont(13, .semibold).lineLimit(1)
+                    Text(usageShare(first.value, of: total)).barFont(10, mono: true).foregroundStyle(.foreground.opacity(0.7))
                 }
                 Text(items.dropFirst().prefix(2).map { "\($0.name) \(usageShare($0.value, of: total))" }.joined(separator: " · "))
                     .modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7)).lineLimit(1)
             } else {
-                Text("—").font(.system(size: 13, weight: .semibold))
+                Text("—").barFont(13, .semibold)
                 Text("no tokens yet").modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7))
             }
         }
@@ -128,20 +145,21 @@ struct UsageBarRing: View {
     var label: String
     var size: CGFloat = 32
     @Environment(\.usageBarDense) private var dense
+    @Environment(\.usageBarScale) private var scale
 
     var body: some View {
         let tint = UsageLevel(fraction: fraction).color(normal: .green)
         VStack(spacing: 1) {
             ZStack {
-                Circle().stroke(.primary.opacity(0.18), lineWidth: 3.5)
+                Circle().stroke(.primary.opacity(0.18), lineWidth: 3.5 * scale)
                 Circle().trim(from: 0, to: min(1, max(0.01, fraction)))
-                    .stroke(tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 3.5 * scale, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text("\(Int((fraction * 100).rounded()))%")
-                    .font(.system(size: size * 0.3, weight: .semibold).monospacedDigit())
+                    .barFont(size * 0.3, .semibold, mono: true)
             }
-            .frame(width: size, height: size)
-            Text(label).font(.system(size: dense ? 8.5 : 9)).foregroundStyle(.primary.opacity(0.75))
+            .frame(width: size * scale, height: size * scale)
+            Text(label).barFont(dense ? 8.5 : 9).foregroundStyle(.primary.opacity(0.75))
         }
         .fixedSize()
         .accessibilityElement(children: .ignore)

@@ -39,10 +39,11 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
-- One top bar: the usage figures are in the toolbar of Maestro's windows, between the project button (which now holds the
-  project's name) and the other buttons, so the terminals get the room of a second row. Wide windows show more detail,
-  narrow ones put what doesn't fit behind "+N". The bar floats above every other app only when no Maestro window is
-  visible on any screen (covered, minimised, hidden, on another Space or closed). Dragging it moves the window.
+- The usage figures are part of Maestro's windows: a row of their own under the toolbar, across the whole window, with
+  bigger text than the floating bar's and room around it, and everything the floating bar says. A narrower window gets
+  smaller text, then short forms, then "+N" for what doesn't fit. The bar floats above every other app only when no
+  Maestro window is visible on any screen (covered, minimised, hidden, on another Space or closed). Dragging it moves the
+  window. The project's name is in the toolbar's folder button.
 - Maestro and new windows open on the project list instead of loading your last project. Terminals that resume still
   come back with their project, now in the window that opens instead of under "Not in a window".
 - The project list is one centred column (Open Project…, then recent projects); the side panel hides until a project
@@ -52,9 +53,7 @@
   gone: it repeated the pane headers. What only it did is in the toolbar when needed: "2 hidden" (a menu to bring back
   terminals no window shows) and "Mac busy" (overload; opens Activity, with each instance's CPU and RAM).
 - Code panel: a read-only files explorer on top, above everything about git, instead of "All files" folded at the bottom.
-- Usage bar in the toolbar: everything the floating bar says when the window has room (price and login date, % of the week
-  gone, reset date, cores, GB…), instead of the short form.
-- One text scale for the whole window, the top bar's: smaller, lighter text in the Activity and Code panels and in the
+- One text scale for the panels and terminals: smaller, lighter text in the Activity and Code panels and in the
   terminals' title bars. Terminals start at 10 pt instead of 13 (⌘+ / ⌘−, or Settings › General; a size you chose stays).
 - Activity is closed at each launch, and always opens on "All projects" (now the first tab).
 - Activity: the charts come first; running instances, forecast, timeline and lines changed are now just above permission

@@ -23,7 +23,7 @@ final class UsageBarController {
     }
 
     /// Floating only when you can't see Maestro: while any of its windows shows on a screen, focused or not, the
-    /// toolbar has the figures (UsageBarCompact).
+    /// figures are in it (UsageBarStrip).
     nonisolated static func shouldFloat(enabled: Bool, windowVisible: Bool) -> Bool { enabled && !windowVisible }
 
     /// Shows or hides the floating bar. Called when a window is covered or uncovered, and by the app's 0.5 s tick for
@@ -52,7 +52,7 @@ final class UsageBarController {
         // First shown by the next tick: the window is up by then, so the floating bar doesn't flash at launch.
     }
 
-    /// Both bars: the toolbar's one follows the same default.
+    /// Both bars: the one in the windows follows the same default.
     func toggle() {
         Self.enabled.toggle()
         update()
@@ -182,7 +182,7 @@ final class UsageBarPanel: NSPanel {
     }
 }
 
-/// The toolbar bar's mouse: a drag moves the window and a right-click opens the menu, as on the floating bar. Hovering
+/// The mouse on the bar in Maestro's windows (and on the toolbar's free space): a drag moves the window and a right-click opens the menu, as on the floating bar. Hovering
 /// still reaches the figures below (their tooltips).
 struct UsageBarMouse: NSViewRepresentable {
     var hasMenu = true
@@ -217,7 +217,7 @@ final class UsageBarMenu: NSObject {
         ("Computers", "usageBarShowComputers"),
     ]
 
-    /// `docked`: for the bar in a window's toolbar.
+    /// `docked`: for the bar in a window.
     func make(docked: Bool) -> NSMenu {
         let d = UserDefaults.standard
         let vertical = !docked && d.bool(forKey: "usageBarVertical")
@@ -268,7 +268,7 @@ final class UsageBarMenu: NSObject {
         return menu
     }
 
-    /// Rows or columns and opacity: the toolbar's bar has neither.
+    /// Rows or columns and opacity: the bar in the windows has neither.
     private func addFloatingOptions(to menu: NSMenu, vertical: Bool) {
         let d = UserDefaults.standard
         let rows = NSMenuItem(title: vertical ? "Two Columns" : "Two Rows", action: #selector(toggle(_:)), keyEquivalent: "")

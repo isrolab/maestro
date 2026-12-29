@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 /// The usage bar floating above every app, on every Space and over full-screen apps, while no Maestro window is visible
-/// (horizontal, or vertical: UsageBarSlim.swift). Maestro's windows have it in their toolbar (UsageBarCompact.swift):
+/// (horizontal, or vertical: UsageBarSlim.swift). Maestro's windows have it in a row under the toolbar (UsageBarCompact.swift):
 /// plan usage (5-hour session and week, pace, live reset countdowns, share per day), Claude worked / waited,
 /// token totals, the top models and projects of the last 7 days, CPU / RAM / disk, and which computers the figures cover; one or two rows.
 /// The figures the rest of the main window doesn't repeat. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
@@ -26,7 +26,7 @@ struct UsageBarView: View {
     @AppStorage("usageBarVertical") private var vertical = false
     @AppStorage("usageBarTwoColumns") private var twoColumns = false
 
-    /// The whole bar in a popover of the toolbar's compact one, instead of floating.
+    /// The whole bar in a popover of the window's compact one, instead of floating.
     var expanded = false
 
     var body: some View {
@@ -172,11 +172,13 @@ extension Color {
 }
 
 extension EnvironmentValues {
-    /// The full sections with less room around and inside them (the toolbar, when it has to be tighter).
+    /// The full sections with less room around and inside them (a narrower window).
     @Entry var usageBarDense = false
+    /// How much bigger than the floating bar the full sections are drawn (the row in Maestro's windows).
+    @Entry var usageBarScale: CGFloat = 1
 }
 
-// The sections use `.foreground`: white in the floating bar, the window's text colour in the toolbar.
+// The sections use `.foreground`: white in the floating bar, the window's text colour in its row.
 
 // MARK: Claude stopped / works again
 
@@ -186,10 +188,10 @@ private struct UsageBarOutage: View {
     var body: some View {
         if let o = model.outage {
             HStack(alignment: .center, spacing: 8) {
-                Image(systemName: "exclamationmark.octagon.fill").font(.system(size: 20)).foregroundStyle(.red)
+                Image(systemName: "exclamationmark.octagon.fill").barFont(20).foregroundStyle(.red)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Claude stopped").font(.caption).foregroundStyle(.foreground.opacity(0.75))
-                    Text(o.headline).font(.system(size: 15, weight: .semibold))
+                    Text("Claude stopped").barFont(10).foregroundStyle(.foreground.opacity(0.75))
+                    Text(o.headline).barFont(15, .semibold)
                     Text("since \(o.since.formatted(date: .omitted, time: .shortened)) · " + Fmt.since(o.lastFailure))
                         .modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7))
                 }
@@ -210,9 +212,9 @@ private struct UsageBarRecovered: View {
     var body: some View {
         if let r = model.outageRecovered {
             HStack(alignment: .center, spacing: 8) {
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(.green)
+                Image(systemName: "checkmark.circle.fill").barFont(20).foregroundStyle(.green)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Claude works again").font(.system(size: 15, weight: .semibold))
+                    Text("Claude works again").barFont(15, .semibold)
                     Text("stopped \(Fmt.duration(r.at.timeIntervalSince(r.since))): \(r.headline.lowercased())")
                         .modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7))
                 }
@@ -231,13 +233,14 @@ private struct UsageBarRecovered: View {
 private struct UsageBarSession: View {
     let now: Date
     @Environment(\.usageBarDense) private var dense
+    @Environment(\.usageBarScale) private var scale
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let plan = model.plan
         let _ = model.usage.version
         let est = SessionEstimate(model.usage, now: now)
-        HStack(alignment: .center, spacing: dense ? 8 : 16) {
+        HStack(alignment: .center, spacing: dense ? 8 : 16 * scale) {
             sessionGauge(plan.session, estimate: est)
             sessionCountdown(plan.session, estimate: est)
         }
@@ -271,18 +274,18 @@ private struct UsageBarSession: View {
             note = "starts with your next message"
             help = "No Claude Code activity in the last 5 hours: a new session window starts with your next message."
         }
-        return VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: scale > 1 ? 5 : 3) {
             HStack(alignment: .firstTextBaseline) {
-                Text("This session").font(.caption).foregroundStyle(.foreground.opacity(0.75))
+                Text("This session").barFont(10).foregroundStyle(.foreground.opacity(0.75))
                 Spacer(minLength: 8)
-                Text(value).font(.system(size: 15, weight: .semibold).monospacedDigit())
+                Text(value).barFont(15, .semibold, mono: true)
             }
             UsageBarPace(used: fill, marker: marker, tint: live != nil ? Color.usageTint(live!.usedPercent) : Color.teal,
                          showMarker: live != nil, title: "This session")
-                .frame(height: 6)
+                .frame(height: 6 * scale)
             Text(note).modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7)).fixedSize()
         }
-        .frame(width: UsageBarPace.gaugeWidth(note, dense: dense), alignment: .leading)
+        .frame(width: UsageBarPace.gaugeWidth(note, dense: dense, scale: scale), alignment: .leading)
         .help(help)
     }
 
@@ -290,10 +293,10 @@ private struct UsageBarSession: View {
         let live = s.flatMap { $0.hasReset ? nil : $0 }
         let end = live?.resetsAt ?? e?.end
         return VStack(alignment: .leading, spacing: 1) {
-            Text("Session reset in").font(.caption).foregroundStyle(.foreground.opacity(0.75))
+            Text("Session reset in").barFont(10).foregroundStyle(.foreground.opacity(0.75))
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 Text(end.map { (live == nil ? "≈" : "") + Fmt.hoursCountdown($0.timeIntervalSince(ctx.date)) } ?? "—")
-                    .font(.system(size: dense ? 17 : 20, weight: .semibold).monospacedDigit())
+                    .barFont(dense ? 17 : 20, .semibold, mono: true)
             }
             Text(live != nil ? live!.resetsAt.formatted(.dateTime.weekday(.abbreviated).hour().minute())
                  : e.map { "estimated · ends \($0.end.formatted(date: .omitted, time: .shortened))" }
@@ -312,11 +315,12 @@ private struct UsageBarWeek: View {
     @Environment(AppModel.self) private var model
     @AppStorage("usageBarShowDays") private var showDays = true
     @Environment(\.usageBarDense) private var dense
+    @Environment(\.usageBarScale) private var scale
 
     var body: some View {
         let plan = model.plan
         let _ = model.usage.version
-        HStack(alignment: .center, spacing: dense ? 8 : 16) {
+        HStack(alignment: .center, spacing: dense ? 8 : 16 * scale) {
             if let week = plan.week, !week.hasReset {
                 weekGauge(week)
                 countdown(week)
@@ -325,8 +329,8 @@ private struct UsageBarWeek: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("This week").font(.caption).foregroundStyle(.foreground.opacity(0.75))
-                    Text("—").font(.system(size: 15, weight: .semibold))
+                    Text("This week").barFont(10).foregroundStyle(.foreground.opacity(0.75))
+                    Text("—").barFont(15, .semibold)
                     Text("shows after a Claude Code reply").modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7))
                 }
             }
@@ -337,27 +341,27 @@ private struct UsageBarWeek: View {
     private func weekGauge(_ w: LimitWindow) -> some View {
         let elapsed = w.elapsedFraction * 100
         let note = "\(w.pace) · \(Int(elapsed))% of week gone"
-        return VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: scale > 1 ? 5 : 3) {
             HStack(alignment: .firstTextBaseline) {
-                Text("This week").font(.caption).foregroundStyle(.foreground.opacity(0.75))
+                Text("This week").barFont(10).foregroundStyle(.foreground.opacity(0.75))
                 Spacer(minLength: 8)
-                Text("\(Int(w.usedPercent.rounded()))%").font(.system(size: 15, weight: .semibold).monospacedDigit())
+                Text("\(Int(w.usedPercent.rounded()))%").barFont(15, .semibold, mono: true)
             }
             UsageBarPace(used: w.usedPercent / 100, marker: w.elapsedFraction, tint: .usageTint(w.usedPercent), title: "This week")
-                .frame(height: 6)
+                .frame(height: 6 * scale)
             Text(note).modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7)).fixedSize()
         }
-        .frame(width: UsageBarPace.gaugeWidth(note, dense: dense), alignment: .leading)
+        .frame(width: UsageBarPace.gaugeWidth(note, dense: dense, scale: scale), alignment: .leading)
         .help("Blue: \(Int(w.usedPercent))% of your weekly limit used. Tick: \(Int(elapsed))% of the 7-day window has passed. "
               + "Fill left of the tick = under pace (you'd finish the week below 100%); past it = ahead of pace.")
     }
 
     private func countdown(_ w: LimitWindow) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text("Weekly reset in").font(.caption).foregroundStyle(.foreground.opacity(0.75))
+            Text("Weekly reset in").barFont(10).foregroundStyle(.foreground.opacity(0.75))
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 Text(Fmt.hoursCountdown(w.resetsAt.timeIntervalSince(ctx.date)))
-                    .font(.system(size: dense ? 17 : 20, weight: .semibold).monospacedDigit())
+                    .barFont(dense ? 17 : 20, .semibold, mono: true)
             }
             Text(w.resetsAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
                 .modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7))
@@ -372,35 +376,35 @@ private struct UsageBarWeek: View {
         let all = week.calendarDays
         let maxP = max(5, f.days.compactMap(\.percent).max() ?? 0)
         let today = cal.startOfDay(for: Date())
-        return HStack(alignment: .bottom, spacing: dense ? 1 : 3) {
+        return HStack(alignment: .bottom, spacing: dense ? 1 : 3 * scale) {
             ForEach(all, id: \.self) { d in
                 let share = known[d]
                 let p = share?.percent ?? 0
                 let isToday = d == today
                 VStack(spacing: 1) {
                     Text(share?.percent == nil ? " " : "\(share!.estimated ? "≈" : "")\(Int(p.rounded()))%")
-                        .font(.system(size: 9).monospacedDigit()).foregroundStyle(.foreground.opacity(0.75))
+                        .barFont(9, mono: true).foregroundStyle(.foreground.opacity(0.75))
                         .fixedSize()
                     ZStack(alignment: .bottom) {
-                        RoundedRectangle(cornerRadius: 2).fill(.foreground.opacity(0.08)).frame(width: dense ? 20 : 24, height: 20)
+                        RoundedRectangle(cornerRadius: 2).fill(.foreground.opacity(0.08)).frame(width: dense ? 20 : 24 * scale, height: 20 * scale)
                         if share != nil {
                             RoundedRectangle(cornerRadius: 2)
                                 .fill(isToday ? Color.accentColor : Color.accentColor.opacity(0.55))
-                                .frame(width: dense ? 20 : 24, height: max(2, 20 * p / maxP))
+                                .frame(width: dense ? 20 : 24 * scale, height: max(2, 20 * scale * p / maxP))
                         }
                     }
                     .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(isToday ? Color.primary.opacity(0.9) : .clear, lineWidth: 1))
                     Text(d.formatted(.dateTime.weekday(.abbreviated)).prefix(2))
-                        .font(.system(size: 9, weight: isToday ? .bold : .regular))
+                        .barFont(9, isToday ? .bold : .regular)
                         .foregroundStyle(.foreground.opacity(isToday ? 1 : 0.65))
                         .fixedSize()
                 }
-                .frame(minWidth: dense ? 21 : 26)
+                .frame(minWidth: dense ? 21 : 26 * scale)
                 .help(share == nil ? d.formatted(.dateTime.weekday(.wide).day().month())
                       : "\(d.formatted(.dateTime.weekday(.wide))): \(share!.estimated ? "≈" : "")\(Int(p.rounded()))% of the week")
             }
         }
-        .frame(height: 40, alignment: .bottom)
+        .frame(height: 40 * scale, alignment: .bottom)
     }
 }
 
@@ -428,11 +432,11 @@ struct UsageBarAccount: View {
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 Text(i.loggedIn ? acc.planLabel.uppercased() : "SIGNED OUT")
-                    .font(.system(size: 9, weight: .heavy)).foregroundStyle(.white)
+                    .barFont(9, .heavy).foregroundStyle(.white)
                     .padding(.horizontal, 5).padding(.vertical, 1.5)
                     .background(Capsule().fill(i.loggedIn ? Color.purple : Color.orange))
                 if i.loggedIn {
-                    Text(i.name.isEmpty ? i.email : i.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text(i.name.isEmpty ? i.email : i.name).barFont(13, .semibold).lineLimit(1)
                 }
             }
             Text(detail.joined(separator: " · ")).modifier(UsageBarDetailFont())
@@ -479,10 +483,10 @@ private struct UsageBarComputers: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text("Computers").font(.caption).foregroundStyle(.foreground.opacity(0.75))
-            HStack(spacing: 5) {       // not a Label: a toolbar shows only its icon
+            Text("Computers").barFont(10).foregroundStyle(.foreground.opacity(0.75))
+            HStack(spacing: 5) {
                 Image(systemName: "desktopcomputer").foregroundStyle(.green)
-                Text(Self.computerName).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text(Self.computerName).barFont(13, .semibold).lineLimit(1)
             }
             Text("tokens: this Mac · plan %: all").modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7))
         }
@@ -496,10 +500,11 @@ private struct UsageBarComputers: View {
 private struct UsageBarSystem: View {
     @Environment(AppModel.self) private var model
     @Environment(\.usageBarDense) private var dense
+    @Environment(\.usageBarScale) private var scale
 
     var body: some View {
         let sys = model.system
-        HStack(spacing: dense ? 6 : 8) {
+        HStack(spacing: dense ? 6 : 8 * scale) {
             UsageBarRing(fraction: sys.cpuFraction, label: "CPU · \(sys.cores) cores")
                 .help(String(format: "CPU: %.0f%% busy, load %.1f on %d cores.", sys.cpuFraction * 100, sys.load1, sys.cores))
             UsageBarRing(fraction: sys.memoryFraction, label: "RAM · \(Fmt.bytes(sys.physicalMemory))")

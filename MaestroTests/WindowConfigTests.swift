@@ -49,7 +49,7 @@ struct UsageBarCompactTests {
 
     @MainActor @Test func theBarLeavesRoomForTheButtons() {
         func free(_ width: CGFloat, _ title: String = "shop", notices: Int = 0, role: WindowRole = .terminals) -> CGFloat {
-            UsageBarToolbarItem.freeWidth(window: width, title: title, role: role, notices: notices)
+            ToolbarFiller.freeWidth(window: width, title: title, role: role, notices: notices)
         }
         #expect(free(500) == 0)
         #expect(free(1800) > 1000)

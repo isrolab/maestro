@@ -28,8 +28,8 @@ enum Palette {
     }
 }
 
-/// The text sizes of a Maestro window, the ones of the usage bar in its toolbar (the user's rule: panels must not look
-/// bigger or heavier than the top bar). Use these in the panels and pane headers instead of .headline, .callout, .caption;
+/// The text sizes of a Maestro window's panels, below the usage bar's row (the user's rule: its figures matter most, so
+/// panels must not look bigger or heavier). Use these in the panels and pane headers instead of .headline, .callout, .caption;
 /// .caption2 is medium weight on macOS, hence heavier than it looks in code.
 extension Font {
     static let panelHeading = Font.system(size: 11, weight: .semibold)

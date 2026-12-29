@@ -16,16 +16,19 @@ struct WorkspaceWindow: View {
     private var activityShown: Bool { panelsProject != nil && config.showActivity ?? false }
 
     var body: some View {
-        LeadingPanel(shown: activityShown) {
-            if let path = panelsProject { WithProject(path: path) { ActivityPanel(project: $0) } }
-        } main: {
-            detail
-                .inspector(isPresented: Binding(
-                    get: { config.showInspector && panelsProject != nil },
-                    set: { v in if panelsProject != nil { model.update(windowID) { $0.showInspector = v } } })) {
-                    Group { if let path = panelsProject { WithProject(path: path) { CodePanel(project: $0) } } }
-                        .inspectorColumnWidth(min: 300, ideal: 440, max: 900)
-                }
+        VStack(spacing: 0) {
+            if showUsageBar { UsageBarStrip() }
+            LeadingPanel(shown: activityShown) {
+                if let path = panelsProject { WithProject(path: path) { ActivityPanel(project: $0) } }
+            } main: {
+                detail
+                    .inspector(isPresented: Binding(
+                        get: { config.showInspector && panelsProject != nil },
+                        set: { v in if panelsProject != nil { model.update(windowID) { $0.showInspector = v } } })) {
+                        Group { if let path = panelsProject { WithProject(path: path) { CodePanel(project: $0) } } }
+                            .inspectorColumnWidth(min: 300, ideal: 440, max: 900)
+                    }
+            }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
         .navigationTitle(model.windowTitle(windowID))
@@ -107,11 +110,11 @@ struct WorkspaceWindow: View {
         }
         let hidden = model.unplacedInstances
         let busy = model.system.warning
-        let usageWidth = UsageBarToolbarItem.freeWidth(window: windowWidth, title: model.windowTitle(windowID), role: config.role,
+        let freeWidth = ToolbarFiller.freeWidth(window: windowWidth, title: model.windowTitle(windowID), role: config.role,
                                                        notices: (model.instances.contains(where: \.needsAttention) ? 1 : 0)
                                                            + (hidden.isEmpty ? 0 : 1) + (busy != nil ? 1 : 0),
                                                        labels: toolbarLabels.shown)
-        UsageBarToolbarItem(width: usageWidth, shown: showUsageBar)
+        ToolbarFiller(width: freeWidth)
         ToolbarItemGroup(placement: .primaryAction) {
             let waiting = model.instances.filter(\.needsAttention).count
             if waiting > 0 {

@@ -102,7 +102,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 
 - Usage bar: `Views/UsageBarWindow.swift` (controller, panel, right-click menu), `Views/UsageBar.swift` (the view),
   `Views/UsageBarWidgets.swift` (pace bar, metric, share list, ring, `SessionEstimate`), `Views/UsageBarSlim.swift` (the
-  vertical bar's sections), `Views/UsageBarCompact.swift` (the toolbar's), `System/WindowCover.swift` (is a window of ours visible?). The fit timer and the defaults observer run
+  vertical bar's sections), `Views/UsageBarCompact.swift` (the row in Maestro's windows), `System/WindowCover.swift` (is a window of ours visible?). The fit timer and the defaults observer run
   only while the bar shows. An `NSPanel` (level `.statusBar`, all Spaces, full-screen auxiliary,
   never key). Sizing, learned the hard way (2026-12-22):
   - `sizingOptions = .preferredContentSize` makes SwiftUI and AppKit resize each other until the stack overflows.
@@ -117,19 +117,22 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `intrinsicContentSize` every second and on every defaults change, then `fit` sets the frame (top-left kept). Its right-click menu is AppKit
   (`UsageBarMenu`, opened from `UsageBarPanel.sendEvent`): SwiftUI `.contextMenu` never opens in a panel that
   can't become key. Menu and view share the `usageBar*` defaults.
-  In the toolbar or floating (the user's rule, 2026-12-29): `UsageBarCompact` is in the toolbar of every
+  In the windows or floating (the user's rule, 2026-12-29): `UsageBarStrip` is under the toolbar of every
   `WorkspaceWindow`; the floating panel shows only when no Maestro window is visible on any screen, whatever has the
   focus (`shouldFloat`; `update()` on occlusion changes and each tick). `WindowCover` decides from the window
   server's list of positions: `NSWindow.occlusionState` alone stays `.visible` behind WhatsApp covering it all.
-  Toolbar form (`Views/UsageBarCompact.swift`, one bar since the user found the toolbar plus a second row wasteful): a
-  toolbar item gets the width it asks for and the buttons go into the » menu when that is too much; `.principal`
-  and the window title each take ~100 pt more. So the item is `.navigation`, the project's name is in the folder button
-  (`NoToolbarTitle`), and `UsageBarToolbarItem.freeWidth` computes the exact width: **changing the toolbar's buttons
-  means changing its numbers** (`labelsWidth` is for Icon and Text, seen by `ToolbarLabels`). macOS 26+ joins neighbouring plain buttons in one capsule: a `ControlGroup` separates
-  them (`ToolbarSpacer` didn't). The item stays, empty, when the bar is hidden: it keeps the buttons on the right.
-  `ViewThatFits` picks full (the floating bar's own sections: the user wants all the figures there, 2026-12-29), full and
-  tight (`usageBarDense`, about 1,165 pt with the user's sections; fits a 1,875 pt window with one notice), roomy, compact,
-  then fewer sections (`leastImportantFirst`) with "+N". Shared sections use `.foreground`, never `.white` (light mode). A `Label` in a toolbar shows
+  The row (`Views/UsageBarCompact.swift`): `UsageBarStrip`, 84 pt, full width, above both panels. The user's choice (option
+  A, 2026-12-29) after the figures were inside the toolbar: macOS keeps a unified toolbar at 52 pt whatever its items'
+  height, so they were too small there. `ViewThatFits` picks the floating bar's own sections at the biggest `scales`
+  that fits (`usageBarScale`; sizes in those sections go through `.barFont` and `* scale`), then tight (`usageBarDense`,
+  about 1,165 pt with the user's sections), roomy, compact, then fewer sections (`leastImportantFirst`) with "+N". Shared
+  sections use `.foreground`, never `.white` (light mode).
+  Toolbar: an item gets the width it asks for and the buttons go into the » menu when that is too much; `.principal`
+  and the window title each take ~100 pt more. So the project's name is in the folder button (`NoToolbarTitle`), and
+  `ToolbarFiller`, an empty `.navigation` item, keeps the other buttons on the right; `freeWidth` computes its exact width:
+  **changing the toolbar's buttons means changing its numbers** (`labelsWidth` is for Icon and Text, seen by
+  `ToolbarLabels`). macOS 26+ joins neighbouring plain buttons in one capsule: a `ControlGroup` separates them
+  (`ToolbarSpacer` did neither). A `Label` in a toolbar shows
   only its icon. Leave `.fullSizeContentView` alone: removing it shipped with a report that windows couldn't be moved.
   Layouts can be tried in a throwaway test: NSHostingController with `sceneBridgingOptions`, a window with alpha 0,
   `cacheDisplay`.
@@ -148,7 +151,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   whatever sections are ticked, then "Claude works again" for 2 minutes; both send a notification. Account-wide, so
   it is in the bar only, not the main window (only the failed instance's own status is there).
 - No forecast in the bar (the user finds it useless there); it is in the Activity panel.
-- **The main window, outside its toolbar's usage bar, never repeats what the bar shows** (the user's rule, 2026-12-25): no account line, plan
+- **The main window, outside its usage bar row, never repeats what the bar shows** (the user's rule, 2026-12-25): no account line, plan
   bars or countdowns, token totals, top models / projects, or Mac CPU / RAM / disk in the panels. The window is
   for the work (instances, code, activity, charts the bar has no room for), the bar for the figures. Settings ›
   Account still shows the account next to Sign Out / Switch Account.
@@ -265,7 +268,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   app covering Maestro was missed that way.
 
 ## Not yet verified with real use
-The usage bar in the toolbar (dragging the window by it, its right-click menu, tooltips, "+N"): rendered in hidden windows
+The usage bar's row in the windows (dragging the window by it, its right-click menu, tooltips, "+N"): rendered in hidden windows
 900 to 1,920 pt wide with a replica of the buttons (`NSToolbar.visibleItems`, hit tests), macOS 27 only; the Activity panel's slide animation and dragging its edge.
 "N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
@@ -293,7 +296,7 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   it (HOME + CFFIXED_USER_HOME + ZDOTDIR; UserDefaults are NOT redirected, so it saves and restores them). Quit the
   user's Maestro first (the script refuses otherwise) and relaunch it afterwards. Transcript records must be compact
   JSON: the scanner matches `"type":"assistant"` byte for byte.
-- The guide's screenshots predate 2026-12-29 (old + button, sidebar, tabs in the side panel, "Start N" buttons, no usage bar in the toolbar, old project list, no vertical bar, Settings
+- The guide's screenshots predate 2026-12-29 (old + button, sidebar, tabs in the side panel, "Start N" buttons, no usage bar in the windows, old project list, no vertical bar, Settings
   without "Usage bar"): retake them with the demo when the user agrees to quit Maestro.
 - Guide: `docs/guide/guide.html` + `img/`; `docs/guide/render.sh` inlines the images (headless Chrome printed before
   file images loaded) and prints `docs/Maestro-User-Guide.pdf` with a throwaway Chrome profile (`CHROME=` overrides
@@ -306,7 +309,7 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   `ProjectPath.contains/relative` and `ClaudeTools.edit` are the one rule for "in the project" and "edit tools".
 - Colour levels: `UsageLevel` everywhere (orange from 75%, red from 90%): plan limits, CPU/RAM/disk rings, context gauge.
 - Text sizes in the window: `Font.panelHeading` / `panelText` / `panelDetail` / `panelFigure` (`Views/ChartStyle.swift`: 11
-  semibold, 10, 9, 13 semibold), the top bar's sizes (the user's rule, 2026-12-29). No `.headline`, `.callout`, `.caption`
+  semibold, 10, 9, 13 semibold), smaller than the usage bar's row: its figures matter most (the user's rule, 2026-12-29). No `.headline`, `.callout`, `.caption`
   in the panels or pane headers; terminals default to 10 pt too (`AppModel.defaultFontSize`); `.caption2` is medium weight, so it looks heavy.
 - Charts: Swift Charts; colours from `Palette` in `Views/ChartStyle.swift` (working = green slot, waiting = blue in the timeline, heatmap = blue; status dots and alerts keep orange).
 - Shared with the iOS app (`Shared/`): `Fmt` (tokens, durations, countdowns, "5m ago"), `UsageLevel` (75% / 90%

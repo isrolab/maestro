@@ -1,10 +1,27 @@
 import SwiftUI
 
-/// The usage bar inside the toolbar of Maestro's windows: between the project's name and the buttons. When there
-/// is room it is the floating bar's own sections, with everything they say, then the same a little tighter (`usageBarDense`).
-/// A narrower window gets two short lines per section, details in the tooltips: first the `roomy` form (each day's %, the
-/// pace, the next models and projects), then the compact one. Sections that still don't fit go behind a "+2" button,
-/// which shows the whole bar.
+/// The usage bar in Maestro's windows: a row of its own under the toolbar, across the whole window. The toolbar can't be
+/// taller than 52 pt, and these are the window's most important figures: they get bigger text and room around it.
+struct UsageBarStrip: View {
+    static let height: CGFloat = 84
+
+    var body: some View {
+        VStack(spacing: 0) {
+            UsageBarCompact()
+                .padding(.horizontal, 24)
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.height - 1)
+                .background(UsageBarMouse())
+                .background(Color(nsColor: .windowBackgroundColor))
+            Divider()
+        }
+    }
+}
+
+/// What the row shows, by room: the floating bar's own sections, with everything they say, as big as fits (`scales`), then
+/// a little tighter (`usageBarDense`). A narrower window gets two short lines per section, details in the tooltips: first
+/// the `roomy` form (each day's %, the pace, the next models and projects), then the compact one. Sections that still
+/// don't fit go behind a "+2" button, which shows the whole bar.
 struct UsageBarCompact: View {
     @Environment(AppModel.self) private var model
     @AppStorage("usageBarShowAccount") private var showAccount = true
@@ -21,8 +38,8 @@ struct UsageBarCompact: View {
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
             ViewThatFits(in: .horizontal) {
                 if !all.isEmpty {
-                    full(all, dense: false, now: ctx.date)
-                    full(all, dense: true, now: ctx.date)
+                    ForEach(Self.scales, id: \.self) { full(all, scale: $0, dense: false, now: ctx.date) }
+                    full(all, scale: 1, dense: true, now: ctx.date)
                 }
                 row(all, hidden: 0, now: ctx.date, roomy: true)
                 ForEach(Array(stride(from: all.count, through: 1, by: -1)), id: \.self) { n in
@@ -34,15 +51,19 @@ struct UsageBarCompact: View {
         }
     }
 
+    /// Biggest first.
+    static let scales: [CGFloat] = [1.25, 1.2, 1.15, 1.1, 1.05, 1]
+
     /// The floating bar's sections, whole.
-    private func full(_ shown: [UsageBarSection], dense: Bool, now: Date) -> some View {
-        HStack(spacing: dense ? 8 : 16) {
+    private func full(_ shown: [UsageBarSection], scale: CGFloat, dense: Bool, now: Date) -> some View {
+        HStack(spacing: dense ? 8 : 16 * scale) {
             ForEach(Array(shown.enumerated()), id: \.element) { i, section in
-                if i > 0 { Rectangle().fill(.primary.opacity(0.15)).frame(width: 1, height: 34) }
+                if i > 0 { Rectangle().fill(.primary.opacity(0.15)).frame(width: 1, height: 36 * scale) }
                 section.view(now: now)
             }
         }
         .environment(\.usageBarDense, dense)
+        .environment(\.usageBarScale, scale)
         .foregroundStyle(.primary)
         .overlay(UsageBarMouse())
         .fixedSize()
@@ -326,7 +347,7 @@ private struct UsageBarCompactSection: View {
 
     private var computers: some View {
         VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 4) {       // not a Label: a toolbar shows only its icon
+            HStack(spacing: 4) {
                 Image(systemName: "desktopcomputer").foregroundStyle(.green)
                 Text(DashboardExport.computerName).font(.system(size: 11, weight: .semibold)).lineLimit(1)
             }
@@ -357,17 +378,16 @@ private struct UsageBarCompactSystem: View {
     }
 }
 
-/// The compact bar's place in the toolbar: whatever is free between the folder button and the others. Always there, empty
-/// when the bar is hidden: it keeps the buttons at the window's right edge. Dragging it moves the window.
-struct UsageBarToolbarItem: ToolbarContent {
+/// An empty toolbar item as wide as what is free between the folder button and the others: it keeps the buttons at the
+/// window's right edge (`ToolbarSpacer` didn't). Dragging it moves the window.
+struct ToolbarFiller: ToolbarContent {
     let width: CGFloat
-    let shown: Bool
 
     /// How much wider the names make the buttons.
     static let labelsWidth: CGFloat = 115
 
     /// The toolbar gives an item the width it asks for, and moves the buttons into its » menu when that is too much:
-    /// so the bar asks for what the rest leaves. `notices`: the buttons that come and go (waiting, hidden, Mac busy). `labels`: the toolbar shows names too.
+    /// so this one asks for what the rest leaves. `notices`: the buttons that come and go (waiting, hidden, Mac busy). `labels`: the toolbar shows names too.
     static func freeWidth(window: CGFloat, title: String, role: WindowRole, notices: Int, labels: Bool = false) -> CGFloat {
         let titleWidth = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
         let leading: CGFloat = 150 + 72 + titleWidth     // window and sidebar buttons, folder, title
@@ -385,14 +405,14 @@ struct UsageBarToolbarItem: ToolbarContent {
 
     private var item: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Group { if shown && width > 60 { UsageBarCompact() } else { Color.clear } }
+            Color.clear
                 .frame(width: max(width, 1), height: 44)
-                .background(UsageBarMouse(hasMenu: shown))
+                .background(UsageBarMouse(hasMenu: false))
         }
     }
 }
 
-/// The project's name is in the folder button: the title next to it would say it twice and take the bar's room.
+/// The project's name is in the folder button: the title next to it would say it twice.
 /// The window keeps its title for the Window menu and Mission Control.
 struct NoToolbarTitle: ViewModifier {
     func body(content: Content) -> some View {
