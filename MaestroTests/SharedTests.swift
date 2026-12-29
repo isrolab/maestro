@@ -30,7 +30,7 @@ struct FmtTests {
     }
 
     @Test func since() {
-        let now = Date()
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
         #expect(Fmt.since(now.addingTimeInterval(-4), now: now) == "now")
         #expect(Fmt.since(now.addingTimeInterval(-5), now: now) == "5s ago")
         #expect(Fmt.since(now.addingTimeInterval(-60), now: now) == "1m ago")

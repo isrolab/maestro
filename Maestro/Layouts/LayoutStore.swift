@@ -22,13 +22,11 @@ final class LayoutStore {
     @ObservationIgnored var pendingFrames: [UUID: CGRect] = [:]
 
     init() {
-        if let data = try? Data(contentsOf: AppPaths.layouts),
-           let p = try? JSONDecoder().decode([LayoutPreset].self, from: data) { presets = p }
+        if let p = StoredFile.load([LayoutPreset].self, from: AppPaths.layouts) { presets = p }
     }
 
     private func persist() {
-        try? FileManager.default.createDirectory(at: AppPaths.support, withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(presets) { try? data.write(to: AppPaths.layouts, options: .atomic) }
+        StoredFile.save(presets, to: AppPaths.layouts)
     }
 
     /// Captures every open Maestro window: its screen, frame, settings and number of instances.

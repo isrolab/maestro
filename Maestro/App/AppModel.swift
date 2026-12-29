@@ -99,22 +99,32 @@ final class AppModel {
     }
 
     func start() {
+        // Hooks first: an instance may start before the login shell has answered (they don't depend on it).
         HookSetup.install(clearEvents: true)
-        GlobalTracking.repointIfChanged()
         notifier.requestAuthorization()
-        usage.start()
         system.start()
-        account.start()
         DashboardExport.shared.start(model: self)
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
         if restoreInstances {
-            if LaunchOptions.value("--project") == nil { restoreSavedInstances() }
+            // Read now, resumed once the Claude folder is known; saved with the others meanwhile.
+            if LaunchOptions.value("--project") == nil { toRestore = loadSavedInstances() }
             else { keptForNextLaunch = loadSavedInstances() }   // not resumed now, but not lost either
         }
         LaunchOptions.startSnapshots(model: self)
         UsageBarController.shared.restore()
+        // Where Claude Code's folder is (CLAUDE_CONFIG_DIR may be set in .zshrc only) and where `claude` is.
+        let before = AppPaths.claudeHome
+        Task {
+            await LoginEnvironment.shared.load()
+            if AppPaths.claudeHome != before { HookSetup.install() }   // your own status line, from the right folder
+            GlobalTracking.repointIfChanged()
+            trackingAllSessions = GlobalTracking.isEnabled
+            usage.start()
+            account.start()
+            restoreSavedInstances()
+        }
     }
 
     private var tickCount = 0
@@ -360,23 +370,25 @@ final class AppModel {
     /// Instances saved by the previous run when this one was launched with `--project`: they aren't resumed
     /// now, so they are written back with the current ones and resumed at the next normal launch.
     @ObservationIgnored private var keptForNextLaunch: [SavedInstance] = []
+    /// Instances of the previous run, until they are resumed (a moment after launch).
+    @ObservationIgnored private var toRestore: [SavedInstance] = []
 
     func saveInstances() {
         let saved = instances.filter { $0.status != .exited }.map {
             SavedInstance(id: $0.id, name: $0.name, cwd: $0.cwd, windowID: $0.windowID, sessionID: $0.currentSessionID)
-        } + keptForNextLaunch
-        if let data = try? JSONEncoder().encode(saved) { try? data.write(to: AppPaths.savedInstances, options: .atomic) }
+        } + toRestore + keptForNextLaunch
+        StoredFile.save(saved, to: AppPaths.savedInstances)
     }
 
     private func loadSavedInstances() -> [SavedInstance] {
-        guard let data = try? Data(contentsOf: AppPaths.savedInstances),
-              let saved = try? JSONDecoder().decode([SavedInstance].self, from: data) else { return [] }
+        guard let saved = StoredFile.load([SavedInstance].self, from: AppPaths.savedInstances) else { return [] }
         // The session id ends up in a shell command (`claude --resume <id>`): only keep well-formed ones.
         return saved.filter { ClaudeInstance.isValidSessionID($0.sessionID) }
     }
 
     private func restoreSavedInstances() {
-        let saved = loadSavedInstances()
+        let saved = toRestore
+        toRestore = []
         // Only resume sessions that actually have a transcript (Claude saves one after the first message).
         for s in saved where FileManager.default.fileExists(atPath: s.cwd) {
             let hasTranscript = UsageStore.transcriptExists(sessionID: s.sessionID)

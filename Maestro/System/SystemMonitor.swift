@@ -33,6 +33,9 @@ final class SystemMonitor {
 
     func sample(instances: [ClaudeInstance]) {
         sampleMachine()
+        // Forget processes no longer sampled (closed or restarted instances).
+        let live = Set(instances.map(\.pid))
+        lastCPU = lastCPU.filter { live.contains($0.key) }
         for inst in instances where inst.pid > 0 {
             let pids = Self.tree(of: inst.pid)
             var rss: UInt64 = 0

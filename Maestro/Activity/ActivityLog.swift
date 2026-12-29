@@ -50,7 +50,9 @@ final class ActivityLog {
     private(set) var summaries: [SessionSummary] = []
     /// Rules you added from Maestro, so the list can show them as allowed.
     private(set) var allowedRules: Set<String> = []
-    @ObservationIgnored private var dirty = false
+    @ObservationIgnored private(set) var dirty = false
+    /// Where the log is kept; nil keeps it in memory only (tests).
+    @ObservationIgnored private let url: URL?
 
     private struct Stored: Codable {
         var spans: [StatusSpan]
@@ -59,9 +61,9 @@ final class ActivityLog {
         var allowedRules: [String]?
     }
 
-    init() {
-        if let data = try? Data(contentsOf: AppPaths.activity),
-           let s = try? JSONDecoder().decode(Stored.self, from: data) {
+    init(url: URL? = AppPaths.activity) {
+        self.url = url
+        if let url, let s = StoredFile.load(Stored.self, from: url) {
             spans = s.spans; permissions = s.permissions; summaries = s.summaries
             allowedRules = Set(s.allowedRules ?? [])
         }
@@ -91,16 +93,17 @@ final class ActivityLog {
         save()
     }
 
-    /// Writes the file if something changed; drops entries older than 30 days.
-    func save() {
+    /// Writes the file if something changed; drops entries older than 30 days. Stays dirty when the write
+    /// fails, so the next save tries again.
+    func save(now: Date = Date()) {
         guard dirty else { return }
-        dirty = false
-        let cutoff = Date().addingTimeInterval(-30 * 86400)
+        let cutoff = now.addingTimeInterval(-30 * 86400)
         spans.removeAll { $0.end < cutoff }
         permissions.removeAll { $0.time < cutoff }
         summaries.removeAll { $0.end < cutoff }
+        guard let url else { dirty = false; return }
         let s = Stored(spans: spans, permissions: permissions, summaries: summaries, allowedRules: Array(allowedRules))
-        if let data = try? JSONEncoder().encode(s) { try? data.write(to: AppPaths.activity, options: .atomic) }
+        if StoredFile.save(s, to: url) { dirty = false }
     }
 }
 
@@ -119,22 +122,33 @@ struct LiveSession {
 final class LiveSessions {
     private(set) var byID: [String: LiveSession] = [:]
     @ObservationIgnored private var mtimes: [String: Date] = [:]
+    /// File path → the session id read from it, to forget sessions whose file is gone.
+    @ObservationIgnored private var sessionByPath: [String: String] = [:]
+    @ObservationIgnored private let folder: URL
+
+    /// `folder`: a temporary one in tests.
+    init(folder: URL = AppPaths.sessionStatus) {
+        self.folder = folder
+    }
 
     /// Reads the session files that changed. Returns their payloads (for plan usage).
     @discardableResult
-    func poll() -> [(Date, [String: Any])] {
+    func poll(now: Date = Date()) -> [(Date, [String: Any])] {
         let fm = FileManager.default
-        guard let urls = try? fm.contentsOfDirectory(at: AppPaths.sessionStatus, includingPropertiesForKeys: [.contentModificationDateKey]) else { return [] }
+        guard let urls = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { return [] }
         var payloads: [(Date, [String: Any])] = []
-        let old = Date().addingTimeInterval(-30 * 86400)
+        let old = now.addingTimeInterval(-30 * 86400)
+        var present: Set<String> = []
         for url in urls where url.pathExtension == "json" {
             guard let mtime = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { continue }
             if mtime < old { try? fm.removeItem(at: url); continue }
+            present.insert(url.path)
             if mtimes[url.path] == mtime { continue }
             mtimes[url.path] = mtime
             guard let data = try? Data(contentsOf: url),
                   let obj = readJSONObject(data),
                   let sid = obj["session_id"] as? String else { continue }
+            sessionByPath[url.path] = sid
             let cost = obj["cost"] as? [String: Any]
             let ws = obj["workspace"] as? [String: Any]
             let project = ws?["project_dir"] as? String ?? ws?["current_dir"] as? String ?? obj["cwd"] as? String ?? ""
@@ -144,6 +158,11 @@ final class LiveSessions {
                                     linesRemoved: (cost?["total_lines_removed"] as? NSNumber)?.intValue ?? 0,
                                     contextPercent: ctx?.doubleValue)
             payloads.append((mtime, obj))
+        }
+        // Files removed (pruned, or by hand): forget their sessions.
+        for path in mtimes.keys where !present.contains(path) {
+            mtimes[path] = nil
+            if let sid = sessionByPath.removeValue(forKey: path), byID[sid] != nil { byID[sid] = nil }
         }
         return payloads.sorted { $0.0 < $1.0 }
     }

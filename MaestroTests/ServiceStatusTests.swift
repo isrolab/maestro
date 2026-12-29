@@ -27,7 +27,7 @@ struct ServiceStatusTests {
     }
 
     @Test func failureUntilAReplyFollows() {
-        let now = Date()
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
         let errors = [error("oauth_org_not_allowed", payment, at: now.addingTimeInterval(-600))]
         // No reply since: still stopped.
         #expect(ServiceStatus.latestFailure(in: errors, after: .distantPast, lastReply: now.addingTimeInterval(-900), now: now) != nil)
@@ -38,7 +38,7 @@ struct ServiceStatusTests {
     }
 
     @Test func oldAndHarmlessErrorsIgnored() {
-        let now = Date()
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
         let old = [error("billing_error", at: now.addingTimeInterval(-13 * 3600))]
         #expect(ServiceStatus.latestFailure(in: old, after: .distantPast, lastReply: nil, now: now) == nil)
         let harmless = [error("max_output_tokens", at: now.addingTimeInterval(-60))]

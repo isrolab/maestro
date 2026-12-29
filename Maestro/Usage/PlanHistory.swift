@@ -39,8 +39,7 @@ final class PlanHistory {
 
     nonisolated init(url: URL? = AppPaths.planHistory) {
         self.url = url
-        if let url, let data = try? Data(contentsOf: url),
-           let s = try? JSONDecoder().decode([PlanSample].self, from: data) { samples = s }
+        if let url, let s = StoredFile.load([PlanSample].self, from: url) { samples = s }
     }
 
     func add(week: LimitWindow, at time: Date) {
@@ -54,7 +53,7 @@ final class PlanHistory {
         samples.append(s)
         let cutoff = time.addingTimeInterval(-35 * 86400)
         samples.removeAll { $0.time < cutoff }
-        if let url, let data = try? JSONEncoder().encode(samples) { try? data.write(to: url, options: .atomic) }
+        if let url { StoredFile.save(samples, to: url) }
     }
 
     /// Readings in the given window, starting with 0% at its start (each window starts empty). Usage never goes
@@ -70,7 +69,7 @@ final class PlanHistory {
 
     /// `tokens(a, b)`: tokens used between two dates, to split increases between days.
     func forecast(for week: LimitWindow, now: Date = Date(), tokens: (Date, Date) -> Double) -> WeekForecast? {
-        guard !week.hasReset else { return nil }
+        guard now < week.resetsAt else { return nil }
         let rs = readings(in: week)
         let used = week.usedPercent
         let elapsedH = max(now.timeIntervalSince(week.start) / 3600, 0.25)

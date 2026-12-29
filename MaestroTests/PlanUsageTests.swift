@@ -5,6 +5,7 @@ import Testing
 /// Plan usage and weekly history, on a throwaway UserDefaults suite and an in-memory history.
 @MainActor
 struct PlanUsageTests {
+    let now = Date(timeIntervalSince1970: 2_000_000_000)
     let suite = "maestro-tests-\(UUID().uuidString)"
 
     private func makePlan() -> (PlanUsage, UserDefaults) {
@@ -43,7 +44,7 @@ struct PlanUsageTests {
     }
 
     @Test func newerWithMissingValues() {
-        let w = window(5, Date())
+        let w = window(5, now)
         #expect(PlanUsage.newer(nil, than: w) == w)
         #expect(PlanUsage.newer(w, than: nil) == w)
         #expect(PlanUsage.newer(nil, than: nil) == nil)
@@ -52,8 +53,8 @@ struct PlanUsageTests {
     @Test func ingestReadsRateLimitsAndSaves() {
         let (plan, d) = makePlan()
         defer { d.removePersistentDomain(forName: suite) }
-        let reset = Date().addingTimeInterval(3 * 86400)
-        let t = Date()
+        let reset = now.addingTimeInterval(3 * 86400)
+        let t = now
         #expect(plan.ingest(statusJSON: payload(week: 40, resets: reset, session: 12), at: t))
         #expect(plan.week?.usedPercent == 40)
         #expect(plan.session?.usedPercent == 12)
@@ -67,8 +68,8 @@ struct PlanUsageTests {
     @Test func ingestIgnoresStaleAndOlderPayloads() {
         let (plan, d) = makePlan()
         defer { d.removePersistentDomain(forName: suite) }
-        let reset = Date().addingTimeInterval(3 * 86400)
-        let t = Date()
+        let reset = now.addingTimeInterval(3 * 86400)
+        let t = now
         plan.ingest(statusJSON: payload(week: 40, resets: reset), at: t)
         // An idle session's lower figure for the same window.
         plan.ingest(statusJSON: payload(week: 30, resets: reset), at: t.addingTimeInterval(10))
@@ -82,7 +83,7 @@ struct PlanUsageTests {
 
     @Test func historyReadingsStartAtZeroAndNeverGoDown() {
         let h = PlanHistory(url: nil)
-        let reset = Date().addingTimeInterval(2 * 86400)
+        let reset = now.addingTimeInterval(2 * 86400)
         let w = window(20, reset)
         let start = w.start
         h.add(week: window(10, reset), at: start.addingTimeInterval(3600))
@@ -95,8 +96,8 @@ struct PlanUsageTests {
 
     @Test func historyKeepsAnUnchangedReadingAtMostEvery30Minutes() {
         let h = PlanHistory(url: nil)
-        let reset = Date().addingTimeInterval(2 * 86400)
-        let t = Date().addingTimeInterval(-7200)
+        let reset = now.addingTimeInterval(2 * 86400)
+        let t = now.addingTimeInterval(-7200)
         h.add(week: window(10, reset), at: t)
         h.add(week: window(10, reset), at: t.addingTimeInterval(600))
         #expect(h.samples.count == 1)
@@ -108,7 +109,6 @@ struct PlanUsageTests {
 
     @Test func forecastPaceAndDays() throws {
         let h = PlanHistory(url: nil)
-        let now = Date()
         // Window started 2 days ago; 1% per hour since then.
         let reset = now.addingTimeInterval(5 * 86400)
         let start = reset.addingTimeInterval(-7 * 86400)
@@ -127,6 +127,6 @@ struct PlanUsageTests {
 
     @Test func noForecastAfterTheReset() {
         let h = PlanHistory(url: nil)
-        #expect(h.forecast(for: window(50, Date().addingTimeInterval(-60)), tokens: { _, _ in 0 }) == nil)
+        #expect(h.forecast(for: window(50, now.addingTimeInterval(-60)), now: now, tokens: { _, _ in 0 }) == nil)
     }
 }

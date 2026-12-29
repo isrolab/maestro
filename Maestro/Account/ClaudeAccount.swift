@@ -5,7 +5,7 @@ import Foundation
 /// Sources:
 /// - `claude auth status --json`: signed in or not, sign-in method, email, organisation, subscription type,
 ///   plan tier, when the stored login ends.
-/// - `oauthAccount` in Claude Code's `.claude.json` (~/.claude.json, or $CLAUDE_CONFIG_DIR/.claude.json): name,
+/// - `oauthAccount` in Claude Code's `.claude.json` (`AppPaths.claudeGlobalConfig`): name,
 ///   plan name as claude.ai shows it ("Ultra"), role in the organisation, billing type, account and
 ///   subscription dates, extra usage.
 /// Claude Code doesn't know the price: `listPrice` is the public monthly price of the plan (claude.com/pricing).
@@ -67,21 +67,21 @@ final class ClaudeAccount {
 
     func start() {
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { _ in
-            MainActor.assumeIsolated { AppModel.shared.account.refresh() }
+        timer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
         }
     }
 
     func refresh() {
         guard !isLoading else { return }
         isLoading = true
-        Task.detached {
-            let result = Self.run("claude auth status --json")
+        Task.detached { [weak self] in
+            let result = Self.run(["auth", "status", "--json"])
             let profile = Self.readProfile()
             let info = Self.statusObject(result.output).map { Self.info(status: $0, profile: profile) }
             let output = result.output
             await MainActor.run {
-                let account = AppModel.shared.account
+                guard let account = self else { return }
                 account.isLoading = false
                 account.checkedAt = Date()
                 guard let info else {
@@ -104,10 +104,10 @@ final class ClaudeAccount {
     /// until you sign in again.
     func signOut() {
         actionError = nil
-        Task.detached {
-            let result = Self.run("claude auth logout")
+        Task.detached { [weak self] in
+            let result = Self.run(["auth", "logout"])
             await MainActor.run {
-                let account = AppModel.shared.account
+                guard let account = self else { return }
                 if result.status != 0 { account.actionError = result.output }
                 account.refresh()
             }
@@ -150,17 +150,22 @@ final class ClaudeAccount {
 
     /// `oauthAccount` from Claude Code's global config file.
     nonisolated private static func readProfile() -> [String: Any] {
-        let env = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].flatMap { $0.isEmpty ? nil : $0 }
-        let url = env.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath).appendingPathComponent(".claude.json") }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude.json")
-        return readJSONObject(url)?["oauthAccount"] as? [String: Any] ?? [:]
+        readJSONObject(AppPaths.claudeGlobalConfig)?["oauthAccount"] as? [String: Any] ?? [:]
     }
 
-    /// Runs a command through a login, interactive shell, so `claude` is found as in your Terminal (PATH set in
-    /// .zshrc too). stdin is /dev/null; stopped after 20 s (a shell start-up file waiting for input, a hung login…).
-    nonisolated private static func run(_ command: String) -> (status: Int32, output: String) {
-        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        let r = Shell.run(executable: shell, args: ["-l", "-i", "-c", command], timeout: 20)
+    /// Runs `claude <args>`: found in your login shell's PATH (read once at launch) and run directly, with that
+    /// PATH and CLAUDE_CONFIG_DIR; through a login, interactive shell only when it isn't found there. stdin is
+    /// /dev/null; stopped after 20 s (a hung login…).
+    nonisolated private static func run(_ args: [String]) -> (status: Int32, output: String) {
+        let login = LoginEnvironment.shared
+        let r: Shell.Result
+        if let claude = login.executable("claude") {
+            r = Shell.run(executable: claude, args: args, env: login.environmentForClaude, timeout: 20)
+        } else {
+            let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
+            r = Shell.run(executable: shell, args: ["-l", "-i", "-c", (["claude"] + args).map(shellQuote).joined(separator: " ")],
+                          timeout: 20)
+        }
         let out = r.out.trimmingCharacters(in: .whitespacesAndNewlines)
         let err = r.err.trimmingCharacters(in: .whitespacesAndNewlines)
         // The JSON is on stdout (`auth status` may exit non-zero when signed out); stderr only when there is none.

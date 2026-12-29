@@ -35,13 +35,11 @@ enum AppPaths {
     static let planHistory = support.appendingPathComponent("plan-history.json")
     static let savedInstances = support.appendingPathComponent("instances.json")
     static let layouts = support.appendingPathComponent("layouts.json")
-    /// Claude Code's config folder: $CLAUDE_CONFIG_DIR if set (as Claude Code does), else ~/.claude.
-    static let claudeHome: URL = {
-        if let dir = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"], !dir.isEmpty {
-            return URL(fileURLWithPath: (dir as NSString).expandingTildeInPath, isDirectory: true)
-        }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude", isDirectory: true)
-    }()
+    /// Claude Code's config folder: $CLAUDE_CONFIG_DIR if set (in your login shell, as `claude` sees it, or in
+    /// the app's environment), else ~/.claude.
+    static var claudeHome: URL { LoginEnvironment.shared.claudeHome }
+    /// Claude Code's global config file (~/.claude.json, or $CLAUDE_CONFIG_DIR/.claude.json).
+    static var claudeGlobalConfig: URL { LoginEnvironment.shared.claudeGlobalConfig }
     static var claudeProjects: URL { claudeHome.appendingPathComponent("projects", isDirectory: true) }
 }
 
