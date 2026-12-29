@@ -155,6 +155,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   file rows and Open/Reveal expect); commit file lists are repo-relative, so their diff uses `:(top)path`.
 - `AppModel.project(_:)` caches a `ProjectContext` per folder (git poll every 15 s + FSEvents);
   `releaseUnusedProjects()` stops the ones no open window shows, on project change and window close.
+- `AppModel.closeProject(in:)`: closes the instances the window shows (none for a dashboard) and sets `projectPath` to nil.
+  A saved config with a nil project means "closed": `migrateWindow` must not replace it with the first render's
+  default (the most recent project), or the project would reopen at launch.
 - `scripts/build.sh` writes the full log to `build/xcodebuild.log` and fails on a failed build (it used to pipe
   through grep, which hid the failure and installed the old app).
 

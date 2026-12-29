@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- Close Project (File menu, ⇧⌘W, and the toolbar's folder menu): stops the window's terminals, after asking when some
+  still run, and goes back to "Choose a project folder". The window stays that way at the next launch.
 - Usage bar: a third ring for the startup disk (% used and its size; hover for used and available, purgeable space
   counting as available as in Finder), also in the iPhone/iPad app's Computers card.
 - Claude stopped / works again: when Claude Code gets an error that stops every request (payment or plan problem,

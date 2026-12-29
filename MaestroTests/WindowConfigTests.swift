@@ -37,4 +37,15 @@ struct InstanceNameTests {
         #expect(AppModel.freeName(base: "shop", taken: ["shop #2"]) == "shop #1")
         #expect(AppModel.freeName(base: "shop", taken: ["shop #1", "shop #2", "other #3"]) == "shop #3")
     }
+
+    @Test func aClosedProjectStaysClosedWhenSaved() throws {
+        let data = try JSONEncoder().encode(WindowConfig(projectPath: nil))
+        #expect(try JSONDecoder().decode(WindowConfig.self, from: data).projectPath == nil)
+    }
+
+    @Test func closeProjectMessageCountsTerminals() {
+        #expect(AppModel.closeProjectMessage(running: 1, working: 0).hasPrefix("This stops the terminal in this window. Conv"))
+        let several = AppModel.closeProjectMessage(running: 3, working: 2)
+        #expect(several.contains("the 3 terminals") && several.contains("2 are still working."))
+    }
 }

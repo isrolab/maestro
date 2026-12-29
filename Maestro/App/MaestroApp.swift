@@ -138,6 +138,10 @@ struct MaestroCommands: Commands {
             Button("Open Project…") { if let window { model.chooseProject(for: window) } }
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(window == nil)
+
+            Button("Close Project") { if let window { model.closeProject(in: window) } }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+                .disabled(window.map { model.config($0).projectPath == nil } ?? true)
         }
 
         CommandMenu("Instances") {

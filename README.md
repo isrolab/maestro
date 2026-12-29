@@ -50,7 +50,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - Quitting asks first; the conversations are resumed next launch (`claude --resume`), unless you turn that off in Settings.
 - The sidebar footer warns when RAM is nearly full or the machine is overloaded (1-minute load above 1.5 × cores)
   before you add more instances. The Activity panel shows each instance's CPU and RAM; the usage bar the Mac's.
-- ⌘O opens a project in the window; ⌘+ / ⌘− change the terminal text size.
+- ⌘O opens a project in the window; ⇧⌘W closes it (and the window's terminals, after asking); ⌘+ / ⌘− change the terminal text size.
 
 **The side panel: two tabs, Code and Activity**
 

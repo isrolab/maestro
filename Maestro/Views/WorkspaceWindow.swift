@@ -83,10 +83,13 @@ struct WorkspaceWindow: View {
                 }
                 Divider()
                 Button("Open Project…") { model.chooseProject(for: windowID) }
+                if config.projectPath != nil {
+                    Button("Close Project") { model.closeProject(in: windowID) }
+                }
             } label: {
                 Label(config.projectPath.map { ($0 as NSString).lastPathComponent } ?? "Project", systemImage: "folder")
             }
-            .help("Project folder for this window: new instances start there and the panels follow it. Click to switch or open another")
+            .help("Project folder for this window: new instances start there and the panels follow it. Click to switch, open another or close it")
         }
         ToolbarItemGroup(placement: .primaryAction) {
             let waiting = model.instances.filter(\.needsAttention).count

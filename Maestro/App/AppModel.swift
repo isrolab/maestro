@@ -202,7 +202,8 @@ final class AppModel {
     func migrateWindow(from old: UUID, to new: UUID) {
         for i in instances where i.windowID == old { i.windowID = new }
         if let oldConfig = windowConfigs[old] {
-            if windowConfigs[new]?.projectPath == nil || !instances(in: new).isEmpty { windowConfigs[new] = oldConfig }
+            // A saved config without a project is a window whose project you closed: keep it that way.
+            if windowConfigs[new] == nil || !instances(in: new).isEmpty { windowConfigs[new] = oldConfig }
             windowConfigs[old] = nil
             persistWindowConfigs()
         }
@@ -261,6 +262,36 @@ final class AppModel {
         panel.canChooseFiles = false
         panel.prompt = "Open Project"
         if panel.runModal() == .OK, let url = panel.url { setProject(url.path, for: window) }
+    }
+
+    /// Back to "Choose a project folder" in this window, after closing the terminals it shows (asks first when some
+    /// still run). Other windows on the same project keep theirs; a dashboard shows no terminals, so it closes none.
+    func closeProject(in window: UUID) {
+        guard let path = config(window).projectPath else { return }
+        let shown = config(window).role == .terminals ? instances(in: window) : []
+        let running = shown.filter { $0.status != .exited }
+        if !running.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = "Close \((path as NSString).lastPathComponent)?"
+            alert.informativeText = Self.closeProjectMessage(running: running.count,
+                                                             working: running.filter { $0.status == .working }.count)
+            alert.addButton(withTitle: "Close Project")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        for inst in shown { close(inst) }
+        update(window) {
+            $0.projectPath = nil
+            $0.selectedInstanceID = nil
+            $0.zoomed = false
+        }
+        releaseUnusedProjects()
+    }
+
+    nonisolated static func closeProjectMessage(running: Int, working: Int) -> String {
+        "This stops the \(running == 1 ? "terminal" : "\(running) terminals") in this window. "
+            + (working > 0 ? "\(working) \(working == 1 ? "is" : "are") still working. " : "")
+            + "Conversations stay saved: resume them from Activity › Sessions. No files are changed."
     }
 
     func project(_ path: String) -> ProjectContext {
@@ -332,6 +363,8 @@ final class AppModel {
 
     func move(_ inst: ClaudeInstance, to window: UUID) {
         inst.windowID = window
+        // A window without a project shows no terminals: take the instance's folder.
+        if config(window).projectPath == nil { setProject(inst.cwd, for: window) }
         update(window) { $0.selectedInstanceID = inst.id }
         saveInstances()
     }
