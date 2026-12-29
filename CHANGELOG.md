@@ -22,7 +22,7 @@
 - Unit tests (`scripts/test.sh`, Swift Testing): plan usage and weekly forecast, the 5-hour window estimate, project
   roll-up, "Always allow" rules, git status parsing, account parsing, the iPhone file format, formatting, launch
   options. The app starts nothing when it hosts the tests.
-- User guide (docs/Maestro-User-Guide.pdf) and a tooltip on every button, badge and figure.
+- A tooltip on every button, badge and figure.
 - Account: Settings › Account shows the signed-in Claude account (name, email, plan and tier, list price,
   organisation, role, login expiry…), with Sign Out…, Switch Account… / Sign In… and claude.ai links; an Account section in the usage bar (plan, list price, name, email, login expiry)
   and an Account submenu in its right-click menu (billing, usage limits, account details).
@@ -82,13 +82,12 @@
   tokens per day and per hour; when you work; turn length; tool calls; today's API errors; permission prompts; and
   one Sessions list (all Claude Code sessions, with files, commits and lines for those that ran in Maestro). The
   side-screen Dashboard shows the two side by side. Saved windows and `--panel git|files|usage` keep working.
-- The demo's week resets 45 hours after it is made, so the guide's pictures always show a week under way.
+- The demo's week resets 45 hours after it is made, so it always shows a week under way.
 - Builds use pinned package versions: SwiftTerm 1.99.6 exactly, with a committed `Package.resolved`
   (`scripts/generate.sh`). Strict concurrency checking is on for every target.
 - `scripts/build.sh --install` waits until Maestro has really quit before replacing it, and stops if it doesn't.
 - `scripts/demo/make-demo.py` only deletes a folder it made itself (never your home or a folder above it);
-  `run-demo.sh` explains its arguments and says where your settings are saved. `docs/guide/render.sh` stops with a
-  clear message when Chrome is missing (`CHROME=` to point at it) or the PDF wasn't written.
+  `run-demo.sh` explains its arguments and says where your settings are saved.
 - Settings › iPhone & iPad lists exactly what the shared file contains (account name and email, plan, this Mac's
   name, project folder names, instance names, figures) and what never is, and shows when it was last written or
   why the last write failed.

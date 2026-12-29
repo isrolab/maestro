@@ -269,12 +269,11 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   layer 25 = floating bar, bounds) and a throwaway cover window: half covered → no floating bar, fully covered → shown,
   uncovered → gone; vertical bar 112 pt wide against the right edge. Don't filter that list by app name: a third
   app covering Maestro was missed that way.
+- Installed app, 2026-12-29, the user confirming: no blurred band over the terminals' headers since `SlidingPanels`; dragging the
+  panels' edges; the usage row's right-click menu and tooltips.
 
 ## Not yet verified with real use
-The usage bar's row in the windows: seen in the installed app (the user's screenshot, 2026-12-29); not tried there: dragging the
-window by it, its right-click menu, tooltips, "+N". Narrower windows only rendered hidden, with a replica of the buttons, macOS 27.
-`SlidingPanels`: the slide animations and dragging both edges. The blurred band is gone in a replica (no
-`NSTitlebarBackgroundView` but the toolbar's); the fix is installed, the user hasn't confirmed it yet.
+Dragging the window by the usage bar's row, its "+N", and the row in narrower windows (only rendered hidden, with a replica of the buttons, macOS 27).
 "N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
 The horizontal ⇄ vertical round trip keeping both places, the slim bar's tooltips, the floating bar after minimising or
@@ -283,7 +282,7 @@ Permission prompts answered from Maestro ("Always allow…"), the Activity timel
 the pane-header context gauge / lines, layout presets across 3 screens.
 Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with git on a test repo, not in the panel.
 
-## iOS app, account, demo, guide (2026-12-23)
+## iOS app, account, demo (2026-12-23)
 - Target `MaestroMobile` (iOS 17, iPhone + iPad, bundle `com.isrolab.maestro.mobile`) shares `Shared/` with the Mac
   app. The Mac (not sandboxed, no entitlement needed) writes `~/Library/Mobile Documents/com~apple~CloudDocs/Maestro/
   <computer>.json` every 60 s (`DashboardExport`, observable: `lastWrite` / `lastError` and the list of what is
@@ -301,15 +300,12 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   it (HOME + CFFIXED_USER_HOME + ZDOTDIR; UserDefaults are NOT redirected, so it saves and restores them). Quit the
   user's Maestro first (the script refuses otherwise) and relaunch it afterwards. Transcript records must be compact
   JSON: the scanner matches `"type":"assistant"` byte for byte.
-- The guide's screenshots predate 2026-12-29 (old + button, sidebar, tabs in the side panel, "Start N" buttons, no usage bar in the windows, old project list, no vertical bar, Settings
-  without "Usage bar"): retake them with the demo when the user agrees to quit Maestro.
-- Guide: `docs/guide/guide.html` + `img/`; `docs/guide/render.sh` inlines the images (headless Chrome printed before
-  file images loaded) and prints `docs/Maestro-User-Guide.pdf` with a throwaway Chrome profile (`CHROME=` overrides
-  the browser path; it fails when the PDF wasn't rewritten).
+- There is no user guide any more (removed on 2026-12-29 at the user's request; it is in git history before that): the
+  README is the only user-facing doc. Don't recreate it.
 
 ## Conventions
 - Claude decides when to commit (one commit per feature/fix, then push). Before every commit: document the change
-  (README, CHANGELOG, this file, docs/guide when the UI changes) and re-check the existing docs against the code. The .xcodeproj and build/ stay out of git.
+  (README, CHANGELOG, this file) and re-check the existing docs against the code. The .xcodeproj and build/ stay out of git.
 - Main-model pieces: `OutageMonitor`, `ConflictDetector`, `Notifier` (Maestro/App), injected clock/notify, tested.
   `ProjectPath.contains/relative` and `ClaudeTools.edit` are the one rule for "in the project" and "edit tools".
 - Colour levels: `UsageLevel` everywhere (orange from 75%, red from 90%): plan limits, CPU/RAM/disk rings, context gauge.

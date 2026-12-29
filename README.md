@@ -6,9 +6,6 @@ with a live Code panel (git and files) and an Activity panel, plus an always-on-
 Runs on macOS 14 or later, on Apple silicon and Intel Macs (universal build). A companion app for iPhone and iPad
 (iOS 17+) shows the usage figures away from the Mac.
 
-**User guide:** [docs/Maestro-User-Guide.pdf](docs/Maestro-User-Guide.pdf) explains every panel, button and menu,
-with the flows of a working day on a demo project. Every button also has a tooltip.
-
 ## Build & run
 
 ```sh
@@ -195,8 +192,7 @@ Maestro/Views      SwiftUI views
 Shared             used by both apps: DashboardSnapshot (the exported file's format), Fmt, UsageLevel, JSON helpers
 MaestroTests       unit tests (Swift Testing), run with scripts/test.sh
 MaestroMobile      iPhone/iPad app
-scripts/demo       demo home (fake project, fake claude) used for the guide's screenshots
-docs/guide         the user guide's source (HTML + images); render.sh prints it to docs/Maestro-User-Guide.pdf
+scripts/demo       demo home (fake project, fake claude) to try or picture the app without your own data
 ```
 
 Project: XcodeGen spec `project.yml` → `Maestro.xcodeproj` (generated, not in git), target and scheme `Maestro`,
