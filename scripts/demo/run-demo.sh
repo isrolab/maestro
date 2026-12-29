@@ -12,10 +12,23 @@ DEMO="$(cd "$1" && pwd -P)"; shift
 [ -f "$DEMO/.maestro-demo" ] || echo "Note: $DEMO has no .maestro-demo marker (made by an older make-demo.py?)." >&2
 if pgrep -xq Maestro; then echo "Quit Maestro first (the demo shares its settings)."; exit 1; fi
 SAVED="$DEMO/.your-maestro-settings.plist"
-defaults export com.isrolab.maestro "$SAVED" 2>/dev/null || true
-echo "Your Maestro settings are saved in $SAVED (put back when the demo quits;"
-echo "by hand: defaults import com.isrolab.maestro \"$SAVED\")."
-restore() { defaults delete com.isrolab.maestro 2>/dev/null || true; [ -s "$SAVED" ] && defaults import com.isrolab.maestro "$SAVED"; echo "Your Maestro settings are back."; }
+# Never delete settings without a backup: when they exist and can't be exported, stop here.
+HAD_SETTINGS=0
+if defaults read com.isrolab.maestro >/dev/null 2>&1; then
+  if ! defaults export com.isrolab.maestro "$SAVED.tmp" || [ ! -s "$SAVED.tmp" ]; then
+    rm -f "$SAVED.tmp"
+    echo "Could not save your Maestro settings (defaults export failed): demo not started." >&2
+    exit 1
+  fi
+  mv -f "$SAVED.tmp" "$SAVED"
+  HAD_SETTINGS=1
+  echo "Your Maestro settings are saved in $SAVED (put back when the demo quits;"
+  echo "by hand: defaults import com.isrolab.maestro \"$SAVED\")."
+fi
+restore() {
+  defaults delete com.isrolab.maestro 2>/dev/null || true
+  if [ "$HAD_SETTINGS" = 1 ]; then defaults import com.isrolab.maestro "$SAVED" && echo "Your Maestro settings are back."; fi
+}
 trap restore EXIT
 defaults delete com.isrolab.maestro 2>/dev/null || true
 defaults write com.isrolab.maestro restoreInstances -bool false

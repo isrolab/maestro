@@ -1,9 +1,15 @@
 name: Maestro
 options:
+  minimumXcodeGenVersion: 2.45.0
   bundleIdPrefix: com.isrolab
   deploymentTarget:
     macOS: "14.0"
     iOS: "17.0"
+settings:
+  base:
+    # One version for the Mac and iPhone / iPad apps.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
 packages:
   SwiftTerm:
     url: https://github.com/migueldeicaza/SwiftTerm
@@ -27,8 +33,6 @@ targets:
         # Swift 6 language mode: data races are errors; any warning fails the build.
         SWIFT_STRICT_CONCURRENCY: complete
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Maestro
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
@@ -80,8 +84,6 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Maestro

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Regenerates the app icon at every size from scripts/make-icon.swift.
-set -e
+set -eu
 cd "$(dirname "$0")/.."
 dir=Maestro/Assets.xcassets/AppIcon.appiconset
 swift scripts/make-icon.swift "$dir/icon_1024.png"

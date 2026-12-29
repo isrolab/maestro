@@ -21,14 +21,20 @@ if [[ "${1:-}" == "--device" ]]; then
   echo "Built: $APP"
   # Install on each real (not simulated) iPhone / iPad paired with this Mac.
   xcrun devicectl list devices --json-output build/devices.json > /dev/null
-  for id in $(python3 -c 'import json; d=json.load(open("build/devices.json"))
+  DEVICES=$(python3 -c 'import json; d=json.load(open("build/devices.json"))
 for x in d["result"]["devices"]:
-    if x.get("hardwareProperties",{}).get("reality") == "physical": print(x["identifier"])'); do
+    if x.get("hardwareProperties",{}).get("reality") == "physical": print(x["identifier"])')
+  if [ -z "$DEVICES" ]; then
+    echo "No paired iPhone or iPad found: pair one in Xcode › Window › Devices and Simulators, then run again."
+    exit 0
+  fi
+  for id in $DEVICES; do
     xcrun devicectl device install app --device "$id" "$APP" && echo "Installed on $id"
   done
 else
   if ! xcodebuild -project Maestro.xcodeproj -scheme MaestroMobile -configuration Debug \
-       -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios build > build/ios.log 2>&1; then
+       -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios -onlyUsePackageVersionsFromResolvedFile \
+       build > build/ios.log 2>&1; then
     grep -E "error:" build/ios.log | sort -u | head -20; echo "BUILD FAILED (build/ios.log)"; exit 1
   fi
   echo "Built: build/ios/Build/Products/Debug-iphonesimulator/Maestro.app"
