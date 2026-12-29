@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import UserNotifications
 
 enum WindowRole: String, Codable, CaseIterable, Identifiable {
     case terminals, dashboard
@@ -70,6 +69,11 @@ final class AppModel {
     let system = SystemMonitor()
     let layouts = LayoutStore()
     let account = ClaudeAccount()
+    let notifier: Notifier
+    /// Claude stopped / works again (`outage`, `outageRecovered` forward to it).
+    let outageMonitor: OutageMonitor
+    /// Files changed by several instances (`conflicts` forwards to it).
+    let conflictDetector: ConflictDetector
     @ObservationIgnored var nsWindows: [UUID: NSWindow] = [:]
     @ObservationIgnored private var projects: [String: ProjectContext] = [:]
     @ObservationIgnored private var timer: Timer?
@@ -80,10 +84,13 @@ final class AppModel {
         set { UserDefaults.standard.set(newValue, forKey: "fontSize") }
     }
     var restoreInstances: Bool { UserDefaults.standard.object(forKey: "restoreInstances") as? Bool ?? true }
-    var notificationsOn: Bool { UserDefaults.standard.object(forKey: "notifications") as? Bool ?? true }
     var claudeExtraArgs: String { UserDefaults.standard.string(forKey: "claudeExtraArgs") ?? "" }
 
     private init() {
+        let notifier = Notifier()
+        self.notifier = notifier
+        outageMonitor = OutageMonitor(notify: { notifier.notify(title: $0, body: $1, instance: $2) })
+        conflictDetector = ConflictDetector(notify: { notifier.notify(title: $0, body: $1, instance: $2) })
         recentProjects = UserDefaults.standard.stringArray(forKey: "recentProjects") ?? []
         if let data = UserDefaults.standard.data(forKey: "windowConfigs"),
            let configs = try? JSONDecoder().decode([UUID: WindowConfig].self, from: data) {
@@ -94,13 +101,13 @@ final class AppModel {
     func start() {
         HookSetup.install(clearEvents: true)
         GlobalTracking.repointIfChanged()
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        notifier.requestAuthorization()
         usage.start()
         system.start()
         account.start()
         DashboardExport.shared.start()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
-            MainActor.assumeIsolated { AppModel.shared.tick() }
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
         }
         if restoreInstances {
             if LaunchOptions.value("--project") == nil { restoreSavedInstances() }
@@ -126,9 +133,14 @@ final class AppModel {
             pollGlobalStatus()
             for (time, obj) in live.poll() { plan.ingest(statusJSON: obj, at: time) }
         }
-        if tickCount % 10 == 0 { checkConflicts() }
-        if tickCount % 4 == 0, usage.version != outageCheckedVersion { checkTranscriptsForOutage() }
-        if let r = outageRecovered, Date().timeIntervalSince(r.at) > 120 { outageRecovered = nil }
+        if tickCount % 10 == 0 {
+            conflictDetector.check(instances.map { .init(name: $0.name, id: $0.id, files: $0.recentEdits) })
+        }
+        if tickCount % 4 == 0 {
+            let snap = usage.snapshot
+            outageMonitor.checkTranscripts(version: usage.version, errors: snap.errors, lastReply: snap.lastReply)
+        }
+        outageMonitor.expireRecovered()
         if tickCount % 60 == 0 { activity.save() }
         let waiting = instances.filter(\.needsAttention).count
         let badge = waiting > 0 ? "\(waiting)" : nil
@@ -282,14 +294,14 @@ final class AppModel {
                                   resumeSessionID: resume?.sessionID,
                                   fontSize: CGFloat(fontSize),
                                   extraArgs: [claudeExtraArgs, launchArgs].filter { !$0.isEmpty }.joined(separator: " "))
-        inst.onTurnFinished = { [weak self] inst, message in self?.notifyTurnFinished(inst, message: message) }
+        inst.onTurnFinished = { [weak self] inst, message in self?.notifier.notifyTurnFinished(inst, message: message) }
         inst.onStatusChange = { [weak self] inst, old, since in self?.logSpan(inst, status: old, since: since) }
         inst.onPermission = { [weak self] inst, tool, input in self?.logPermission(inst, tool: tool, input: input) }
         inst.onSessionEnded = { [weak self] inst, sid, start in self?.summarize(inst, session: sid, start: start) }
         inst.onFailure = { [weak self] inst, kind, text in
-            self?.reportFailure(kind: kind, text: text, at: Date(), project: inst.cwd, instance: inst.id)
+            self?.outageMonitor.reportFailure(kind: kind, text: text, at: Date(), project: inst.cwd, instance: inst.id)
         }
-        inst.onReply = { [weak self] _ in self?.reportReply(at: Date()) }
+        inst.onReply = { [weak self] _ in self?.outageMonitor.reportReply(at: Date()) }
         instances.append(inst)
         update(window) { $0.selectedInstanceID = inst.id }
         saveInstances()
@@ -316,7 +328,7 @@ final class AppModel {
         let saved = SavedInstance(id: UUID(), name: inst.name, cwd: inst.cwd, windowID: inst.windowID, sessionID: inst.currentSessionID)
         inst.terminate()
         instances.remove(at: idx)
-        guard let w = inst.windowID else { return }
+        guard let w = inst.windowID else { saveInstances(); return }
         // A conversation can only be resumed once Claude has saved it (after the first message).
         if UsageStore.transcriptExists(sessionID: saved.sessionID) { newInstance(in: w, resume: saved) }
         else { newInstance(in: w, cwd: saved.cwd, name: saved.name) }
@@ -421,121 +433,24 @@ final class AppModel {
                                          tokens: tokens, files: files, commits: commits,
                                          linesAdded: lines?.linesAdded ?? 0, linesRemoved: lines?.linesRemoved ?? 0)
             self.activity.addSummary(summary)
-            self.notify(title: "\(name) — session finished",
+            self.notifier.notify(title: "\(name) — session finished",
                         body: "\(Fmt.duration(summary.duration)) · \(Fmt.tokens(tokens)) tokens · \(files.count) files · \(commits) commits"
                             + (summary.linesAdded + summary.linesRemoved > 0 ? " · +\(summary.linesAdded) −\(summary.linesRemoved)" : ""),
                         instance: nil)
         }
     }
 
-    // MARK: Conflicts
+    // MARK: Conflicts, outages (forwarded for the views)
 
-    struct FileConflict: Identifiable {
-        var file: String
-        var instances: [(name: String, id: UUID, time: Date)]
-        var id: String { file }
-    }
+    typealias FileConflict = Maestro.FileConflict
 
     /// Files changed by two or more instances in the last 10 minutes.
-    var conflicts: [FileConflict] = []
-    @ObservationIgnored private var notifiedConflicts: Set<String> = []
-    static let conflictWindow: TimeInterval = 600
+    var conflicts: [FileConflict] { conflictDetector.conflicts }
 
-    private func checkConflicts() {
-        let cutoff = Date().addingTimeInterval(-Self.conflictWindow)
-        var byFile: [String: [(name: String, id: UUID, time: Date)]] = [:]
-        for i in instances {
-            for (f, t) in i.recentEdits where t >= cutoff { byFile[f, default: []].append((i.name, i.id, t)) }
-        }
-        let found = byFile.filter { $0.value.count > 1 }
-            .map { FileConflict(file: $0.key, instances: $0.value.sorted { $0.time < $1.time }) }
-            .sorted { $0.file < $1.file }
-        if found.map(\.id) != conflicts.map(\.id) || found.map({ $0.instances.map(\.id) }) != conflicts.map({ $0.instances.map(\.id) }) {
-            conflicts = found
-        }
-        for c in found {
-            let key = c.file + "|" + c.instances.map(\.id.uuidString).sorted().joined()
-            guard notifiedConflicts.insert(key).inserted else { continue }
-            notify(title: "Same file changed by \(c.instances.count) instances",
-                   body: "\((c.file as NSString).lastPathComponent): " + c.instances.map(\.name).joined(separator: " and "),
-                   instance: c.instances.last?.id)
-        }
-    }
-
-    func conflicts(for inst: ClaudeInstance) -> [FileConflict] {
-        conflicts.filter { $0.instances.contains { $0.id == inst.id } }
-    }
-
-    // MARK: Claude stopped / works again
+    func conflicts(for inst: ClaudeInstance) -> [FileConflict] { conflictDetector.conflicts(for: inst.id) }
 
     /// Claude stopped answering (payment, account, limit, servers), in any session; shown in the usage bar.
-    var outage: ServiceOutage?
+    var outage: ServiceOutage? { outageMonitor.outage }
     /// Claude answered again after an outage: shown in the bar for 2 minutes.
-    var outageRecovered: (headline: String, since: Date, at: Date)?
-    @ObservationIgnored private var outageCheckedVersion = -1
-    @ObservationIgnored private var outageErrorsSeen = Date.distantPast
-
-    /// A turn ended on an API error. Only errors that stop every request count (not a too-long reply).
-    func reportFailure(kind: String, text: String, at time: Date, project: String, instance: UUID?) {
-        guard ServiceStatus.isBlocking(kind: kind, text: text) else { return }
-        if var o = outage {
-            guard time > o.lastFailure else { return }
-            o.lastFailure = time; o.kind = kind; o.message = text; o.project = project
-            outage = o
-            return
-        }
-        let o = ServiceOutage(kind: kind, message: text, since: time, lastFailure: time, project: project)
-        outage = o
-        outageRecovered = nil
-        notify(title: "Claude stopped working: \(o.headline)",
-               body: text.isEmpty ? "Your Claude Code sessions get an error instead of an answer." : text,
-               instance: instance)
-    }
-
-    /// Claude answered after `time`: if that is after the last failure, it works again.
-    func reportReply(at time: Date) {
-        guard let o = outage, time > o.lastFailure else { return }
-        outage = nil
-        outageRecovered = (o.headline, o.since, Date())
-        notify(title: "Claude works again",
-               body: "It stopped \(Fmt.duration(time.timeIntervalSince(o.since))) (\(o.headline.lowercased())), "
-                   + "since \(o.since.formatted(date: .omitted, time: .shortened)).",
-               instance: nil)
-    }
-
-    /// Sessions outside Maestro (and Maestro's own, a few seconds later): API errors and replies in the transcripts.
-    private func checkTranscriptsForOutage() {
-        outageCheckedVersion = usage.version
-        let snap = usage.snapshot
-        if let e = ServiceStatus.latestFailure(in: snap.errors, after: outageErrorsSeen, lastReply: snap.lastReply) {
-            reportFailure(kind: e.kind, text: e.text, at: e.time, project: e.project, instance: nil)
-        }
-        if let last = snap.errors.last?.time { outageErrorsSeen = max(outageErrorsSeen, last) }
-        if let r = snap.lastReply { reportReply(at: r) }
-    }
-
-    // MARK: Notifications
-
-    private func notify(title: String, body: String, instance: UUID?) {
-        guard notificationsOn else { return }
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
-        if let instance { content.userInfo = ["instance": instance.uuidString] }
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
-    }
-
-    private func notifyTurnFinished(_ inst: ClaudeInstance, message: String?) {
-        guard notificationsOn else { return }
-        let isFrontAndFocused = NSApp.isActive && inst.terminal.isFocused
-        guard !isFrontAndFocused else { return }
-        let content = UNMutableNotificationContent()
-        content.title = inst.name
-        content.body = message ?? "Finished — waiting for you"
-        content.sound = .default
-        content.userInfo = ["instance": inst.id.uuidString]
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
-        if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
-    }
+    var outageRecovered: OutageMonitor.Recovered? { outageMonitor.recovered }
 }
