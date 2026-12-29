@@ -121,13 +121,29 @@ private struct UsageBarFrame: ViewModifier {
                 .fixedSize(horizontal: false, vertical: true)
                 .background(Color(white: 0.09))
                 .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
-                .overlay(UsageBarRightClick())
+                .overlay(UsageBarMouse())
         } else {
             content
                 .fixedSize()
                 .shadow(color: .black.opacity(0.6), radius: 1, y: 0.5)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(opacity)))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.12)))
+        }
+    }
+}
+
+/// Lays the docked bar over the top of the window's split view, under the toolbar; the columns pad themselves by its
+/// `height`. (Stacking it above the split view needs a window without `.fullSizeContentView`: see CLAUDE.md.)
+struct DockedUsageBar: ViewModifier {
+    let shown: Bool
+    @Binding var height: CGFloat
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .top) {
+            if shown {
+                UsageBarView(docked: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            }
         }
     }
 }

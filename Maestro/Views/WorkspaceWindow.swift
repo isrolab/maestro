@@ -7,25 +7,28 @@ struct WorkspaceWindow: View {
     @Environment(\.openSettings) private var openSettings
 
     @AppStorage("usageBarVisible") private var showUsageBar = true
+    @State private var barHeight: CGFloat = 68
+    private var barInset: CGFloat { showUsageBar ? barHeight : 0 }
 
     private var config: WindowConfig { model.config(windowID) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if showUsageBar { UsageBarView(docked: true) }
-            NavigationSplitView {
-                SidebarView(windowID: windowID)
-                    .navigationSplitViewColumnWidth(min: 210, ideal: 250, max: 360)
-            } detail: {
-                detail
-                    .inspector(isPresented: Binding(
-                        get: { config.role == .terminals && config.showInspector && config.projectPath != nil },
-                        set: { v in if config.projectPath != nil { model.update(windowID) { $0.showInspector = v } } })) {
-                        InspectorView(windowID: windowID)
-                            .inspectorColumnWidth(min: 300, ideal: 440, max: 900)
-                    }
-            }
+        NavigationSplitView {
+            SidebarView(windowID: windowID)
+                .padding(.top, barInset)
+                .navigationSplitViewColumnWidth(min: 210, ideal: 250, max: 360)
+        } detail: {
+            detail
+                .padding(.top, barInset)
+                .inspector(isPresented: Binding(
+                    get: { config.role == .terminals && config.showInspector && config.projectPath != nil },
+                    set: { v in if config.projectPath != nil { model.update(windowID) { $0.showInspector = v } } })) {
+                    InspectorView(windowID: windowID)
+                        .padding(.top, barInset)
+                        .inspectorColumnWidth(min: 300, ideal: 440, max: 900)
+                }
         }
+        .modifier(DockedUsageBar(shown: showUsageBar, height: $barHeight))
         .navigationTitle(model.windowTitle(windowID))
         .toolbar { toolbar }
         .focusedSceneValue(\.maestroWindow, windowID)
@@ -40,9 +43,6 @@ struct WorkspaceWindow: View {
             openSettings()
         }
         .background(WindowAccessor { window in
-            // Content under the title bar makes macOS shade the top 52 pt of the split view, wherever it starts: with the
-            // usage bar above it, that shade fell on the pane headers.
-            if window.styleMask.contains(.fullSizeContentView) { window.styleMask.remove(.fullSizeContentView) }
             guard model.nsWindows[windowID] !== window else { return }
             // SwiftUI can hand the same window a different (restored) id after the first render.
             if let old = model.nsWindows.first(where: { $0.value === window && $0.key != windowID })?.key {

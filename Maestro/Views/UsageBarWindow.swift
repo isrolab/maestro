@@ -154,15 +154,21 @@ final class UsageBarPanel: NSPanel {
     }
 }
 
-/// Right-click anywhere on the docked bar opens the same menu; every other event goes through to the view below.
-struct UsageBarRightClick: NSViewRepresentable {
+/// The docked bar's mouse: a drag moves the window and a right-click opens the menu, as on the floating bar. Hovering
+/// still reaches the figures below (their tooltips).
+struct UsageBarMouse: NSViewRepresentable {
     final class Catcher: NSView {
         override func hitTest(_ point: NSPoint) -> NSView? {
-            guard let e = NSApp.currentEvent else { return nil }
-            let isMenuClick = e.type == .rightMouseDown || (e.type == .leftMouseDown && e.modifierFlags.contains(.control))
-            return isMenuClick ? super.hitTest(point) : nil
+            switch NSApp.currentEvent?.type {
+            case .leftMouseDown, .rightMouseDown: super.hitTest(point)
+            default: nil
+            }
         }
         override func menu(for event: NSEvent) -> NSMenu? { UsageBarMenu.shared.make() }
+        override func mouseDown(with event: NSEvent) {
+            if event.modifierFlags.contains(.control) { NSMenu.popUpContextMenu(UsageBarMenu.shared.make(), with: event, for: self) }
+            else { window?.performDrag(with: event) }
+        }
     }
     func makeNSView(context: Context) -> Catcher { Catcher() }
     func updateNSView(_ view: Catcher, context: Context) {}

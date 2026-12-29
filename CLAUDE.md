@@ -116,10 +116,12 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Docked or floating (the user's rule, 2026-12-29): Maestro focused with a window in sight → `UsageBarView(docked: true)`
   at the top of `WorkspaceWindow`, no floating panel; otherwise the panel (`shouldFloat`, `update()` on app
   activation and each tick). The docked bar stays, dimmed, when Maestro loses the focus: removing it would resize
-  every terminal at each app switch. It sits in a VStack above the NavigationSplitView, and `WindowAccessor` removes
-  `.fullSizeContentView`: with it, NSSplitView shades its own top 52 pt (over the pane headers). `safeAreaInset` and a
-  titlebar accessory both hid content. Layouts can be tried in a throwaway test: NSHostingController with
-  `sceneBridgingOptions`, a window with alpha 0, `cacheDisplay`.
+  every terminal at each app switch. `DockedUsageBar` overlays it on the NavigationSplitView and each column pads its
+  top by the bar's height. Don't stack it above the split view: NSSplitView then shades its own top 52 pt (over the
+  pane headers), and removing `.fullSizeContentView` to avoid that shipped with a report that windows couldn't be
+  moved (2026-12-29, exact mechanism not found). `safeAreaInset` and a titlebar accessory both hid content.
+  Layouts can be tried in a throwaway test: NSHostingController with `sceneBridgingOptions`, a window with alpha 0,
+  `cacheDisplay`.
   `fit` switches to two rows when one row is wider than the screen, unless the user picked a layout
   (`usageBarRowsChosen`), and keeps the bar's left edge on screen.
 - "Claude stopped" (`AppModel.outage`, `Usage/ServiceStatus.swift`): blocking API errors (rate_limit,
