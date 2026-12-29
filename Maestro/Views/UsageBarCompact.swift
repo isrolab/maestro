@@ -3,7 +3,7 @@ import SwiftUI
 /// The usage bar in Maestro's windows: a row of its own under the toolbar, across the whole window. The toolbar can't be
 /// taller than 52 pt, and these are the window's most important figures: they get bigger text and room around it.
 struct UsageBarStrip: View {
-    static let height: CGFloat = 84
+    static let height: CGFloat = 78
 
     var body: some View {
         VStack(spacing: 0) {
@@ -52,7 +52,7 @@ struct UsageBarCompact: View {
     }
 
     /// Biggest first.
-    static let scales: [CGFloat] = [1.25, 1.2, 1.15, 1.1, 1.05, 1]
+    static let scales: [CGFloat] = [1.125, 1.1, 1.05, 1]
 
     /// The floating bar's sections, whole.
     private func full(_ shown: [UsageBarSection], scale: CGFloat, dense: Bool, now: Date) -> some View {

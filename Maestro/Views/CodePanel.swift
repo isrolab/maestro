@@ -430,7 +430,7 @@ struct CodePanel: View {
 /// The lists' text size and row height, in line with the top bar.
 private struct PanelList: ViewModifier {
     func body(content: Content) -> some View {
-        content.font(.panelText).controlSize(.small).environment(\.defaultMinListRowHeight, 20)
+        content.font(.panelText).controlSize(.small).scrollContentBackground(.hidden).environment(\.defaultMinListRowHeight, 20)
     }
 }
 

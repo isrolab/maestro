@@ -121,10 +121,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `WorkspaceWindow`; the floating panel shows only when no Maestro window is visible on any screen, whatever has the
   focus (`shouldFloat`; `update()` on occlusion changes and each tick). `WindowCover` decides from the window
   server's list of positions: `NSWindow.occlusionState` alone stays `.visible` behind WhatsApp covering it all.
-  The row (`Views/UsageBarCompact.swift`): `UsageBarStrip`, 84 pt, full width, above both panels. The user's choice (option
+  The row (`Views/UsageBarCompact.swift`): `UsageBarStrip`, 78 pt, full width, above both panels. The user's choice (option
   A, 2026-12-29) after the figures were inside the toolbar: macOS keeps a unified toolbar at 52 pt whatever its items'
   height, so they were too small there. `ViewThatFits` picks the floating bar's own sections at the biggest `scales`
-  that fits (`usageBarScale`; sizes in those sections go through `.barFont` and `* scale`), then tight (`usageBarDense`,
+  that fits (at most 1.125: 1.25 was too big for the user) (`usageBarScale`; sizes in those sections go through `.barFont` and `* scale`), then tight (`usageBarDense`,
   about 1,165 pt with the user's sections), roomy, compact, then fewer sections (`leastImportantFirst`) with "+N". Shared
   sections use `.foreground`, never `.white` (light mode).
   Toolbar: an item gets the width it asks for and the buttons go into the » menu when that is too much; `.principal`
@@ -156,13 +156,16 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   for the work (instances, code, activity, charts the bar has no room for), the bar for the figures. Settings ›
   Account still shows the account next to Sign Out / Switch Account.
 - Panels (the user's choice, 2026-12-29; no tabs, no instance list): `ActivityPanel` (+ the sections in
-  `ActivityCharts.swift`) on the left in `LeadingPanel` (`WindowConfig.showActivity`, nil = hidden; `configsAtLaunch` clears it: closed at every launch, the user's request), `CodePanel` on the right in
-  the inspector (`showInspector`): on top the read-only files explorer (its own pane, `codeShowExplorer`; the user's
+  `ActivityCharts.swift`) on the left in `SlidingPanels` (`WindowConfig.showActivity`, nil = hidden; `configsAtLaunch` clears it: closed at every launch, the user's request), `CodePanel` on the right
+  (`showInspector`): on top the read-only files explorer (its own pane, `codeShowExplorer`; the user's
   request), then git: header, Changes with editor tags / live dots / ⚠, commit box, Changing now,
   Commits; sections fold with `Section(isExpanded:)`, state in `code*` defaults. Activity's scope is `@State`: always opens on All projects, the first tab. A new `WindowConfig` field must be
   optional, or saved `windowConfigs` and layouts don't decode. `--panel` opens only the one it names and accepts old names.
-  `LeadingPanel`, not NavigationSplitView, whose sidebar takes the full height and pushes the toolbar aside; no
-  `.clipped()` around the inspector or the split views: their top 52 pt went under the toolbar. Toolbar buttons say
+  `SlidingPanels` is plain SwiftUI: NavigationSplitView's sidebar pushes the toolbar aside, and `.inspector`'s split view
+  draws an `NSTitlebarBackgroundView` (52 pt, blurred) at its own top, which covered the terminals' headers once the
+  usage bar's row was above it (2026-12-29; toolbar background and scroll edge modifiers don't remove it, and
+  `cacheDisplay` renders may not show it: look for the view). No `.clipped()` around the panels or split views: their
+  top 52 pt went under the toolbar. Toolbar buttons say
   what the old sidebar did: "N hidden" (menu, `unplacedInstances`) and "Mac busy". Diff and commit-file loads use `.task(id:)` so a slow, older result can't replace a newer one.
 - Session in the bar: the plan's 5-hour limit when Claude Code reports `five_hour`; the user's plan doesn't, so
   it shows the current 5-hour window estimated from activity (`UsageStats.windowStart`: first message after a

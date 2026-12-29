@@ -18,16 +18,12 @@ struct WorkspaceWindow: View {
     var body: some View {
         VStack(spacing: 0) {
             if showUsageBar { UsageBarStrip() }
-            LeadingPanel(shown: activityShown) {
+            SlidingPanels(showLeading: activityShown, showTrailing: panelsProject != nil && config.showInspector) {
                 if let path = panelsProject { WithProject(path: path) { ActivityPanel(project: $0) } }
             } main: {
                 detail
-                    .inspector(isPresented: Binding(
-                        get: { config.showInspector && panelsProject != nil },
-                        set: { v in if panelsProject != nil { model.update(windowID) { $0.showInspector = v } } })) {
-                        Group { if let path = panelsProject { WithProject(path: path) { CodePanel(project: $0) } } }
-                            .inspectorColumnWidth(min: 300, ideal: 440, max: 900)
-                    }
+            } trailing: {
+                if let path = panelsProject { WithProject(path: path) { CodePanel(project: $0) } }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
