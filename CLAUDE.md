@@ -146,7 +146,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   whatever sections are ticked, then "Claude works again" for 2 minutes; both send a notification. Account-wide, so
   it is in the bar only, not the main window (only the failed instance's own status is there).
 - Sidebar (`sidebarShown`, off by default since 2026-12-29: the user found it a waste, it repeated the pane headers). While
-  it is hidden, toolbar buttons say what only it knew: "N hidden" (`unplacedInstances`) and "Mac busy".
+  it is hidden, it slides in with
+  `LeadingPanel`, not NavigationSplitView, whose sidebar takes the full height and pushes the toolbar aside (the user's
+  request); no `.clipped()` around the inspector or the split views: their top 52 pt went under the toolbar. Toolbar buttons say what only it knew: "N hidden" (`unplacedInstances`) and "Mac busy".
 - No forecast in the bar (the user finds it useless there); it is in the Activity panel.
 - **The main window, outside its toolbar's usage bar, never repeats what the bar shows** (the user's rule, 2026-12-25): no account line, plan
   bars or countdowns, token totals, top models / projects, or Mac CPU / RAM / disk in the sidebar or panels. The window is
@@ -262,7 +264,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 
 ## Not yet verified with real use
 The usage bar in the toolbar (dragging the window by it, its right-click menu, tooltips, "+N"): rendered in hidden windows
-900 to 1,920 pt wide with a replica of the buttons (`NSToolbar.visibleItems`, hit tests), macOS 27 only.
+900 to 1,920 pt wide with a replica of the buttons (`NSToolbar.visibleItems`, hit tests), macOS 27 only; the sidebar's slide animation and dragging its edge.
 The sidebar opening from its toolbar button and staying as left; "N hidden" and "Mac busy" (rendered in a replica).
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
 The horizontal ⇄ vertical round trip keeping both places, the slim bar's tooltips, the floating bar after minimising or

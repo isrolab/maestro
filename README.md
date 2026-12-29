@@ -47,7 +47,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
   move to another window or screen, copy the session ID, reveal the folder in Finder, close.
 - Instances you can't see (their window is closed, or it shows the dashboard) are counted in the
   toolbar ("2 hidden"): click it for the sidebar's "Not in a window" list, with a button to bring them into the window.
-- The sidebar lists every instance, in all windows. It is hidden until you open it (first toolbar button): the pane
+- The sidebar lists every instance, in all windows. It is hidden until you open it (first toolbar button, ⌃⌘S): the pane
   headers already show the window's own instances. It stays as you leave it.
 - Quitting asks first; the conversations are resumed next launch (`claude --resume`), unless you turn that off in Settings.
   With nothing to resume, Maestro opens on the project list, not on your last project.

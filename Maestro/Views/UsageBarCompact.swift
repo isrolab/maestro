@@ -347,13 +347,12 @@ struct UsageBarToolbarItem: ToolbarContent {
     static let labelsWidth: CGFloat = 115
 
     /// The toolbar gives an item the width it asks for, and moves the buttons into its » menu when that is too much:
-    /// so the bar asks for what the rest leaves. `detail`: the split view's detail column (side panel included), in the
-    /// window. `notices`: the buttons that come and go (waiting, hidden, Mac busy). `labels`: the toolbar shows names too.
-    static func freeWidth(detail: CGRect, title: String, role: WindowRole, notices: Int, labels: Bool = false) -> CGFloat {
+    /// so the bar asks for what the rest leaves. `notices`: the buttons that come and go (waiting, hidden, Mac busy). `labels`: the toolbar shows names too.
+    static func freeWidth(window: CGFloat, title: String, role: WindowRole, notices: Int, labels: Bool = false) -> CGFloat {
         let titleWidth = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
-        let leading: CGFloat = (detail.minX < 100 ? 150 : 0) + 72 + titleWidth     // window and sidebar buttons, folder, title
+        let leading: CGFloat = 150 + 72 + titleWidth     // window and sidebar buttons, folder, title
         let buttons: CGFloat = (role == .terminals ? 324 : 106) + CGFloat(notices) * 120 + (labels ? labelsWidth : 0)
-        return max(0, (detail.width - leading - buttons - 8).rounded(.down))
+        return max(0, (window - leading - buttons - 8).rounded(.down))
     }
 
     var body: some ToolbarContent {

@@ -7,7 +7,7 @@ struct WorkspaceWindow: View {
     @Environment(\.openSettings) private var openSettings
 
     @AppStorage("usageBarVisible") private var showUsageBar = true
-    @State private var detailFrame: CGRect = .zero
+    @State private var windowWidth: CGFloat = 0
     @State private var toolbarLabels = ToolbarLabels()
     /// Hidden until you open it: the pane headers already show this window's terminals.
     @AppStorage("sidebarShown") private var showSidebar = false
@@ -15,11 +15,9 @@ struct WorkspaceWindow: View {
     private var config: WindowConfig { model.config(windowID) }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: Binding(get: { showSidebar ? .all : .detailOnly },
-                                                      set: { showSidebar = $0 != .detailOnly })) {
+        LeadingPanel(shown: showSidebar) {
             SidebarView(windowID: windowID)
-                .navigationSplitViewColumnWidth(min: 210, ideal: 250, max: 360)
-        } detail: {
+        } main: {
             detail
                 .inspector(isPresented: Binding(
                     get: { config.role == .terminals && config.showInspector && config.projectPath != nil },
@@ -27,8 +25,8 @@ struct WorkspaceWindow: View {
                     InspectorView(windowID: windowID)
                         .inspectorColumnWidth(min: 300, ideal: 440, max: 900)
                 }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { detailFrame = $0 }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
         .navigationTitle(model.windowTitle(windowID))
         .toolbar { toolbar }
         .modifier(NoToolbarTitle())
@@ -77,6 +75,12 @@ struct WorkspaceWindow: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
+            Button { showSidebar.toggle() } label: { Label("Sidebar", systemImage: "sidebar.left") }
+                .keyboardShortcut("s", modifiers: [.command, .control])
+                .accessibilityLabel(showSidebar ? "Hide the sidebar" : "Show the sidebar")
+                .help("Show or hide the sidebar: every terminal, in this window, in others and in none (⌃⌘S)")
+        }
+        ToolbarItem(placement: .navigation) {
             Menu {
                 ForEach(model.recentProjects, id: \.self) { p in
                     Button((p as NSString).abbreviatingWithTildeInPath) { model.openProject(p, in: windowID) }
@@ -96,7 +100,7 @@ struct WorkspaceWindow: View {
         // What only the sidebar tells, while it is hidden.
         let hidden = showSidebar ? 0 : model.unplacedInstances.count
         let busy = showSidebar ? nil : model.system.warning
-        let usageWidth = UsageBarToolbarItem.freeWidth(detail: detailFrame, title: model.windowTitle(windowID), role: config.role,
+        let usageWidth = UsageBarToolbarItem.freeWidth(window: windowWidth, title: model.windowTitle(windowID), role: config.role,
                                                        notices: (model.instances.contains(where: \.needsAttention) ? 1 : 0)
                                                            + (hidden > 0 ? 1 : 0) + (busy != nil ? 1 : 0),
                                                        labels: toolbarLabels.shown)

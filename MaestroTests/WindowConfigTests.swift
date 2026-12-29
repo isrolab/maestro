@@ -51,15 +51,14 @@ struct UsageBarCompactTests {
     }
 
     @MainActor @Test func theBarLeavesRoomForTheButtons() {
-        func free(_ x: CGFloat, _ width: CGFloat, _ title: String = "shop", notices: Int = 0, role: WindowRole = .terminals) -> CGFloat {
-            UsageBarToolbarItem.freeWidth(detail: CGRect(x: x, y: 0, width: width, height: 500), title: title, role: role, notices: notices)
+        func free(_ width: CGFloat, _ title: String = "shop", notices: Int = 0, role: WindowRole = .terminals) -> CGFloat {
+            UsageBarToolbarItem.freeWidth(window: width, title: title, role: role, notices: notices)
         }
-        #expect(free(250, 400) == 0)
-        #expect(free(250, 1600) > 1000)
-        #expect(free(250, 1600, notices: 1) == free(250, 1600) - 120)
-        #expect(free(250, 1600, "a-much-longer-name") < free(250, 1600))
-        #expect(free(0, 1600) < free(250, 1600))                       // no sidebar: the window's buttons are in the way
-        #expect(free(250, 1600, role: .dashboard) > free(250, 1600))
+        #expect(free(500) == 0)
+        #expect(free(1800) > 1000)
+        #expect(free(1800, notices: 1) == free(1800) - 120)
+        #expect(free(1800, "a-much-longer-name") < free(1800))
+        #expect(free(1800, role: .dashboard) > free(1800))
     }
 }
 

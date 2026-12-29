@@ -47,6 +47,7 @@
   come back with their project, now in the window that opens instead of under "Not in a window".
 - The project list is one centred column (Open Project…, then recent projects); the side panel hides until a project
   is open.
+- The sidebar slides in under the toolbar, like the side panel on the right, instead of pushing the toolbar aside (⌃⌘S).
 - The sidebar is hidden until you open it, and stays as you leave it: with the grid it repeated the pane headers and took
   250 pt from the terminals. What only it said is in the toolbar when it happens: "2 hidden" (terminals no window shows)
   and "Mac busy" (overload).
