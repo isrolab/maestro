@@ -121,8 +121,11 @@ struct WorkspaceWindow: View {
                 } label: { Label("Columns", systemImage: "rectangle.split.3x1") }
                     .disabled(config.layout != .grid)
                     .help("Number of columns in the grid (Automatic fits the window)")
-                Button { model.newInstance(in: windowID) } label: { Label("New Instance", systemImage: "plus") }
-                    .help("Start a new Claude instance in this project (⌘T)")
+                Button { model.newInstance(in: windowID) } label: {
+                    Label("New Terminal", systemImage: "plus")
+                        .labelStyle(.titleAndIcon)   // a bare + didn't say how to get a second terminal
+                }
+                .help("Start another Claude terminal in this project, beside the others (⌘T)")
                 Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
                     Label("Panels", systemImage: "sidebar.right")
                 }

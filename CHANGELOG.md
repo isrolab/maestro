@@ -30,6 +30,7 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- The toolbar's + is now a labelled "New Terminal" button (⌘T): with one terminal open, nothing said how to add another.
 - Colour levels are the same everywhere: orange from 75%, red from 90% (the CPU/RAM/disk rings and the context
   gauge used 70% and 70/85%).
 - Hardened runtime on the Release build.
