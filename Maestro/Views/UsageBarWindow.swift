@@ -22,11 +22,11 @@ final class UsageBarController {
     nonisolated static func shouldFloat(enabled: Bool, windowVisible: Bool) -> Bool { enabled && !windowVisible }
 
     /// Shows or hides the floating bar. Called when a window is covered or uncovered, and by the app's 0.5 s tick for
-    /// the rest (a window closed or opened). `occlusionState` has no `.visible` when a window is entirely behind
-    /// others, minimised, hidden (⌘H) or on another Space; the floating bar isn't opaque, so it never counts as cover.
+    /// the rest. Not visible: entirely behind other windows, minimised, hidden (⌘H), on another Space or closed.
     func update() {
         guard started else { return }
-        let visible = AppModel.shared.nsWindows.values.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
+        guard Self.enabled else { if panel?.isVisible == true { hidePanel() }; return }
+        let visible = WindowCover.isVisible(Array(AppModel.shared.nsWindows.values))
         let float = Self.shouldFloat(enabled: Self.enabled, windowVisible: visible)
         if float != (panel?.isVisible == true) { float ? showPanel() : hidePanel() }
     }

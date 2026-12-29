@@ -39,6 +39,30 @@ struct UsageBarPlacementTests {
     }
 }
 
+struct WindowCoverTests {
+    let left = CGRect(x: 0, y: 0, width: 1920, height: 1080), right = CGRect(x: 1920, y: 0, width: 1920, height: 1080)
+    let maestro = CGRect(x: 1920, y: 30, width: 1920, height: 1050)
+
+    private func seen(_ window: CGRect, _ above: [CGRect]) -> Double {
+        WindowCover.visibleFraction(of: window, above: above, screens: [left, right])
+    }
+
+    @Test func coveredOnlyWhenNothingIsLeftToSee() {
+        #expect(seen(maestro, []) == 1)
+        #expect(seen(maestro, [left]) == 1)                       // a window on the other screen
+        #expect(seen(maestro, [maestro]) == 0)                    // same size, exactly over it
+        let halves = [CGRect(x: 1920, y: 30, width: 960, height: 1050), CGRect(x: 2880, y: 30, width: 960, height: 1050)]
+        #expect(seen(maestro, halves) == 0)                       // two side by side
+        #expect(abs(seen(maestro, [halves[0]]) - 0.5) < 0.01)
+    }
+
+    @Test func partsOffScreenDoNotCount() {
+        #expect(seen(CGRect(x: 5000, y: 0, width: 800, height: 600), []) == 0)
+        // Half off the right edge, and the half on screen is covered.
+        #expect(seen(CGRect(x: 2880, y: 0, width: 1920, height: 1080), [right]) == 0)
+    }
+}
+
 struct InstanceNameTests {
     @Test func lowestFreeNumber() {
         #expect(AppModel.freeName(base: "shop", taken: []) == "shop #1")
