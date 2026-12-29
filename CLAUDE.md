@@ -193,6 +193,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Before that, `ClosedProjects` (closed-projects.json) keeps them with the layout; `openProject` (the UI's way to open a
   project; `setProject` only changes the folder) reopens them in an empty window, once, when "Resume terminals…"
   (`restoreInstances`) is on. Terminals closed one by one are not remembered.
+- Closing terminals: ✕ in `PaneHeader` asks only when `asksBeforeClosing` (an untouched instance closes at once); Close All
+  (`closeAllInstances(in:)`, toolbar and Instances menu) always asks, covers the terminals its window shows
+  (`shownInstances`; not other windows or hidden ones) and keeps the project. Neither is remembered in `ClosedProjects`. `close` calls
+  `WindowConfig.instanceClosed`: a closed zoomed pane used to leave `zoomed` on, zooming the next pane clicked.
 - `GridShape` (Views/StartButtons.swift) is the one rule for the grid's rows: the panes and the start buttons' previews.
 - Never load a project nobody chose (the user's rule, 2026-12-29): a new window has none (`ProjectChooser`), and
   `configsAtLaunch` drops the saved project of terminal windows with nothing to resume. Instances resumed at launch
@@ -273,6 +277,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   panels' edges; the usage row's right-click menu and tooltips.
 
 ## Not yet verified with real use
+The ✕ and Close All (their rules are unit-tested, the toolbar was rendered in a replica).
 Dragging the window by the usage bar's row, its "+N", and the row in narrower windows (only rendered hidden, with a replica of the buttons, macOS 27).
 "N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).

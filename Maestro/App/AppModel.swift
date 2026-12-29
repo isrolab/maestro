@@ -37,6 +37,13 @@ struct WindowConfig: Codable, Hashable {
     var showActivity: Bool?         // Activity, on the left; optional: settings saved before 2026-12-29 don't have it
     var selectedInstanceID: UUID?  // tab shown in tabs layout / zoomed pane
     var zoomed = false
+
+    /// Without this, a zoomed pane that closes would leave the window zooming into the next pane clicked.
+    mutating func instanceClosed(_ id: UUID) {
+        guard selectedInstanceID == id else { return }
+        selectedInstanceID = nil
+        zoomed = false
+    }
 }
 
 struct SavedInstance: Codable {
@@ -324,7 +331,7 @@ final class AppModel {
     /// still run). Other windows on the same project keep theirs; a dashboard shows no terminals, so it closes none.
     func closeProject(in window: UUID) {
         guard let path = config(window).projectPath else { return }
-        let shown = config(window).role == .terminals ? instances(in: window) : []
+        let shown = shownInstances(in: window)
         let running = shown.filter { $0.status != .exited }
         if !running.isEmpty {
             let alert = NSAlert()
@@ -423,7 +430,48 @@ final class AppModel {
         summarize(inst, session: inst.currentSessionID, start: inst.sessionStarts[inst.currentSessionID] ?? inst.startedAt)
         inst.terminate()
         instances.removeAll { $0.id == inst.id }
+        if let w = inst.windowID { update(w) { $0.instanceClosed(inst.id) } }
         saveInstances()
+    }
+
+    /// Whether closing an instance would lose something: work under way, a conversation, or a shell in use. One where
+    /// nothing was said yet closes at once.
+    func asksBeforeClosing(_ inst: ClaudeInstance) -> Bool {
+        Self.asksBeforeClosing(status: inst.status, hasConversation: UsageStore.transcriptExists(sessionID: inst.currentSessionID))
+    }
+
+    nonisolated static func asksBeforeClosing(status: InstanceStatus, hasConversation: Bool) -> Bool {
+        switch status {
+        case .exited: false
+        case .working, .shell: true
+        case .starting, .waiting, .idle: hasConversation
+        }
+    }
+
+    /// The terminals a window shows; a dashboard shows none.
+    func shownInstances(in window: UUID) -> [ClaudeInstance] {
+        config(window).role == .terminals ? instances(in: window) : []
+    }
+
+    /// Closes every terminal the window shows, after asking; the project stays open.
+    func closeAllInstances(in window: UUID) {
+        let shown = shownInstances(in: window)
+        let running = shown.filter { $0.status != .exited }
+        if !running.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = running.count == 1 ? "Close \(running[0].name)?" : "Close all \(running.count) instances?"
+            alert.informativeText = Self.closeAllMessage(running: running.count, working: running.filter { $0.status == .working }.count)
+            alert.addButton(withTitle: running.count == 1 ? "Close Instance" : "Close All")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        for inst in shown { close(inst) }
+    }
+
+    nonisolated static func closeAllMessage(running: Int, working: Int) -> String {
+        "This stops the \(running == 1 ? "terminal" : "\(running) terminals") in this window; the project stays open. "
+            + (working > 0 ? "\(working) \(working == 1 ? "is" : "are") still working. " : "")
+            + "Conversations stay saved: resume them from Activity › Sessions."
     }
 
     func move(_ inst: ClaudeInstance, to window: UUID) {

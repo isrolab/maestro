@@ -190,6 +190,12 @@ private struct PaneHeader: View {
                 .buttonStyle(.borderless)
                 .help(zoomed ? "Back to all panes" : "Zoom this pane")
             InstanceMenu(instance: instance, renaming: $renaming, confirmClose: $confirmClose)
+            Button {
+                if model.asksBeforeClosing(instance) { confirmClose = true } else { model.close(instance) }
+            } label: { Image(systemName: "xmark") }
+                .accessibilityLabel("Close \(instance.name)")
+                .buttonStyle(.borderless)
+                .help("Close this instance (asks first when there is a conversation or work under way)")
         }
         .padding(.horizontal, 8).padding(.vertical, 4)
         .background(instance.needsAttention ? Color.orange.opacity(0.15) : Color(nsColor: .windowBackgroundColor))
@@ -331,8 +337,8 @@ private struct CloseConfirmation: ViewModifier {
             Button("Close Instance", role: .destructive) { AppModel.shared.close(instance) }
         } message: {
             Text(instance.status == .working
-                 ? "Claude is still working in it. The conversation stays saved; you can resume it with claude --resume."
-                 : "The conversation stays saved; you can resume it with claude --resume.")
+                 ? "Claude is still working in it. The conversation stays saved: resume it from Activity › Sessions."
+                 : "The conversation stays saved: resume it from Activity › Sessions.")
         }
     }
 }

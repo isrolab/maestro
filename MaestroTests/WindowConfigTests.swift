@@ -115,6 +115,29 @@ struct InstanceNameTests {
         #expect(at[id]?.showActivity == nil && at[id]?.showInspector == false)
     }
 
+    @Test func closingTheZoomedPaneEndsTheZoom() {
+        let id = UUID()
+        var c = WindowConfig(selectedInstanceID: id, zoomed: true)
+        c.instanceClosed(UUID())
+        #expect(c.zoomed && c.selectedInstanceID == id)          // another pane closed
+        c.instanceClosed(id)
+        #expect(!c.zoomed && c.selectedInstanceID == nil)
+    }
+
+    @Test func closingAsksOnlyWhenSomethingWouldBeLost() {
+        #expect(!AppModel.asksBeforeClosing(status: .idle, hasConversation: false))
+        #expect(!AppModel.asksBeforeClosing(status: .exited, hasConversation: true))
+        for s in [InstanceStatus.starting, .waiting, .idle] { #expect(AppModel.asksBeforeClosing(status: s, hasConversation: true)) }
+        for s in [InstanceStatus.working, .shell] { #expect(AppModel.asksBeforeClosing(status: s, hasConversation: false)) }
+    }
+
+    @Test func closeAllMessageCountsTerminals() {
+        let one = AppModel.closeAllMessage(running: 1, working: 0)
+        #expect(one.hasPrefix("This stops the terminal in this window") && !one.contains("working"))
+        let several = AppModel.closeAllMessage(running: 5, working: 1)
+        #expect(several.contains("the 5 terminals") && several.contains("1 is still working.") && several.contains("project stays open"))
+    }
+
     @Test func closeProjectMessageCountsTerminals() {
         #expect(AppModel.closeProjectMessage(running: 1, working: 0, reopens: false).hasPrefix("This stops the terminal in this window. Conv"))
         #expect(AppModel.closeProjectMessage(running: 1, working: 0, reopens: true).contains("brings it back"))

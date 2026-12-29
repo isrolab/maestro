@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- A ✕ in each terminal's title bar closes it (asking first when there is a conversation or work under way), and Close All in
+  the toolbar and the Instances menu closes every terminal in the window; the project stays open.
 - Opening a closed project brings back the terminals it had: same layout, names and conversations (a terminal where
   nothing was said starts a new one). Off with Settings › General › "Resume terminals when the app or a project opens again".
 - An empty window's start buttons draw the terminals they open (side by side, 2 × 2, 3 × 2, tabs…), following the
@@ -64,7 +66,7 @@
   gauge used 70% and 70/85%).
 - Hardened runtime on the Release build.
 - Inside: the main model split (outage, conflicts, notifications), instance decisions as a tested value type,
-  injectable folders for the transcript reader, hook scripts and settings edits; 144 tests (were 63). `scripts/test.sh`
+  injectable folders for the transcript reader, hook scripts and settings edits; 147 tests (were 63). `scripts/test.sh`
   builds outside ~/Documents (macOS asked for Documents access at every run); `build.sh --install` swaps the app in
   with rollback; VoiceOver labels on rings, gauges and icon buttons.
 - iPhone/iPad sharing is off until turned on (the file holds your name and email); a Mac already sharing keeps it.

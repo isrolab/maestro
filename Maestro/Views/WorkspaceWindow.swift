@@ -169,6 +169,11 @@ struct WorkspaceWindow: View {
                     Label("New Terminal", systemImage: "plus")
                 }
                 .help("New Terminal: start another Claude terminal in this project, beside the others (⌘T)")
+                Button { model.closeAllInstances(in: windowID) } label: {
+                    Label("Close All", systemImage: "xmark.rectangle")
+                }
+                .disabled(model.shownInstances(in: windowID).isEmpty)
+                .help("Close All Instances: stop every terminal in this window, after asking. The project stays open")
             }
         }
         if config.role == .terminals {

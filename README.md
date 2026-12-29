@@ -40,6 +40,9 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - **Shared files**: when two instances change the same file within 10 minutes (they share the folder), both panes show "⚠ shared file", the file is marked in the Code panel and listed at the top of the Activity panel, and you get a notification.
 - **Session summary**: when a session ends (closed, /clear, exit) you get a notification with its duration, tokens, files, commits and lines; the Activity panel's Sessions list shows it (files, commits, lines).
 - When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there). ⌘J goes to the next instance waiting for you. ⌘1…⌘9 focus panes.
+- **✕** in a pane's title bar closes that instance. It asks first when there is something to lose (a conversation, work
+  under way, a shell in use). **Close All**, next to the + in the toolbar (or Instances › Close All Instances…), closes every
+  terminal in the window after asking, and leaves the project open. Conversations stay saved (Activity › Sessions).
 - ⋯ menu on a pane: rename, restart (resumes the same conversation, or starts fresh if nothing was said yet),
   move to another window or screen, copy the session ID, reveal the folder in Finder, close.
 - Instances you can't see (their window is closed, or it shows the dashboard) are counted in the

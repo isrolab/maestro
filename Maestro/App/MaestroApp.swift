@@ -147,6 +147,8 @@ struct MaestroCommands: Commands {
         CommandMenu("Instances") {
             Button("Go to Next Waiting Instance") { model.focusNextWaiting() }
                 .keyboardShortcut("j", modifiers: .command)
+            Button("Close All Instances…") { if let window { model.closeAllInstances(in: window) } }
+                .disabled(window.map { model.shownInstances(in: $0).isEmpty } ?? true)
             Divider()
             ForEach(1..<10) { n in
                 Button("Focus Pane \(n)") {
