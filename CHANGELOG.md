@@ -45,11 +45,11 @@
   Maestro window is visible on any screen (covered, minimised, hidden, on another Space or closed). Dragging it moves the
   window. The project's name is in the toolbar's folder button.
 - Maestro and new windows open on the project list instead of loading your last project. Terminals that resume still
-  come back with their project, now in the window that opens instead of under "Not in a window".
-- The project list is one centred column (Open Project…, then recent projects); the side panel hides until a project
+  come back with their project, in the window that opens.
+- The project list is one centred column (Open Project…, then recent projects); the panels hide until a project
   is open.
 - Two panels without tabs: Activity on the left, Code on the right, each with its own toolbar button (⌃⌘S for Activity)
-  (Code is remembered per window). Both slide under the toolbar, which no longer moves. The list of instances on the left is
+  and an edge to drag (Code is remembered per window). Both slide in under the usage row; the toolbar no longer moves. The list of instances on the left is
   gone: it repeated the pane headers. What only it did is in the toolbar when needed: "2 hidden" (a menu to bring back
   terminals no window shows) and "Mac busy" (overload; opens Activity, with each instance's CPU and RAM).
 - Code panel: a read-only files explorer on top, above everything about git, instead of "All files" folded at the bottom.
@@ -59,12 +59,12 @@
 - Activity: the charts come first; running instances, forecast, timeline and lines changed are now just above permission
   prompts. In the timeline, the names are beside the bars instead of over them, and waiting for you is blue.
 - The toolbar keeps every button in view with Icon and Text too (right-click the toolbar).
-- The toolbar's New Terminal (+, ⌘T) and side panel buttons are separate, icons only like the others.
+- The toolbar's New Terminal (+, ⌘T) and Code panel buttons are separate, icons only like the others.
 - Colour levels are the same everywhere: orange from 75%, red from 90% (the CPU/RAM/disk rings and the context
   gauge used 70% and 70/85%).
 - Hardened runtime on the Release build.
 - Inside: the main model split (outage, conflicts, notifications), instance decisions as a tested value type,
-  injectable folders for the transcript reader, hook scripts and settings edits; 127 tests (were 63). `scripts/test.sh`
+  injectable folders for the transcript reader, hook scripts and settings edits; 144 tests (were 63). `scripts/test.sh`
   builds outside ~/Documents (macOS asked for Documents access at every run); `build.sh --install` swaps the app in
   with rollback; VoiceOver labels on rings, gauges and icon buttons.
 - iPhone/iPad sharing is off until turned on (the file holds your name and email); a Mac already sharing keeps it.
@@ -74,11 +74,10 @@
 - Usage bar and iPhone/iPad app: the top models and projects cover the last 7 days (a rolling window) instead of
   the plan's current week.
 - The main window no longer repeats anything the usage bar shows: no account line, plan bars, countdowns, token
-  totals, top models and projects, or CPU / RAM in the sidebar or panels. The sidebar footer keeps the instance
-  counts (now with how many wait for you) and the overload warning.
-- Fewer panels: the side panel has two tabs instead of four. **Code** (Git and Files together): branch and remote,
+  totals, top models and projects, or CPU / RAM in the panels.
+- Two panels instead of four tabs. **Code** (Git and Files together): branch and remote,
   changes with who edited each file, live highlights and shared-file marks, the commit box, files changing now,
-  commits, and all files, in foldable sections. **Activity** (Activity and what was left of Usage): running
+  and commits, in foldable sections. **Activity** (Activity and what was left of Usage): running
   instances with their status, tokens, context, CPU and RAM; the weekly forecast; today's timeline; lines changed;
   tokens per day and per hour; when you work; turn length; tool calls; today's API errors; permission prompts; and
   one Sessions list (all Claude Code sessions, with files, commits and lines for those that ran in Maestro). The
@@ -105,7 +104,7 @@
   (acme-shop/web/services/api → acme-shop). "This project" in the Usage panel includes its subfolders too.
 - Tokens by model: names that differ only by a date suffix are one row.
 - "Always allow…" for `cd dir && cmd` suggests a rule for `cmd`, not for `cd`.
-- Instances of a window switched to the dashboard are listed under "Not in a window", so they can be brought back.
+- Instances of a window switched to the dashboard are counted in the toolbar ("2 hidden"), so they can be brought back.
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed

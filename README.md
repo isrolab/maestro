@@ -56,8 +56,8 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 
 **Two panels: Activity on the left, Code on the right**
 
-The toolbar's first and last buttons show or hide them (⌃⌘S for Activity); Activity is closed at each launch, Code stays as you left it, per window. Drag a panel's
-edge to resize it.
+The toolbar's first and last buttons show or hide them (⌃⌘S for Activity); Activity is closed at each
+launch, Code stays as you left it, per window. Drag a panel's edge to resize it; the width is remembered.
 
 Nothing the usage bar shows (account, plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk)
 is repeated in the main window: the window is for the work, the bar for the figures.
@@ -134,7 +134,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
     from this Mac's transcripts.
 - Projects are grouped by the folder you started Claude in: work in `acme-shop/web/services/api` counts for acme-shop.
   Only this Mac's transcripts are read, so projects you work on on another Mac don't appear.
-- Window ▸ Show or Hide Usage Bar (⌥⌘U). On by default, for both the windows' row and the floating bar; the floating
+- Drag the row to move the window. Window ▸ Show or Hide Usage Bar (⌥⌘U). On by default, for both the windows' row and the floating bar; the floating
   one stays when every Maestro window is closed (Maestro itself must be running) and never takes focus. Right-click
   (or Control-click): choose sections (the session and the week separately), hide, and for the floating bar one or two
   rows (columns when vertical) and background opacity. A floating bar too wide (or too tall) for the screen switches to two rows (or columns)

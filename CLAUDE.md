@@ -271,8 +271,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   app covering Maestro was missed that way.
 
 ## Not yet verified with real use
-The usage bar's row in the windows (dragging the window by it, its right-click menu, tooltips, "+N"): rendered in hidden windows
-900 to 1,920 pt wide with a replica of the buttons (`NSToolbar.visibleItems`, hit tests), macOS 27 only; the Activity panel's slide animation and dragging its edge.
+The usage bar's row in the windows: seen in the installed app (the user's screenshot, 2026-12-29); not tried there: dragging the
+window by it, its right-click menu, tooltips, "+N". Narrower windows only rendered hidden, with a replica of the buttons, macOS 27.
+`SlidingPanels`: the slide animations and dragging both edges. The blurred band is gone in a replica (no
+`NSTitlebarBackgroundView` but the toolbar's); the fix is installed, the user hasn't confirmed it yet.
 "N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
 The horizontal ⇄ vertical round trip keeping both places, the slim bar's tooltips, the floating bar after minimising or

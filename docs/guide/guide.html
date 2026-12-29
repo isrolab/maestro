@@ -135,7 +135,7 @@
 </figure>
 <table>
   <tr><th>#</th><th>What</th><th>What it does</th></tr>
-  <tr><td><span class="badge">1</span></td><td>Activity panel</td><td class="wrap">Who works and who waits, forecast, timeline, charts, sessions. Section 7. (The picture still shows the instance list that was there before.)</td></tr>
+  <tr><td><span class="badge">1</span></td><td>Activity panel</td><td class="wrap">Charts, who works and who waits, forecast, timeline, sessions. Section 7. (An older picture: it still shows the instance list that was there before, and not the usage figures' row under the toolbar.)</td></tr>
   <tr><td><span class="badge">2</span></td><td>Alerts</td><td class="wrap">Now in the toolbar, only when needed: <b>2 hidden</b>, <b>Mac busy</b>. Section 5.</td></tr>
   <tr><td><span class="badge">3</span></td><td>Project</td><td class="wrap">The window's folder, with its name. Click to switch to a recent project, open another (<kbd>⌘O</kbd>) or close it (<kbd>⇧⌘W</kbd>).</td></tr>
   <tr><td><span class="badge">4</span></td><td>N waiting</td><td class="wrap">Shows only when instances wait for you. Click (or <kbd>⌘J</kbd>) to jump to the next one.</td></tr>
@@ -147,7 +147,7 @@
   <tr><td><span class="badge">10</span></td><td>Pane header</td><td class="wrap">The instance's status, title, figures, zoom and ⋯ menu (section 4).</td></tr>
   <tr><td><span class="badge">11</span></td><td>Orange border</td><td class="wrap">This instance needs you: here Claude finished and asks whether to update the README. The orange goes away once you've looked at it.</td></tr>
   <tr><td><span class="badge">12</span></td><td>Terminal</td><td class="wrap">A real <code>claude</code>: type, scroll, select and copy as in Terminal.</td></tr>
-  <tr><td><span class="badge">13</span></td><td>Panel tabs</td><td class="wrap">Code (git and files) and Activity (instances, timeline, charts, sessions).</td></tr>
+  <tr><td><span class="badge">13</span></td><td>Panel tabs</td><td class="wrap">Gone since this picture: the right-hand panel is Code only, with the project's files on top (section 6).</td></tr>
   <tr><td><span class="badge">14</span></td><td>Changes</td><td class="wrap">Files changed in the project, with who edited them and lines added and removed; stage, commit (section 6).</td></tr>
   <tr><td><span class="badge">15</span></td><td>Changing now, Commits</td><td class="wrap">Files changing in the last 10 minutes, then the latest commits; open one to see its files and diffs.</td></tr>
   <tr><td><span class="badge">16</span></td><td>Tabs</td><td class="wrap">In the tabs layout, one tab per instance with its status dot and shortcut (<kbd>⌘1</kbd>…<kbd>⌘9</kbd>). In the grid layout every instance has its own pane instead.</td></tr>
@@ -275,7 +275,7 @@
 
 <!-- ============================== 5 ============================== -->
 <h2><span class="num">5</span>The two panels</h2>
-<p><b>Activity</b> is on the left (section 7), <b>Code</b> on the right (section 6), the terminals between them. The toolbar's first button shows or hides Activity (<kbd>⌃⌘S</kbd>), its last one Code. Both slide in under the toolbar; drag a panel's edge to resize it. Activity is closed each time Maestro starts; Code stays as you left it, window by window. They need a project, and a Dashboard window shows both side by side.</p>
+<p><b>Activity</b> is on the left (section 7), <b>Code</b> on the right (section 6), the terminals between them. The toolbar's first button shows or hides Activity (<kbd>⌃⌘S</kbd>), its last one Code. Both slide in under the usage figures; drag a panel's edge to resize it. Activity is closed each time Maestro starts; Code stays as you left it, window by window. They need a project, and a Dashboard window shows both side by side.</p>
 <h4>Alerts in the toolbar</h4>
 <ul>
   <li><b>3 waiting</b> (orange): instances that need you. Click (or <kbd>⌘J</kbd>) to go to the next one.</li>
@@ -346,7 +346,7 @@
 <!-- ============================== 9 ============================== -->
 <h2><span class="num">9</span>The usage bar</h2>
 <figure><img src="img/usage-bar.png" alt=""></figure>
-<p>While a Maestro window is visible on any screen, even without the focus, the figures are in it: a row under the toolbar, across the window, with everything the floating bar says in bigger text. A narrow window gets two short lines per section (hover for the details), and what still doesn't fit is behind <b>+N</b>: click it for the whole bar. When no Maestro window is visible (covered by others, minimised, hidden, on another Space or closed) it floats: a slim, half-transparent strip above every app, on every Space and over full-screen apps. In <b>Settings › General › Usage bar</b> the floating bar can be <b>Horizontal</b> or <b>Vertical</b> (a slim strip with the main figures; hover for the details, and the computer's name is left out); each remembers its place. Drag it anywhere; it never takes the keyboard. It stays even when every Maestro window is closed (Maestro must be running). <b>Window › Show or Hide Usage Bar</b> (<kbd>⌥⌘U</kbd>).</p>
+<p>While a Maestro window is visible on any screen, even without the focus, the figures are in it: a row under the toolbar, across the window, with everything the floating bar says in bigger text. A narrow window gets two short lines per section (hover for the details), and what still doesn't fit is behind <b>+N</b>: click it for the whole bar. Drag the row to move the window. When no Maestro window is visible (covered by others, minimised, hidden, on another Space or closed) it floats: a slim, half-transparent strip above every app, on every Space and over full-screen apps. In <b>Settings › General › Usage bar</b> the floating bar can be <b>Horizontal</b> or <b>Vertical</b> (a slim strip with the main figures; hover for the details, and the computer's name is left out); each remembers its place. Drag it anywhere; it never takes the keyboard. It stays even when every Maestro window is closed (Maestro must be running). <b>Window › Show or Hide Usage Bar</b> (<kbd>⌥⌘U</kbd>).</p>
 <table>
   <tr><th>Section</th><th>What it shows</th></tr>
   <tr><td><b>Claude stopped</b></td><td class="wrap">Only when it happens, in red and first: Claude Code gets errors instead of answers (payment or plan problem, account on hold, signed out, usage limit, servers down), in any session on this Mac, with since when; hover for Claude Code's message. The first reply that works turns it into a green <b>Claude works again</b> for 2 minutes. Both send a notification; the failed instance shows <b>Stopped: …</b> in red.</td></tr>
@@ -449,7 +449,7 @@
   <tr><th>Option</th><th>Effect</th></tr>
   <tr><td><code>--project &lt;path&gt;</code></td><td class="wrap">The first window's project. The previous run's instances aren't resumed this time; they are kept for the next normal launch.</td></tr>
   <tr><td><code>--instances &lt;n&gt;</code></td><td class="wrap">Starts n instances there.</td></tr>
-  <tr><td><code>--panel code|activity</code></td><td class="wrap">Which tab of the panel to show (<code>git</code> and <code>files</code> also mean Code, <code>usage</code> Activity).</td></tr>
+  <tr><td><code>--panel code|activity</code></td><td class="wrap">Which panel to open (<code>git</code> and <code>files</code> also mean Code, <code>usage</code> Activity).</td></tr>
   <tr><td><code>--role terminals|dashboard</code>, <code>--layout grid|tabs</code></td><td class="wrap">Window role and layout.</td></tr>
   <tr><td><code>--claude-args "&lt;args&gt;"</code></td><td class="wrap">Extra <code>claude</code> arguments for those instances, e.g. <code>"--model haiku 'Summarise the README'"</code>.</td></tr>
 </table>
