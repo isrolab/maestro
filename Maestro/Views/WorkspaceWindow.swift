@@ -55,7 +55,7 @@ struct WorkspaceWindow: View {
         if let path = config.projectPath {
             switch config.role {
             case .terminals: TerminalArea(windowID: windowID)
-            case .dashboard: DashboardView(project: model.project(path))
+            case .dashboard: WithProject(path: path) { DashboardView(project: $0) }
             }
         } else {
             ContentUnavailableView {
@@ -126,6 +126,7 @@ struct WorkspaceWindow: View {
                 Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
                     Label("Panels", systemImage: "sidebar.right")
                 }
+                .accessibilityLabel(config.showInspector ? "Hide the side panel" : "Show the side panel")
                 .help("Show or hide the side panel: Code (git and files) and Activity (instances, timeline, charts, sessions)")
             }
         }
@@ -161,10 +162,11 @@ struct InspectorView: View {
             .padding(8)
             Divider()
             if let path = config.projectPath {
-                let project = model.project(path)
-                switch config.inspectorTab {
-                case .code: CodePanel(project: project)
-                case .activity: ActivityPanel(projectPath: path)
+                WithProject(path: path) { project in
+                    switch config.inspectorTab {
+                    case .code: CodePanel(project: project)
+                    case .activity: ActivityPanel(project: project)
+                    }
                 }
             }
         }
@@ -177,7 +179,23 @@ struct DashboardView: View {
     var body: some View {
         HSplitView {
             CodePanel(project: project).frame(minWidth: 360)
-            ActivityPanel(projectPath: project.root).frame(minWidth: 420)
+            ActivityPanel(project: project).frame(minWidth: 420)
         }
+    }
+}
+
+/// Hands its content the project's shared context (git and files). It is fetched outside `body`: the first call
+/// for a folder creates it, which starts a git poll and a file watcher.
+struct WithProject<Content: View>: View {
+    let path: String
+    @ViewBuilder let content: (ProjectContext) -> Content
+    @Environment(AppModel.self) private var model
+    @State private var project: ProjectContext?
+
+    var body: some View {
+        Group {
+            if let project, project.root == path { content(project) } else { Color.clear }
+        }
+        .task(id: path) { project = model.project(path) }
     }
 }

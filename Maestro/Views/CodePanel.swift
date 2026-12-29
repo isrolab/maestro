@@ -34,7 +34,7 @@ struct CodePanel: View {
                         if git.isRepo {
                             changesSection(editors: editors, conflicts: conflicts, now: ctx.date)
                         } else {
-                            Text("Not a git repository: no changes or commits to show.")
+                            Text(git.problem ?? "Not a git repository: no changes or commits to show.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         liveSection(editors: editors, conflicts: conflicts, now: ctx.date)
@@ -98,8 +98,11 @@ struct CodePanel: View {
                 Spacer()
                 if git.isBusy { ProgressView().controlSize(.small) }
                 Button { git.fetch() } label: { Image(systemName: "arrow.clockwise") }.help("Fetch: download the remote's new commits without changing your files")
+                    .accessibilityLabel("Fetch")
                 Button { git.pull() } label: { Image(systemName: "arrow.down") }.help("Pull: bring in the remote's commits (fast-forward only, never merges)")
+                    .accessibilityLabel("Pull")
                 Button { git.push() } label: { Image(systemName: "arrow.up") }.help("Push: send your commits to the remote")
+                    .accessibilityLabel("Push")
             }
             .buttonStyle(.borderless)
             HStack(spacing: 10) {
@@ -112,6 +115,10 @@ struct CodePanel: View {
                 if let t = git.lastRefresh { Text(Fmt.since(t)).foregroundStyle(.tertiary) }
             }
             .font(.caption.monospacedDigit())
+            if let problem = git.problem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(8)
     }
@@ -191,6 +198,7 @@ struct CodePanel: View {
             }
             .buttonStyle(.borderless)
             .help(c.staged ? "Staged: click to take it out of the next commit" : "Stage for the next commit")
+            .accessibilityLabel(c.staged ? "Unstage" : "Stage")
         }
         .contextMenu { fileMenu(c.path) }
     }
@@ -297,8 +305,8 @@ struct CodePanel: View {
                     fileRow(node, editors: editors, codes: codes, conflicts: conflicts, now: now)
                 }
             } else {
-                let matches = Self.flatten(project.files.tree).filter { $0.children == nil && $0.id.localizedCaseInsensitiveContains(filter) }
-                ForEach(matches.prefix(300)) { node in
+                let matches = project.files.allFiles.lazy.filter { $0.id.localizedCaseInsensitiveContains(filter) }
+                ForEach(Array(matches.prefix(300))) { node in
                     fileRow(node, editors: editors, codes: codes, conflicts: conflicts, now: now, showPath: true)
                 }
             }
@@ -392,10 +400,6 @@ struct CodePanel: View {
         let age = now.timeIntervalSince(t)
         return Color.orange.opacity(max(0.15, 1 - age / 600))
     }
-
-    static func flatten(_ nodes: [FileNode]) -> [FileNode] {
-        nodes.flatMap { [$0] + flatten($0.children ?? []) }
-    }
 }
 
 private struct OutputText: Identifiable { let text: String; var id: String { text } }
@@ -411,7 +415,7 @@ struct DiffView: View {
             HStack {
                 Text("Diff").font(.caption.bold())
                 Spacer()
-                if let onClose { Button { onClose() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).help("Close the diff") }
+                if let onClose { Button { onClose() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).help("Close the diff").accessibilityLabel("Close the diff") }
             }
             .padding(.horizontal, 8).padding(.vertical, 4)
             Divider()

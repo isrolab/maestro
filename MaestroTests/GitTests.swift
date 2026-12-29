@@ -3,32 +3,20 @@ import Testing
 @testable import Maestro
 
 struct GitTests {
-    @Test func renamedTargets() {
-        #expect(GitModel.renamedTarget("dir/{old => new}/x.swift") == "dir/new/x.swift")
-        #expect(GitModel.renamedTarget("{a => b}/x") == "b/x")
-        #expect(GitModel.renamedTarget("dir/{old => }/x") == "dir/x")
-        #expect(GitModel.renamedTarget("old.txt => new.txt") == "new.txt")
-        #expect(GitModel.renamedTarget("plain.txt") == "plain.txt")
-    }
-
     @Test func numstat() {
-        let m = GitModel.parseNumstat("3\t1\ta.swift\n-\t-\timg.png\n2\t0\tdir/{x => y}/z\n")
+        // `--numstat -z`: a rename is "a\tr\t" then the old and the new path as records of their own.
+        let m = GitModel.parseNumstat("3\t1\ta.swift\0-\t-\timg.png\02\t0\t\0dir/x/z\0dir/y/z\0")
         #expect(m["a.swift"]?.0 == 3 && m["a.swift"]?.1 == 1)
         #expect(m["img.png"] != nil && m["img.png"]?.0 == nil)
         #expect(m["dir/y/z"]?.0 == 2)
+        #expect(m["dir/x/z"] == nil)
     }
 
     @Test func statusInASubfolder() {
-        let out = """
-        ## main...origin/main [ahead 1, behind 2]
-        M  app/staged.swift
-         M app/changed.swift
-        MM app/both.swift
-        ?? app/new.txt
-        R  app/old.swift -> app/renamed.swift
-        ?? "app/with space.txt"
-
-        """
+        // `status --porcelain=v1 -z -b`: NUL-terminated records; a rename's original path follows it.
+        let out = ["## main...origin/main [ahead 1, behind 2]", "M  app/staged.swift", " M app/changed.swift",
+                   "MM app/both.swift", "?? app/new.txt", "R  app/renamed.swift", "app/old.swift",
+                   "?? app/with space.txt"].joined(separator: "\0") + "\0"
         let st = GitModel.parseStatus(out, prefix: "app/", unstaged: ["changed.swift": (4, 2)], staged: ["staged.swift": (1, 0)])
         #expect(st.branch == "main")
         #expect(st.upstream == "origin/main")
@@ -41,8 +29,8 @@ struct GitTests {
     }
 
     @Test func branchLines() {
-        #expect(GitModel.parseStatus("## No commits yet on main\n", prefix: "", unstaged: [:], staged: [:]).branch == "main")
-        let local = GitModel.parseStatus("## feature\n", prefix: "", unstaged: [:], staged: [:])
+        #expect(GitModel.parseStatus("## No commits yet on main\0", prefix: "", unstaged: [:], staged: [:]).branch == "main")
+        let local = GitModel.parseStatus("## feature\0", prefix: "", unstaged: [:], staged: [:])
         #expect(local.branch == "feature" && local.upstream.isEmpty && local.ahead == 0)
     }
 

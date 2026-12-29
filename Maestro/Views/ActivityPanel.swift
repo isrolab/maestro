@@ -7,14 +7,17 @@ import SwiftUI
 /// Figures the usage bar already shows (plan usage, token totals, top models and projects, CPU / RAM, account) are
 /// not repeated here.
 struct ActivityPanel: View {
-    let projectPath: String
+    let project: ProjectContext
     @Environment(AppModel.self) private var model
     @AppStorage("activityScopeAll") private var allProjects = false
-    @State private var work = WorkToday()
+
+    private var projectPath: String { project.root }
+    private var work: WorkToday { project.git.work }
 
     var body: some View {
-        let st = model.usage.stats(project: allProjects ? nil : projectPath)
         TimelineView(.periodic(from: .now, by: 15)) { ctx in
+            // Inside the timeline, so "today" rolls over at midnight.
+            let st = model.usage.stats(project: allProjects ? nil : projectPath)
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     scopeBar
@@ -44,12 +47,9 @@ struct ActivityPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .task(id: projectPath) {
-            while !Task.isCancelled {
-                work = await WorkToday.load(project: projectPath)
-                try? await Task.sleep(for: .seconds(30))
-            }
-        }
+        // The git numbers of "Lines changed today" are loaded by the project's git refresh while a panel shows them.
+        .onAppear { project.git.showsWork(true) }
+        .onDisappear { project.git.showsWork(false) }
     }
 
     private var scopeBar: some View {
@@ -306,7 +306,7 @@ private struct PermissionRow: View {
         // No rule (the request had no command or file) or a bare tool name, from older versions: nothing to offer,
         // since it would allow every command or file.
         let offerable = !rule.isEmpty && rule.contains("(")
-        let allowed = model.activity.allowedRules.contains("\(project)|\(rule)") || PermissionRules.isAllowed(rule, project: project)
+        let allowed = model.activity.allowedRules.contains("\(project)|\(rule)") || AllowedRulesCache.shared.contains(rule, project: project)
         HStack(alignment: .firstTextBaseline) {
             Text("\(count)×").font(.callout.monospacedDigit()).frame(minWidth: 28, alignment: .trailing)
             VStack(alignment: .leading, spacing: 1) {
@@ -322,6 +322,7 @@ private struct PermissionRow: View {
             } else {
                 Button("Always allow…") {
                     if PermissionRules.allowWithConfirmation(rule, project: project) {
+                        AllowedRulesCache.shared.invalidate(project: project)
                         model.activity.markAllowed("\(project)|\(rule)")
                     }
                 }
@@ -332,49 +333,21 @@ private struct PermissionRow: View {
     }
 }
 
-/// Git numbers for "Lines changed today".
-struct WorkToday {
-    var commits = 0
-    var committedAdded = 0, committedRemoved = 0
-    var uncommittedAdded = 0, uncommittedRemoved = 0
-    var uncommittedFiles = 0
-    /// Oldest change not committed yet (file modification time, not before the last commit).
-    var uncommittedSince: Date?
+/// The "allow" rules of each project's .claude/settings.local.json, read at most every 15 s (not on every redraw of
+/// a permission row), and again right after "Always allow…". Not observed: rows redraw with the panel's timeline.
+@MainActor
+final class AllowedRulesCache {
+    static let shared = AllowedRulesCache()
+    private var lists: [String: (rules: Set<String>, read: Date)] = [:]
+    static let maxAge: TimeInterval = 15
 
-    var isStale: Bool {
-        guard let s = uncommittedSince else { return false }
-        return Date().timeIntervalSince(s) > 3600 && uncommittedAdded + uncommittedRemoved >= 100
+    func contains(_ rule: String, project: String, now: Date = Date()) -> Bool {
+        if let l = lists[project], now.timeIntervalSince(l.read) < Self.maxAge { return l.rules.contains(rule) }
+        let obj = readJSONObject(PermissionRules.settingsURL(project: project))
+        let rules = Set((obj?["permissions"] as? [String: Any])?["allow"] as? [String] ?? [])
+        lists[project] = (rules, now)
+        return rules.contains(rule)
     }
 
-    /// Only the project folder counts, even when it is a subfolder of the repository: log and diff are limited to
-    /// `.`, and the diff's paths are made folder-relative (`--relative`) so their files can be found.
-    static func load(project: String) async -> WorkToday {
-        var w = WorkToday()
-        let midnight = ISO8601DateFormatter().string(from: Calendar.current.startOfDay(for: Date()))
-        let log = await Git.run(["log", "--since=\(midnight)", "--numstat", "--format=@%h", "--", "."], in: project)
-        for line in log.out.split(separator: "\n") {
-            if line.hasPrefix("@") { w.commits += 1; continue }
-            let f = line.split(separator: "\t")
-            if f.count >= 2 { w.committedAdded += Int(f[0]) ?? 0; w.committedRemoved += Int(f[1]) ?? 0 }
-        }
-        let diff = await Git.run(["diff", "HEAD", "--numstat", "--relative", "--", "."], in: project)
-        var paths: [String] = []
-        for line in diff.out.split(separator: "\n") {
-            let f = line.split(separator: "\t", maxSplits: 2)
-            guard f.count == 3 else { continue }
-            w.uncommittedAdded += Int(f[0]) ?? 0; w.uncommittedRemoved += Int(f[1]) ?? 0
-            paths.append(String(f[2]))
-        }
-        let untracked = await Git.run(["ls-files", "--others", "--exclude-standard"], in: project)
-        paths += untracked.out.split(separator: "\n").map(String.init)
-        w.uncommittedFiles = paths.count
-        let last = await Git.run(["log", "-1", "--format=%ct"], in: project)
-        let lastCommit = Double(last.out.trimmingCharacters(in: .whitespacesAndNewlines)).map { Date(timeIntervalSince1970: $0) } ?? .distantPast
-        let fm = FileManager.default
-        let mtimes = paths.prefix(500).compactMap {
-            (try? fm.attributesOfItem(atPath: (project as NSString).appendingPathComponent($0)))?[.modificationDate] as? Date
-        }
-        if let oldest = mtimes.min() { w.uncommittedSince = max(oldest, lastCommit) }
-        return w
-    }
+    func invalidate(project: String) { lists[project] = nil }
 }

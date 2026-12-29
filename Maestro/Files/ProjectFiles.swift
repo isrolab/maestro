@@ -23,6 +23,8 @@ final class FileNode: Identifiable, Hashable, @unchecked Sendable {
 final class ProjectFiles {
     let root: String
     private(set) var tree: [FileNode] = []
+    /// Every file of `tree` (no folders), flattened once per reload for the file filter.
+    private(set) var allFiles: [FileNode] = []
     private(set) var fileCount = 0
     private(set) var recent: [FileChangeEvent] = []
     /// Only touched on the main thread (start, stop, deinit of a main-actor object).
@@ -66,17 +68,21 @@ final class ProjectFiles {
         Task.detached(priority: .utility) {
             let paths = ProjectFiles.listFiles(root: root)
             let tree = ProjectFiles.buildTree(paths)
+            let files = ProjectFiles.flatten(tree).filter { $0.children == nil }
             await MainActor.run {
                 self.tree = tree
+                self.allFiles = files
                 self.fileCount = paths.count
             }
         }
     }
 
     nonisolated static func listFiles(root: String) -> [String] {
-        // Inside a git repo, use git's view (respects .gitignore).
-        let r = Git.runSync(["ls-files", "-co", "--exclude-standard"], in: root)
-        if r.code == 0 { return r.out.split(separator: "\n").map(String.init).filter { !$0.isEmpty }.prefix(20000).map { $0 } }
+        // Inside a git repo, use git's view (respects .gitignore). `-z`: names with newlines or quotes come as they are.
+        if Git.isAvailable {
+            let r = Git.runSync(["ls-files", "-z", "-co", "--exclude-standard"], in: root)
+            if r.code == 0 { return Git.records(r.out).map(String.init).filter { !$0.isEmpty }.prefix(20000).map { $0 } }
+        }
         var out: [String] = []
         let base = URL(fileURLWithPath: root)
         guard let e = FileManager.default.enumerator(at: base, includingPropertiesForKeys: [.isDirectoryKey]) else { return [] }
@@ -111,6 +117,10 @@ final class ProjectFiles {
             return dirs + files
         }
         return nodes(top, prefix: "")
+    }
+
+    nonisolated static func flatten(_ nodes: [FileNode]) -> [FileNode] {
+        nodes.flatMap { [$0] + flatten($0.children ?? []) }
     }
 
     // MARK: Watching

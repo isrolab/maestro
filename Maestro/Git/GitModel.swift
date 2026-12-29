@@ -37,11 +37,31 @@ struct GitCommitFile: Identifiable, Hashable {
 
 /// Runs git commands in the background.
 enum Git {
+    /// `Git.run`'s exit code when git was stopped after its timeout (it didn't answer).
+    static let timedOutCode: Int32 = -2
+
+    /// Whether git really runs here. Without the Command Line Tools, /usr/bin/git is a stub that only offers to
+    /// install them (`xcode-select -p` fails): it is never run then. Checked once; blocking, so read it off the
+    /// main thread (`checkAvailable()`).
+    static let isAvailable: Bool = {
+        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/git") else { return false }
+        let r = Shell.run(executable: "/usr/bin/xcode-select", args: ["-p"], timeout: 10)
+        let dir = r.out.trimmingCharacters(in: .whitespacesAndNewlines)
+        return r.status == 0 && !r.timedOut && !dir.isEmpty && FileManager.default.fileExists(atPath: dir)
+    }()
+
+    static func checkAvailable() async -> Bool {
+        await Task.detached(priority: .utility) { Git.isAvailable }.value
+    }
+
+    static let unavailableMessage = "git is not available on this Mac: install the Command Line Tools "
+        + "(xcode-select --install in Terminal), then reopen the project."
+
     @discardableResult
-    static func run(_ args: [String], in dir: String) async -> (out: String, err: String, code: Int32) {
+    static func run(_ args: [String], in dir: String, literal: Bool = true) async -> (out: String, err: String, code: Int32) {
         await withCheckedContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
-                cont.resume(returning: runSync(args, in: dir))
+                cont.resume(returning: runSync(args, in: dir, literal: literal))
             }
         }
     }
@@ -53,21 +73,31 @@ enum Git {
 
     /// `diff` and `show` never run external diff drivers or text converters configured in the repository
     /// (a cloned repo's .git/config or .gitattributes could point them at any program), and no git command
-    /// starts a filesystem monitor.
-    static func arguments(_ args: [String], in dir: String) -> [String] {
+    /// starts a filesystem monitor. Paths are literal (`--literal-pathspecs`: `*`, `?` and `[` in a file name are
+    /// not patterns) unless `literal` is false, for a pathspec with magic such as `:(top,literal)path`.
+    static func arguments(_ args: [String], in dir: String, literal: Bool = true) -> [String] {
         var a = args
         if let first = a.first, first == "diff" || first == "show" {
             a.insert(contentsOf: ["--no-ext-diff", "--no-textconv"], at: 1)
         }
-        return ["-C", dir, "-c", "core.quotepath=off", "-c", "color.ui=false", "-c", "core.fsmonitor=false"] + a
+        return ["-C", dir, "-c", "core.quotepath=off", "-c", "color.ui=false", "-c", "core.fsmonitor=false"]
+            + (literal ? ["--literal-pathspecs"] : []) + a
     }
 
-    static func runSync(_ args: [String], in dir: String) -> (out: String, err: String, code: Int32) {
+    static func runSync(_ args: [String], in dir: String, literal: Bool = true) -> (out: String, err: String, code: Int32) {
         var env = ProcessInfo.processInfo.environment
         env["GIT_TERMINAL_PROMPT"] = "0"
         env["GIT_OPTIONAL_LOCKS"] = "0"     // read commands don't take the index lock
-        let r = Shell.run(executable: "/usr/bin/git", args: arguments(args, in: dir), env: env, timeout: timeout(for: args))
-        return (r.out, r.err, r.timedOut ? -2 : r.status)
+        let r = Shell.run(executable: "/usr/bin/git", args: arguments(args, in: dir, literal: literal), env: env,
+                          timeout: timeout(for: args))
+        return (r.out, r.err, r.timedOut ? timedOutCode : r.status)
+    }
+
+    /// The records of a `-z` output (NUL-terminated), without the empty one after the last NUL.
+    nonisolated static func records(_ s: String) -> [Substring] {
+        var r = s.split(separator: "\0", omittingEmptySubsequences: false)
+        if r.last?.isEmpty == true { r.removeLast() }
+        return r
     }
 }
 
@@ -75,6 +105,8 @@ enum Git {
 final class GitModel {
     let root: String
     private(set) var isRepo = true
+    /// Why git shows nothing or old figures: git isn't installed, or the last `status` didn't answer in time.
+    private(set) var problem: String?
     private(set) var branch = ""
     private(set) var upstream = ""
     private(set) var ahead = 0
@@ -83,18 +115,29 @@ final class GitModel {
     private(set) var branches: [GitBranch] = []
     private(set) var commits: [GitCommit] = []
     private(set) var lastRefresh: Date?
+    /// Lines committed and not committed today (the Activity panel), loaded with the git refresh while a panel
+    /// shows it, at most every 15 s.
+    private(set) var work = WorkToday()
     var actionOutput: String?
     var isBusy = false
     @ObservationIgnored private var refreshing = false
     @ObservationIgnored private var pending = false
     /// The project's folder inside the repository ("" at the top, "app/" in a subfolder).
     @ObservationIgnored private var prefix = ""
+    @ObservationIgnored private var workViewers = 0
+    @ObservationIgnored private var workLoadedAt: Date?
 
     init(root: String) { self.root = root }
 
     var stagedCount: Int { changes.filter(\.staged).count }
     var totalAdded: Int { changes.compactMap(\.added).reduce(0, +) }
     var totalRemoved: Int { changes.compactMap(\.removed).reduce(0, +) }
+
+    /// A panel showing `work` appeared or went away: `work` is only loaded while one shows it.
+    func showsWork(_ shown: Bool) {
+        workViewers = max(0, workViewers + (shown ? 1 : -1))
+        if shown && workViewers == 1 { workLoadedAt = nil; refresh() }
+    }
 
     func refresh() {
         if refreshing { pending = true; return }
@@ -107,15 +150,26 @@ final class GitModel {
     }
 
     private func load() async {
+        guard await Git.checkAvailable() else {
+            isRepo = false; problem = Git.unavailableMessage; lastRefresh = Date()
+            return
+        }
         // The project can be a subfolder of the repository. Paths are kept relative to the project (as the
         // Code panel's file rows and every git command run in it expect), and only the project's changes are listed:
         // `status` limited to "." with the subfolder prefix removed, `diff --relative`.
-        let status = await Git.run(["status", "--porcelain=v1", "-b", "--", "."], in: root)
-        guard status.code == 0 else { isRepo = false; lastRefresh = Date(); return }
+        let status = await Git.run(["status", "--porcelain=v1", "-z", "-b", "--", "."], in: root)
+        if status.code == Git.timedOutCode {
+            // Slow (a huge repository, a network volume): keep what is shown rather than say "not a repository".
+            problem = "git status didn't answer within \(Int(Git.timeout(for: ["status"]))) s: the figures may be out of date."
+            lastRefresh = Date()
+            return
+        }
+        guard status.code == 0 else { isRepo = false; problem = nil; lastRefresh = Date(); return }
         isRepo = true
+        problem = nil
         prefix = await Git.run(["rev-parse", "--show-prefix"], in: root).out.trimmingCharacters(in: .newlines)
-        async let unstagedNum = Git.run(["diff", "--relative", "--numstat"], in: root)
-        async let stagedNum = Git.run(["diff", "--cached", "--relative", "--numstat"], in: root)
+        async let unstagedNum = Git.run(["diff", "--relative", "--numstat", "-z"], in: root)
+        async let stagedNum = Git.run(["diff", "--cached", "--relative", "--numstat", "-z"], in: root)
         async let br = Git.run(["for-each-ref", "refs/heads", "--sort=-committerdate",
                                 "--format=%(refname:short)%1f%(upstream:short)%1f%(upstream:track)%1f%(committerdate:relative)%1f%(HEAD)"], in: root)
         async let log = Git.run(["log", "-n", "150", "--date=relative",
@@ -134,34 +188,37 @@ final class GitModel {
             guard f.count >= 6 else { return nil }
             return GitCommit(hash: f[0], short: f[1], author: f[2], date: f[3], refs: f[4], subject: f[5])
         }
+        if workViewers > 0, workLoadedAt.map({ Date().timeIntervalSince($0) >= 15 }) ?? true {
+            workLoadedAt = Date()
+            work = await WorkToday.load(project: root)
+        }
         lastRefresh = Date()
     }
 
+    /// `git diff --numstat -z` (or `show --numstat -z`): path → (added, removed), nil for a binary file.
+    /// A rename is "a\tr\t" followed by the old and the new path as records of their own: the new path is kept.
     nonisolated static func parseNumstat(_ s: String) -> [String: (Int?, Int?)] {
         var m: [String: (Int?, Int?)] = [:]
-        for line in s.split(separator: "\n") {
-            let f = line.split(separator: "\t", maxSplits: 2).map(String.init)
+        let recs = Git.records(s)
+        var i = 0
+        while i < recs.count {
+            // `show` starts the numstat after the (empty) commit message's newline.
+            let rec = recs[i].drop { $0 == "\n" }
+            i += 1
+            let f = rec.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
             guard f.count == 3 else { continue }
-            var path = f[2]
-            if path.contains(" => ") { path = renamedTarget(path) }
+            var path = String(f[2])
+            if path.isEmpty {
+                guard i + 1 < recs.count else { break }
+                path = String(recs[i + 1])
+                i += 2
+            }
             m[path] = (Int(f[0]), Int(f[1]))
         }
         return m
     }
 
-    /// The new path of a numstat rename: "dir/{old => new}/x" or "old => new".
-    nonisolated static func renamedTarget(_ p: String) -> String {
-        guard let arrow = p.range(of: " => ") else { return p }
-        if let open = p.firstIndex(of: "{"), let close = p.firstIndex(of: "}"), open < close {
-            let prefix = p[..<open], suffix = p[p.index(after: close)...]
-            let inner = p[p.index(after: open)..<close]
-            let new = inner.components(separatedBy: " => ").last ?? ""
-            return (prefix + new + suffix).replacingOccurrences(of: "//", with: "/")
-        }
-        return String(p[arrow.upperBound...])
-    }
-
-    /// What `git status --porcelain=v1 -b` says, paths relative to the project folder.
+    /// What `git status --porcelain=v1 -z -b` says, paths relative to the project folder.
     struct Status: Equatable {
         var branch = ""
         var upstream = ""
@@ -170,25 +227,34 @@ final class GitModel {
         var changes: [GitFileChange] = []
     }
 
-    /// `prefix`: the project's folder inside the repository ("" at the top), removed from the paths.
+    /// `s`: the output of `git status --porcelain=v1 -z -b`. Each entry is "XY path", NUL-terminated, paths
+    /// unquoted (tabs, newlines, quotes and " -> " are plain characters); a rename or copy is followed by its
+    /// original path as a record of its own. `prefix`: the project's folder inside the repository ("" at the top),
+    /// removed from the paths.
     nonisolated static func parseStatus(_ s: String, prefix: String, unstaged: [String: (Int?, Int?)],
                                         staged: [String: (Int?, Int?)]) -> Status {
         var st = Status()
-        for line in s.split(separator: "\n").map(String.init) {
-            if line.hasPrefix("## ") {
-                parseBranchLine(String(line.dropFirst(3)), into: &st)
+        let recs = Git.records(s)
+        var i = 0
+        while i < recs.count {
+            let rec = recs[i]
+            i += 1
+            if rec.hasPrefix("## ") {
+                parseBranchLine(String(rec.dropFirst(3)), into: &st)
                 continue
             }
-            guard line.count > 3 else { continue }
-            let x = line[line.startIndex], y = line[line.index(after: line.startIndex)]
-            var path = String(line.dropFirst(3))
-            if let r = path.range(of: " -> ") { path = String(path[r.upperBound...]) }
-            if path.hasPrefix("\""), path.hasSuffix("\""), path.count >= 2 { path = String(path.dropFirst().dropLast()) }
+            // Bytes, not characters: a combining mark at the start of a name would join the space before it.
+            let bytes = Array(rec.utf8)
+            guard bytes.count > 3, bytes[2] == UInt8(ascii: " ") else { continue }
+            let x = Character(UnicodeScalar(bytes[0])), y = Character(UnicodeScalar(bytes[1]))
+            if "RC".contains(x) || "RC".contains(y) { i += 1 }    // skip the original path
+            var path = String(decoding: bytes[3...], as: UTF8.self)
             if !prefix.isEmpty, path.hasPrefix(prefix) { path = String(path.dropFirst(prefix.count)) }
             if x == "?" {
                 st.changes.append(GitFileChange(path: path, code: "?", staged: false))
                 continue
             }
+            if x == "!" { continue }
             if x != " " {
                 let n = staged[path]
                 st.changes.append(GitFileChange(path: path, code: String(x), staged: true, added: n?.0, removed: n?.1))
@@ -251,14 +317,15 @@ final class GitModel {
     }
 
     func files(of commit: GitCommit) async -> [GitCommitFile] {
-        let r = await Git.run(["show", "--numstat", "--format=", commit.hash], in: root)
+        let r = await Git.run(["show", "--numstat", "-z", "--format=", commit.hash], in: root)
         return Self.parseNumstat(r.out).map { GitCommitFile(path: $0.key, added: $0.value.0, removed: $0.value.1) }
             .sorted { $0.path < $1.path }
     }
 
     func diff(of commit: GitCommit, path: String) async -> String {
-        // Commit file paths are relative to the repository's top, not to the project folder.
-        await Git.run(["show", "--format=", commit.hash, "--", ":(top)" + path], in: root).out
+        // Commit file paths are relative to the repository's top, not to the project folder; `literal`: `*`, `?`
+        // and `[` in the name are not patterns (the global --literal-pathspecs would turn the magic off too).
+        await Git.run(["show", "--format=", commit.hash, "--", ":(top,literal)" + path], in: root, literal: false).out
     }
 
     // MARK: Actions
@@ -298,7 +365,31 @@ final class GitModel {
             actionOutput = "Not on a branch (detached HEAD): switch to a branch before pushing."
             return
         }
-        act(upstream.isEmpty ? ["push", "-u", "origin", branch] : ["push"], show: true)
+        guard upstream.isEmpty else { act(["push"], show: true); return }
+        // No upstream yet: push to the branch's configured remote, else remote.pushDefault, else the first remote.
+        let branch = self.branch
+        Task {
+            async let configured = Git.run(["config", "--get", "branch.\(branch).remote"], in: root)
+            async let pushDefault = Git.run(["config", "--get", "remote.pushDefault"], in: root)
+            async let remotes = Git.run(["remote"], in: root)
+            let (c, d, r) = await (configured, pushDefault, remotes)
+            guard let remote = Self.pushRemote(branchRemote: c.out, pushDefault: d.out, remotes: r.out) else {
+                actionOutput = "Not pushed: this repository has no remote. Add one with git remote add <name> <url>."
+                return
+            }
+            await actNow(["push", "-u", remote, branch], show: true)
+        }
+    }
+
+    /// Where a branch without an upstream is pushed: its `branch.<name>.remote` (unless "." = this repository),
+    /// else `remote.pushDefault`, else the first remote `git remote` lists ("origin" when there is one).
+    nonisolated static func pushRemote(branchRemote: String, pushDefault: String, remotes: String) -> String? {
+        let list = remotes.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        for candidate in [branchRemote, pushDefault] {
+            let c = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !c.isEmpty, c != "." { return c }
+        }
+        return list.contains("origin") ? "origin" : list.first
     }
 
     private func act(_ args: [String], show: Bool = false) {
