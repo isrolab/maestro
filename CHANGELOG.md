@@ -32,10 +32,9 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
-- Usage bar: fixed across the top of Maestro's windows while Maestro has the focus, floating above every other app when
-  it doesn't (or when no Maestro window is in sight). In the window it takes one row or two depending on the width, and
-  stays there dimmed when you switch away, so the terminals don't resize at each switch. Same right-click menu;
-  dragging it moves the window.
+- Usage bar: fixed across the top of Maestro's windows, in one row or two depending on the width. It floats above every
+  other app only when no Maestro window is visible on any screen (covered, minimised, hidden, on another Space or
+  closed). Same right-click menu; dragging it moves the window.
 - Maestro and new windows open on the project list instead of loading your last project. Terminals that resume still
   come back with their project, now in the window that opens instead of under "Not in a window".
 - The project list is one centred column (Open Project…, then recent projects); the side panel hides until a project

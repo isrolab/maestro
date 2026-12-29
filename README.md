@@ -96,7 +96,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
   lines for the ones that ran in Maestro (right-click: resume in a new instance, copy the session ID).
 
 **Usage bar (always on top)**
-- While Maestro has the focus, the bar is fixed across the top of its windows; when you switch to another app, it floats above every window again.
+- While a Maestro window is visible on any screen, focused or not, the bar is fixed across the top of it; when none is (covered, minimised, hidden, on another Space or closed), it floats above every window.
 - A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps, so your usage
   stays in sight wherever you work:
   - **Claude stopped**, in red and first, when Claude Code gets an error instead of an answer that stops every

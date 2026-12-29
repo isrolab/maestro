@@ -113,10 +113,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `intrinsicContentSize` every second and on every defaults change, then `fit` sets the frame (top-left kept). Its right-click menu is AppKit
   (`UsageBarMenu`, opened from `UsageBarPanel.sendEvent`): SwiftUI `.contextMenu` never opens in a panel that
   can't become key. Menu and view share the `usageBar*` defaults.
-  Docked or floating (the user's rule, 2026-12-29): Maestro focused with a window in sight → `UsageBarView(docked: true)`
-  at the top of `WorkspaceWindow`, no floating panel; otherwise the panel (`shouldFloat`, `update()` on app
-  activation and each tick). The docked bar stays, dimmed, when Maestro loses the focus: removing it would resize
-  every terminal at each app switch. `DockedUsageBar` overlays it on the NavigationSplitView and each column pads its
+  Docked or floating (the user's rule, 2026-12-29): `UsageBarView(docked: true)` is always at the top of
+  `WorkspaceWindow`; the floating panel shows only when no Maestro window is visible on any screen, whatever has the
+  focus (`shouldFloat`; `update()` on occlusion changes and each tick, from `NSWindow.occlusionState`). `DockedUsageBar` overlays it on the NavigationSplitView and each column pads its
   top by the bar's height. Don't stack it above the split view: NSSplitView then shades its own top 52 pt (over the
   pane headers), and removing `.fullSizeContentView` to avoid that shipped with a report that windows couldn't be
   moved (2026-12-29, exact mechanism not found). `safeAreaInset` and a titlebar accessory both hid content.

@@ -17,17 +17,17 @@ final class UsageBarController {
         set { UserDefaults.standard.set(newValue, forKey: "usageBarVisible") }
     }
 
-    /// Docked in the window while Maestro has the focus, floating otherwise.
-    nonisolated static func shouldFloat(enabled: Bool, appActive: Bool, windowShowing: Bool) -> Bool {
-        enabled && !(appActive && windowShowing)
-    }
+    /// Floating only when you can't see Maestro: while any of its windows shows on a screen, focused or not, the
+    /// docked bar has the figures.
+    nonisolated static func shouldFloat(enabled: Bool, windowVisible: Bool) -> Bool { enabled && !windowVisible }
 
-    /// Shows or hides the floating bar. Called when Maestro gains or loses the focus, and by the app's 0.5 s tick for
-    /// what changes meanwhile (last window closed or minimised, another Space).
+    /// Shows or hides the floating bar. Called when a window is covered or uncovered, and by the app's 0.5 s tick for
+    /// the rest (a window closed or opened). `occlusionState` has no `.visible` when a window is entirely behind
+    /// others, minimised, hidden (⌘H) or on another Space; the floating bar isn't opaque, so it never counts as cover.
     func update() {
         guard started else { return }
-        let showing = AppModel.shared.nsWindows.values.contains { $0.isVisible && !$0.isMiniaturized && $0.isOnActiveSpace }
-        let float = Self.shouldFloat(enabled: Self.enabled, appActive: NSApp.isActive, windowShowing: showing)
+        let visible = AppModel.shared.nsWindows.values.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
+        let float = Self.shouldFloat(enabled: Self.enabled, windowVisible: visible)
         if float != (panel?.isVisible == true) { float ? showPanel() : hidePanel() }
     }
     private var started = false
@@ -41,10 +41,8 @@ final class UsageBarController {
             d.removeObject(forKey: "usageBarShowPlan")
         }
         started = true
-        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { UsageBarController.shared.update() }
-            }
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { UsageBarController.shared.update() }
         }
         // First shown by the next tick: the window is up by then, so the floating bar doesn't flash at launch.
     }

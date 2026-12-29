@@ -4,7 +4,7 @@ import AppKit
 /// A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps:
 /// plan usage (5-hour session and week, pace, live reset countdowns, share per day), Claude worked / waited,
 /// token totals, the top models and projects of the last 7 days, CPU / RAM / disk, and which computers the figures cover; one or two rows.
-/// While a Maestro window has the focus it is docked across the top of the window instead (`docked`).
+/// While a Maestro window is visible on any screen it is docked across the top of that window instead (`docked`).
 /// The figures the rest of the main window doesn't repeat. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
 /// sections, rows and opacity.
 ///
@@ -26,7 +26,6 @@ struct UsageBarView: View {
     /// Fixed across the top of a Maestro window instead of floating.
     var docked = false
     @AppStorage("usageBarRowsChosen") private var rowsChosen = false
-    @Environment(\.controlActiveState) private var activeState
 
     var body: some View {
         // Totals refresh every 30 s (and whenever new transcript lines are read);
@@ -34,7 +33,7 @@ struct UsageBarView: View {
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
             if docked { dockedRows(now: ctx.date) } else { rows(two: twoRows, now: ctx.date) }
         }
-        .modifier(UsageBarFrame(docked: docked, opacity: opacity, dimmed: activeState == .inactive))
+        .modifier(UsageBarFrame(docked: docked, opacity: opacity))
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
     }
@@ -106,17 +105,15 @@ struct UsageBarView: View {
 }
 
 /// Floating: a half-transparent rounded strip the size of its content. Docked: the window's full width, opaque, with
-/// the same right-click menu; dimmed (not removed) while Maestro is in the background, since taking it out would
-/// resize every terminal at each switch between apps.
+/// the same right-click menu. It stays while Maestro is in the background: you read it there when the window is on
+/// another screen, and taking it out would resize every terminal.
 private struct UsageBarFrame: ViewModifier {
     let docked: Bool
     let opacity: Double
-    let dimmed: Bool
 
     func body(content: Content) -> some View {
         if docked {
             content
-                .opacity(dimmed ? 0.45 : 1)
                 .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)
                 .background(Color(white: 0.09))

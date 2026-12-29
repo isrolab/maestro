@@ -32,11 +32,10 @@ struct WindowConfigTests {
 }
 
 struct UsageBarPlacementTests {
-    @Test func floatsOnlyWhenNoFocusedMaestroWindowShowsIt() {
-        #expect(!UsageBarController.shouldFloat(enabled: true, appActive: true, windowShowing: true))
-        #expect(UsageBarController.shouldFloat(enabled: true, appActive: false, windowShowing: true))
-        #expect(UsageBarController.shouldFloat(enabled: true, appActive: true, windowShowing: false))
-        #expect(!UsageBarController.shouldFloat(enabled: false, appActive: false, windowShowing: false))
+    @Test func floatsOnlyWhenNoMaestroWindowIsVisible() {
+        #expect(!UsageBarController.shouldFloat(enabled: true, windowVisible: true))
+        #expect(UsageBarController.shouldFloat(enabled: true, windowVisible: false))
+        #expect(!UsageBarController.shouldFloat(enabled: false, windowVisible: false))
     }
 }
 
