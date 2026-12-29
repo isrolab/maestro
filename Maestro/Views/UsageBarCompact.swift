@@ -349,7 +349,7 @@ struct UsageBarToolbarItem: ToolbarContent {
     static func freeWidth(detail: CGRect, title: String, role: WindowRole, waiting: Bool) -> CGFloat {
         let titleWidth = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
         let leading: CGFloat = (detail.minX < 100 ? 150 : 0) + 72 + titleWidth     // window and sidebar buttons, folder, title
-        let buttons: CGFloat = (role == .terminals ? 414 : 106) + (waiting ? 120 : 0)
+        let buttons: CGFloat = (role == .terminals ? 324 : 106) + (waiting ? 120 : 0)
         return max(0, (detail.width - leading - buttons - 8).rounded(.down))
     }
 

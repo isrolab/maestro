@@ -126,15 +126,21 @@ struct WorkspaceWindow: View {
                     .help("Number of columns in the grid (Automatic fits the window)")
                 Button { model.newInstance(in: windowID) } label: {
                     Label("New Terminal", systemImage: "plus")
-                        .labelStyle(.titleAndIcon)   // a bare + didn't say how to get a second terminal
                 }
-                .help("Start another Claude terminal in this project, beside the others (⌘T)")
-                Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
-                    Label("Panels", systemImage: "sidebar.right")
+                .help("New Terminal: start another Claude terminal in this project, beside the others (⌘T)")
+            }
+        }
+        if config.role == .terminals {
+            ToolbarItem(placement: .primaryAction) {
+                // The group gives it a capsule of its own; ToolbarSpacer didn't separate it from New Terminal.
+                ControlGroup {
+                    Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
+                        Label("Panels", systemImage: "sidebar.right")
+                    }
+                    .disabled(config.projectPath == nil)
+                    .accessibilityLabel(config.showInspector ? "Hide the side panel" : "Show the side panel")
+                    .help("Show or hide the side panel: Code (git and files) and Activity (instances, timeline, charts, sessions)")
                 }
-                .disabled(config.projectPath == nil)
-                .accessibilityLabel(config.showInspector ? "Hide the side panel" : "Show the side panel")
-                .help("Show or hide the side panel: Code (git and files) and Activity (instances, timeline, charts, sessions)")
             }
         }
     }

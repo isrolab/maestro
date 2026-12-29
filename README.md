@@ -36,7 +36,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 ## What it does
 
 **Claude instances (no limit)**
-- **New Terminal** in the toolbar (⌘T) starts a new `claude` in the window's project folder, a real terminal (SwiftTerm) through your login shell, so PATH, keys and behaviour match Terminal. When `claude` quits, the pane becomes a plain shell; `exit` closes it.
+- **New Terminal**, the **+** in the toolbar (⌘T), starts a new `claude` in the window's project folder, a real terminal (SwiftTerm) through your login shell, so PATH, keys and behaviour match Terminal. When `claude` quits, the pane becomes a plain shell; `exit` closes it.
 - An empty window offers 1, 2, 4 or 6 terminals; each button draws the layout you will get (e.g. 2 × 2).
 - Grid (auto or 1–6 columns, draggable dividers) or tabs; double-click a pane header to zoom it.
 - Each pane shows its status, how long it has been waiting for you, the session title, lines added/removed, tokens, and a context gauge (orange from 75%, red from 90%, ⟲ = times compacted).

@@ -47,7 +47,7 @@
   come back with their project, now in the window that opens instead of under "Not in a window".
 - The project list is one centred column (Open Project…, then recent projects); the side panel hides until a project
   is open.
-- The toolbar's + is now a labelled "New Terminal" button (⌘T): with one terminal open, nothing said how to add another.
+- The toolbar's New Terminal (+, ⌘T) and side panel buttons are separate, icons only like the others.
 - Colour levels are the same everywhere: orange from 75%, red from 90% (the CPU/RAM/disk rings and the context
   gauge used 70% and 70/85%).
 - Hardened runtime on the Release build.

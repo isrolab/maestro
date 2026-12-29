@@ -125,7 +125,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   toolbar item gets the width it asks for and the buttons go into the » menu when that is too much; `.principal`
   and the window title each take ~100 pt more. So the item is `.navigation`, the project's name is in the folder button
   (`NoToolbarTitle`), and `UsageBarToolbarItem.freeWidth` computes the exact width: **changing the toolbar's buttons
-  means changing its numbers**. The item stays, empty, when the bar is hidden: it keeps the buttons on the right.
+  means changing its numbers**. macOS 26+ joins neighbouring plain buttons in one capsule: a `ControlGroup` separates
+  them (`ToolbarSpacer` didn't). The item stays, empty, when the bar is hidden: it keeps the buttons on the right.
   `ViewThatFits` picks roomy, compact, then fewer sections (`leastImportantFirst`) with "+N". A `Label` in a toolbar shows
   only its icon. Leave `.fullSizeContentView` alone: removing it shipped with a report that windows couldn't be moved.
   Layouts can be tried in a throwaway test: NSHostingController with `sceneBridgingOptions`, a window with alpha 0,
