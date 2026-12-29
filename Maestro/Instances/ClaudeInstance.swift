@@ -30,18 +30,21 @@ final class ClaudeInstance: Identifiable {
     let cwd: String
     /// Window this instance is shown in.
     var windowID: UUID?
-    var status: InstanceStatus = .starting
-    var needsAttention = false
+    /// Status, session ids, edited files…, from the hook events (`InstanceState` has the rules).
+    private(set) var state: InstanceState
+    var status: InstanceStatus { state.status }
+    var statusSince: Date { state.statusSince }
+    var needsAttention: Bool { state.needsAttention }
     /// Last notification text from Claude (e.g. a permission request).
-    var lastMessage: String?
-    /// The last turn ended on an API error (payment, limit, servers…): its headline, until a turn works.
-    var failure: String?
-    var statusSince = Date()
+    var lastMessage: String? { state.lastMessage }
+    /// The last turn ended on an API error (payment, limit, servers…), or claude didn't start: its headline,
+    /// until a turn works.
+    var failure: String? { state.failure }
     var terminalTitle: String = ""
     /// Every session id this instance has used (a /clear or /resume starts a new one).
-    private(set) var sessionIDs: [String]
-    var currentSessionID: String { sessionIDs.last ?? "" }
-    let startedAt = Date()
+    var sessionIDs: [String] { state.sessionIDs }
+    var currentSessionID: String { state.currentSessionID }
+    var startedAt: Date { state.startedAt }
     /// Resident memory of the instance's process tree, in bytes.
     var memoryBytes: UInt64 = 0
     var cpuPercent: Double = 0
@@ -52,7 +55,6 @@ final class ClaudeInstance: Identifiable {
     @ObservationIgnored private var statusDate: Date?
     /// Context window used by the current conversation, from the status line (0…100).
     var contextPercent: Double?
-    @ObservationIgnored private var workingStartedAt: Date?
     @ObservationIgnored var onTurnFinished: ((ClaudeInstance, String?) -> Void)?
     /// (instance, previous status, since when)
     @ObservationIgnored var onStatusChange: ((ClaudeInstance, InstanceStatus, Date) -> Void)?
@@ -66,12 +68,10 @@ final class ClaudeInstance: Identifiable {
     @ObservationIgnored var onReply: ((ClaudeInstance) -> Void)?
 
     /// Files this instance edited (absolute path → last edit), from its hooks.
-    var recentEdits: [String: Date] = [:]
+    var recentEdits: [String: Date] { state.recentEdits }
     /// Files edited per session, for the session summary.
-    @ObservationIgnored var filesBySession: [String: Set<String>] = [:]
-    @ObservationIgnored var sessionStarts: [String: Date] = [:]
-    @ObservationIgnored private var lastTool: (name: String, input: [String: Any]?, time: Date)?
-    @ObservationIgnored private var lastPermissionRequest: Date?
+    var filesBySession: [String: Set<String>] { state.filesBySession }
+    var sessionStarts: [String: Date] { state.sessionStarts }
     @ObservationIgnored private lazy var delegateBox = TerminalDelegate(owner: self)
 
     init(id: UUID = UUID(), name: String, cwd: String, windowID: UUID?, resumeSessionID: String?, fontSize: CGFloat, extraArgs: String) {
@@ -82,8 +82,7 @@ final class ClaudeInstance: Identifiable {
         // A resumed id goes into a shell command line: anything but letters, digits and dashes starts a new session.
         let resumeSessionID = resumeSessionID.flatMap { Self.isValidSessionID($0) ? $0 : nil }
         let session = resumeSessionID ?? UUID().uuidString.lowercased()
-        self.sessionIDs = [session]
-        self.sessionStarts[session] = Date()
+        self.state = InstanceState(sessionID: session, now: Date())
         self.eventsURL = AppPaths.events.appendingPathComponent("\(id.uuidString).jsonl")
         self.terminal = MaestroTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 500))
         terminal.owner = self
@@ -98,13 +97,8 @@ final class ClaudeInstance: Identifiable {
         FileManager.default.createFile(atPath: eventsURL.path, contents: nil)
         eventsOffset = 0
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        var claude = "claude "
-        claude += (resume ? "--resume " : "--session-id ") + shellQuote(currentSessionID)
-        claude += " --settings \(shellQuote(AppPaths.hookSettings.path))"
-        if !extraArgs.trimmingCharacters(in: .whitespaces).isEmpty { claude += " " + extraArgs }
-        // Run claude through a login shell so PATH etc. match your Terminal,
-        // and keep the pane alive as a shell after claude exits.
-        let command = "\(claude); printf '\\n[claude exited — this pane is now a shell]\\n'; exec \(shell) -l -i"
+        let command = Self.startCommand(sessionID: currentSessionID, resume: resume, extraArgs: extraArgs,
+                                        settings: AppPaths.hookSettings.path, shell: shell)
 
         var env = ProcessInfo.processInfo.environment
         env["TERM"] = "xterm-256color"
@@ -120,16 +114,33 @@ final class ClaudeInstance: Identifiable {
                               currentDirectory: cwd)
     }
 
+    /// The pane's command, run by `shell -l -i -c` so PATH etc. match your Terminal. After claude exits (or isn't
+    /// found) it tells the app with its exit status, then the pane stays a plain shell without the MAESTRO_*
+    /// variables (a claude you start there by hand is not this instance).
+    nonisolated static func startCommand(sessionID: String, resume: Bool, extraArgs: String, settings: String,
+                                         shell: String) -> String {
+        var claude = "claude "
+        claude += (resume ? "--resume " : "--session-id ") + shellQuote(sessionID)
+        claude += " --settings \(shellQuote(settings))"
+        if !extraArgs.trimmingCharacters(in: .whitespaces).isEmpty { claude += " " + extraArgs }
+        // fish has no $?; the line is written by /bin/sh whatever your shell is.
+        let exitStatus = (shell as NSString).lastPathComponent == "fish" ? "$status" : "$?"
+        let report = #"[ -n "$MAESTRO_EVENTS" ] && printf "{\"hook_event_name\":\"\#(HookEvent.claudeExited)\",\"exit_code\":%d}\n" "$1" >> "$MAESTRO_EVENTS""#
+        return "\(claude); /bin/sh -c \(shellQuote(report)) maestro \(exitStatus); "
+            + "printf '\\n[claude exited — this pane is now a shell]\\n'; "
+            + "exec /usr/bin/env -u MAESTRO_EVENTS -u MAESTRO_INSTANCE -u MAESTRO_HOOK \(shellQuote(shell)) -l -i"
+    }
+
     func terminate() {
         terminal.terminate()
-        status = .exited
+        _ = state.setStatus(.exited, now: Date())   // no status callback: closing already logged the span
         try? FileManager.default.removeItem(at: eventsURL)
         try? FileManager.default.removeItem(atPath: eventsURL.path + ".status")
     }
 
     /// You looked at it: drop the highlight (the status stays "Waiting for you").
     func markSeen() {
-        if needsAttention { needsAttention = false }
+        if state.needsAttention { state.needsAttention = false }
     }
 
     /// Claude Code session ids are UUIDs: letters, digits and dashes only (they are used in shell commands and
@@ -165,97 +176,31 @@ final class ClaudeInstance: Identifiable {
         let complete = data[data.startIndex...lastNewline]
         eventsOffset += UInt64(complete.count)
         for line in complete.split(separator: 0x0A) {
-            guard let obj = readJSONObject(Data(line)),
-                  let event = obj["hook_event_name"] as? String else { continue }
-            handle(event: event, payload: obj)
+            guard let event = HookEvent.parse(Data(line)) else { continue }
+            handle(event)
         }
     }
 
-    private func handle(event: String, payload: [String: Any]) {
-        if let sid = payload["session_id"] as? String, Self.isValidSessionID(sid), sid != currentSessionID {
-            let previous = currentSessionID
-            sessionIDs.removeAll { $0 == sid }
-            sessionIDs.append(sid)
-            if sessionStarts[sid] == nil { sessionStarts[sid] = Date() }
-            if !previous.isEmpty { onSessionEnded?(self, previous, sessionStarts[previous] ?? startedAt) }
-        }
-        let toolName = payload["tool_name"] as? String
-        let toolInput = payload["tool_input"] as? [String: Any]
-        if event == "PreToolUse", let toolName { lastTool = (toolName, toolInput, Date()) }
-        if event == "PostToolUse", let toolName, ["Edit", "Write", "MultiEdit", "NotebookEdit"].contains(toolName),
-           let file = toolInput?["file_path"] as? String ?? toolInput?["notebook_path"] as? String {
-            recentEdits[file] = Date()
-            filesBySession[currentSessionID, default: []].insert(file)
-        }
-        switch event {
-        case "SessionStart":
-            if status == .starting || status == .shell { setStatus(.idle) }
-        case "UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart":
-            if event == "PreToolUse" { failure = nil; onReply?(self) }
-            if status != .working { workingStartedAt = Date() }
-            lastMessage = nil
-            needsAttention = false
-            setStatus(.working)
-        case "PermissionRequest":
-            lastPermissionRequest = Date()
-            // Name and input from one source: mixing this request's name with the previous tool's input could
-            // describe a different request.
-            if let toolName { onPermission?(self, toolName, toolInput) }
-            else if let t = lastTool { onPermission?(self, t.name, t.input) }
-        case "Notification":
-            let kind = payload["notification_type"] as? String
-            // Claude Code's reminder after 60 s without input: the turn already finished (and notified).
-            if kind == "idle_prompt" {
-                if status == .working { setStatus(.waiting) }
-                break
-            }
-            lastMessage = payload["message"] as? String
-            let isPermission = kind == "permission_prompt" || (kind == nil && (lastMessage ?? "").localizedCaseInsensitiveContains("permission"))
-            // Older Claude Code versions have no PermissionRequest hook: use the tool that was about to run.
-            if isPermission, lastPermissionRequest.map({ Date().timeIntervalSince($0) > 10 }) ?? true,
-               let t = lastTool, Date().timeIntervalSince(t.time) < 120 {
-                onPermission?(self, t.name, t.input)
-            }
-            setStatus(.waiting)
-            needsAttention = !terminal.isFocused
-            onTurnFinished?(self, lastMessage)
-        case "Stop":
-            failure = nil
-            onReply?(self)
-            setStatus(.waiting)
-            needsAttention = !terminal.isFocused
-            let worked = workingStartedAt.map { Date().timeIntervalSince($0) } ?? 0
-            workingStartedAt = nil
-            if worked > 5 { onTurnFinished?(self, nil) }
-        case "StopFailure":
-            // Instead of Stop when an API error ended the turn.
-            let kind = payload["error"] as? String ?? "unknown"
-            let text = payload["last_assistant_message"] as? String ?? payload["error_details"] as? String ?? ""
-            workingStartedAt = nil
-            failure = ServiceStatus.isBlocking(kind: kind, text: text) ? ServiceStatus.headline(kind: kind, text: text) : nil
-            lastMessage = text.isEmpty ? nil : text
-            setStatus(.waiting)
-            needsAttention = !terminal.isFocused
-            onFailure?(self, kind, text)
-        case "SessionEnd":
-            onSessionEnded?(self, currentSessionID, sessionStarts[currentSessionID] ?? startedAt)
-            setStatus(.shell)
-            needsAttention = false
-        default: break
-        }
+    func handle(_ event: HookEvent) {
+        apply(state.apply(event, now: Date(), focused: terminal.isFocused))
     }
 
-    fileprivate func setStatus(_ s: InstanceStatus) {
-        guard s != status else { return }
-        let old = status, since = statusSince
-        status = s
-        statusSince = Date()
-        onStatusChange?(self, old, since)
+    private func apply(_ effects: [InstanceState.Effect]) {
+        for effect in effects {
+            switch effect {
+            case .statusChanged(let old, let since): onStatusChange?(self, old, since)
+            case .turnFinished(let message): onTurnFinished?(self, message)
+            case .permission(let tool, let input): onPermission?(self, tool, input)
+            case .sessionEnded(let id, let start): onSessionEnded?(self, id, start)
+            case .failure(let kind, let text): onFailure?(self, kind, text)
+            case .reply: onReply?(self)
+            }
+        }
     }
 
     fileprivate func processEnded() {
-        setStatus(.exited)
-        needsAttention = false
+        apply(state.setStatus(.exited, now: Date()))
+        state.needsAttention = false
     }
 }
 
