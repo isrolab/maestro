@@ -75,7 +75,7 @@
   <div><b>3</b>A day with acme-shop: the flows</div>
   <div style="padding-left:20pt">3.1 Start the day · 3.2 Claude asks for permission · 3.3 Two instances, one file · 3.4 Review and commit · 3.5 Watch your plan · 3.6 A side-screen dashboard · 3.7 On iPhone and iPad · 3.8 Your account · 3.9 End of the day</div>
   <div><b>4</b>Instances and panes</div>
-  <div><b>5</b>The sidebar</div>
+  <div><b>5</b>The two panels</div>
   <div><b>6</b>Code panel</div>
   <div><b>7</b>Activity panel</div>
   <div><b>8</b>Dashboard and tabs</div>
@@ -112,7 +112,7 @@
 
 <!-- ============================== 2 ============================== -->
 <h2><span class="num">2</span>The main window at a glance</h2>
-<p>A window has three columns: the <b>sidebar</b> (instances; hidden until you open it with the first toolbar button), the <b>terminals</b>, and the <b>panel</b> with two tabs, Code and Activity. Here Sam runs four instances on acme-shop: one is working, one asks for permission, one has finished and waits, one is new. In the tabs layout below you see one of them at a time.</p>
+<p>A window has three columns: the <b>Activity</b> panel, the <b>terminals</b>, and the <b>Code</b> panel. Here Sam runs four instances on acme-shop: one is working, one asks for permission, one has finished and waits, one is new. In the tabs layout below you see one of them at a time.</p>
 <figure class="callout">
   <img src="img/overview.jpg" alt="Main window">
   <span class="b" style="left:9%;top:16%">1</span>
@@ -135,15 +135,15 @@
 </figure>
 <table>
   <tr><th>#</th><th>What</th><th>What it does</th></tr>
-  <tr><td><span class="badge">1</span></td><td>Sidebar</td><td class="wrap">Hidden until you open it. The instances of this window, then those in other windows and those not shown anywhere. Each row shows a status dot, name, status and tokens. Click to go there. Section 5.</td></tr>
-  <tr><td><span class="badge">2</span></td><td>Sidebar footer</td><td class="wrap">How many instances there are, how many work and how many wait for you; a warning when the Mac is overloaded. Plan usage, tokens, CPU and RAM are in the usage bar (section 9).</td></tr>
+  <tr><td><span class="badge">1</span></td><td>Activity panel</td><td class="wrap">Who works and who waits, forecast, timeline, charts, sessions. Section 7. (The picture still shows the instance list that was there before.)</td></tr>
+  <tr><td><span class="badge">2</span></td><td>Alerts</td><td class="wrap">Now in the toolbar, only when needed: <b>2 hidden</b>, <b>Mac busy</b>. Section 5.</td></tr>
   <tr><td><span class="badge">3</span></td><td>Project</td><td class="wrap">The window's folder, with its name. Click to switch to a recent project, open another (<kbd>⌘O</kbd>) or close it (<kbd>⇧⌘W</kbd>).</td></tr>
   <tr><td><span class="badge">4</span></td><td>N waiting</td><td class="wrap">Shows only when instances wait for you. Click (or <kbd>⌘J</kbd>) to jump to the next one.</td></tr>
   <tr><td><span class="badge">5</span></td><td>Terminals / Dashboard</td><td class="wrap">What the window shows: the terminals, or a dashboard of the Code and Activity panels side by side (section 8).</td></tr>
   <tr><td><span class="badge">6</span></td><td>Grid / Tabs</td><td class="wrap">All instances at once, or one at a time with tabs (<kbd>⌘1</kbd>…<kbd>⌘9</kbd>).</td></tr>
   <tr><td><span class="badge">7</span></td><td>Columns</td><td class="wrap">Grid columns: Automatic, or 1 to 6.</td></tr>
   <tr><td><span class="badge">8</span></td><td>+ (New Terminal)</td><td class="wrap">Starts another Claude terminal (an instance) in the project, beside the others (<kbd>⌘T</kbd>).</td></tr>
-  <tr><td><span class="badge">9</span></td><td>Panels</td><td class="wrap">Shows or hides the right-hand panel.</td></tr>
+  <tr><td><span class="badge">9</span></td><td>Code panel</td><td class="wrap">Shows or hides the right-hand panel.</td></tr>
   <tr><td><span class="badge">10</span></td><td>Pane header</td><td class="wrap">The instance's status, title, figures, zoom and ⋯ menu (section 4).</td></tr>
   <tr><td><span class="badge">11</span></td><td>Orange border</td><td class="wrap">This instance needs you: here Claude finished and asks whether to update the README. The orange goes away once you've looked at it.</td></tr>
   <tr><td><span class="badge">12</span></td><td>Terminal</td><td class="wrap">A real <code>claude</code>: type, scroll, select and copy as in Terminal.</td></tr>
@@ -168,7 +168,7 @@
       <li>Click the <b>2 × 2</b> button (each button draws the terminals it opens): four Claude instances open in <code>~/Code/acme-shop</code>.</li>
       <li>Give each one a task, in its terminal: "Add a discount code field to the checkout page", "Totals like 19.999 show as 20.00…", "Move the tax logic out of cartTotal".</li>
     </ol>
-    <div class="result"><b>Result:</b> four sessions work in parallel. The sidebar and pane headers show who works (<span class="dot" style="background:#2fb357"></span>green), who waits for you (<span class="dot" style="background:#f28c28"></span>orange), who is starting (<span class="dot" style="background:#0a84ff"></span>blue) or idle (<span class="dot" style="background:#8e8e93"></span>grey).</div>
+    <div class="result"><b>Result:</b> four sessions work in parallel. The pane headers and the Activity panel show who works (<span class="dot" style="background:#2fb357"></span>green), who waits for you (<span class="dot" style="background:#f28c28"></span>orange), who is starting (<span class="dot" style="background:#0a84ff"></span>blue) or idle (<span class="dot" style="background:#8e8e93"></span>grey).</div>
   </div>
 </div>
 <div class="box"><b class="t">Faster from the command line</b><code>open -a Maestro --args --project ~/Code/acme-shop --instances 4</code> opens the project with four instances.</div>
@@ -271,30 +271,21 @@
 
 <h3>Grid and tabs</h3>
 <figure><img src="img/tabs.jpg" alt=""><figcaption>Tabs layout: one instance at a time; each tab shows its status dot and <kbd>⌘N</kbd> shortcut.</figcaption></figure>
-<p><b>Grid</b> shows every instance; drag the dividers between panes to resize. <b>Tabs</b> shows one at a time, which is better on a laptop screen. Instances keep working when you can't see them, and their status stays in the sidebar.</p>
+<p><b>Grid</b> shows every instance; drag the dividers between panes to resize. <b>Tabs</b> shows one at a time, which is better on a laptop screen. Instances keep working when you can't see them, and their status stays in the Activity panel.</p>
 
 <!-- ============================== 5 ============================== -->
-<h2><span class="num">5</span>The sidebar</h2>
-<p>Hidden until you open it with the first toolbar button (<kbd>⌃⌘S</kbd>); it slides in under the toolbar, and its edge can be dragged. It starts hidden because the pane headers already show the window's own instances, and stays as you leave it. While it is hidden, the toolbar tells you what matters: <b>2 hidden</b> (instances no window shows; click for the list) and <b>Mac busy</b> (overload).</p>
-<div class="side narrow">
-  <figure><img src="img/sidebar-footer.png" alt=""><figcaption>The footer, with the overload warning.</figcaption></figure>
-  <div>
-    <h4>Sections</h4>
-    <ul>
-      <li><b>This window</b>: the instances shown in this window.</li>
-      <li><b>Other windows</b>: instances shown in other windows. Click one to go there.</li>
-      <li><b>Not in a window</b>: instances you can't see, because their window was closed or shows the dashboard. Click one to bring it here, or use <b>Bring all here</b>.</li>
-    </ul>
-    <h4>Right-click on an instance</h4>
-    <p>Rename…, Move Here, Restart (Resume Conversation), Close Instance….</p>
-    <h4>Footer</h4>
-    <p>How many instances, how many work, and how many wait for you (orange). The warning shows when RAM is nearly full or the load exceeds 1.5 × the number of cores: think twice before adding instances. Plan usage, tokens, CPU and RAM are not repeated here: they are in the usage bar.</p>
-  </div>
-</div>
+<h2><span class="num">5</span>The two panels</h2>
+<p><b>Activity</b> is on the left (section 7), <b>Code</b> on the right (section 6), the terminals between them. The toolbar's first button shows or hides Activity (<kbd>⌃⌘S</kbd>), its last one Code. Both slide in under the toolbar; drag a panel's edge to resize it. Each window remembers which ones are open. They need a project, and a Dashboard window shows both side by side.</p>
+<h4>Alerts in the toolbar</h4>
+<ul>
+  <li><b>3 waiting</b> (orange): instances that need you. Click (or <kbd>⌘J</kbd>) to go to the next one.</li>
+  <li><b>2 hidden</b>: instances still running that no window shows, because their window was closed or shows the dashboard. Click to bring one here, or <b>Bring All Here</b>.</li>
+  <li><b>Mac busy</b> (orange): RAM is nearly full, or the load exceeds 1.5 × the number of cores; think twice before adding instances. Click to open Activity, which shows each instance's CPU and RAM.</li>
+</ul>
 
 <!-- ============================== 6 ============================== -->
 <h2><span class="num">6</span>Code panel</h2>
-<p>The right-hand panel has two tabs, <b>Code</b> and <b>Activity</b>. Code puts everything about the project's code in one list, so you see the branch, what changed, who changed it and the history without switching panels. Click a section's header to fold or unfold it.</p>
+<p>The right-hand panel. It puts everything about the project's code in one list, so you see the branch, what changed, who changed it and the history without switching panels. Click a section's header to fold or unfold it.</p>
 <div class="side narrow">
   <figure><img src="img/code.jpg" alt=""><figcaption>Code: branch, changes with who edited them, commit box, files changing now, commits.</figcaption></figure>
   <div>
@@ -318,7 +309,7 @@
 
 <!-- ============================== 7 ============================== -->
 <h2><span class="num">7</span>Activity panel</h2>
-<p>Everything about the work, in one scrolling panel: who works and who waits, what they changed, how the tokens are spread over the days and hours, and the sessions. <b>This project</b> (its folder and subfolders) or <b>All projects</b>, at the top, with how many transcripts were read. The figures the usage bar already shows (plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk, the account) are not repeated here: the window is for the work, the bar for the figures.</p>
+<p>The left-hand panel. Everything about the work, in one scrolling list: who works and who waits, what they changed, how the tokens are spread over the days and hours, and the sessions. <b>This project</b> (its folder and subfolders) or <b>All projects</b>, at the top, with how many transcripts were read. The figures the usage bar already shows (plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk, the account) are not repeated here: the window is for the work, the bar for the figures.</p>
 <div class="side narrow">
   <figure><img src="img/activity.jpg" alt=""><figcaption>Activity: running instances, forecast, timeline, lines changed, then the charts.</figcaption></figure>
   <div>
@@ -445,7 +436,7 @@
   <tr><td><kbd>⌘J</kbd></td><td class="wrap">Instances › Go to Next Waiting Instance</td></tr>
   <tr><td><kbd>⌘1</kbd> … <kbd>⌘9</kbd></td><td class="wrap">Instances › Focus Pane 1…9</td></tr>
   <tr><td><kbd>⌘+</kbd> / <kbd>⌘−</kbd></td><td class="wrap">Instances › Bigger / Smaller Text</td></tr>
-  <tr><td><kbd>⌃⌘S</kbd></td><td class="wrap">Show or hide the sidebar</td></tr>
+  <tr><td><kbd>⌃⌘S</kbd></td><td class="wrap">Show or hide the Activity panel</td></tr>
   <tr><td><kbd>⌥⌘U</kbd></td><td class="wrap">Window › Show or Hide Usage Bar</td></tr>
   <tr><td><kbd>⌥⌘L</kbd></td><td class="wrap">Layout › Spread Windows Over All Screens</td></tr>
   <tr><td><kbd>⌘,</kbd></td><td class="wrap">Settings</td></tr>
@@ -488,7 +479,7 @@
   <tr><td class="wrap">Tokens of another computer are missing</td><td class="wrap">Tokens come from this Mac's transcripts. Run Maestro on the other Mac too: the iPhone/iPad app adds them up.</td></tr>
   <tr><td class="wrap">The iPhone shows "updated 2 h ago"</td><td class="wrap">That Mac is asleep, or Maestro is closed on it. Figures update within a minute of it running again.</td></tr>
   <tr><td class="wrap">A commit fails</td><td class="wrap">Git's message is shown (a pre-commit hook, no <code>user.name</code>…). Fix it; your message is still in the box.</td></tr>
-  <tr><td class="wrap">The Mac slows down</td><td class="wrap">Watch the usage bar's CPU, RAM and disk rings, the sidebar footer's warning and the Activity panel's per-instance CPU and RAM. Close instances you don't need.</td></tr>
+  <tr><td class="wrap">The Mac slows down</td><td class="wrap">Watch the usage bar's CPU, RAM and disk rings, the toolbar's "Mac busy" warning and the Activity panel's per-instance CPU and RAM. Close instances you don't need.</td></tr>
   <tr><td class="wrap">The usage bar says "Claude stopped"</td><td class="wrap">Claude Code can't get answers. For a payment or plan problem, pay or renew at claude.ai › Settings › Billing (usage bar right-click › Account › Billing and Subscription), then send a message again: the bar turns green at the first reply that works. For a usage limit, wait for the reset shown in the bar.</td></tr>
   <tr><td class="wrap">Code panel: "git is not available"</td><td class="wrap">The Command Line Tools aren't installed: run <code>xcode-select --install</code> in Terminal.</td></tr>
   <tr><td class="wrap">A pane says "claude not found"</td><td class="wrap">Claude Code isn't on the PATH of your login shell. Install it, or fix the PATH in <code>~/.zshrc</code>, then ⋯ › Restart.</td></tr>

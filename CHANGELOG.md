@@ -47,10 +47,11 @@
   come back with their project, now in the window that opens instead of under "Not in a window".
 - The project list is one centred column (Open Project…, then recent projects); the side panel hides until a project
   is open.
-- The sidebar slides in under the toolbar, like the side panel on the right, instead of pushing the toolbar aside (⌃⌘S).
-- The sidebar is hidden until you open it, and stays as you leave it: with the grid it repeated the pane headers and took
-  250 pt from the terminals. What only it said is in the toolbar when it happens: "2 hidden" (terminals no window shows)
-  and "Mac busy" (overload).
+- Two panels without tabs: Activity on the left, Code on the right, each with its own toolbar button (⌃⌘S for Activity)
+  and remembered per window. Both slide under the toolbar, which no longer moves. The list of instances on the left is
+  gone: it repeated the pane headers. What only it did is in the toolbar when needed: "2 hidden" (a menu to bring back
+  terminals no window shows) and "Mac busy" (overload; opens Activity, with each instance's CPU and RAM).
+- Activity's timeline: the instances' names are beside the bars instead of over them.
 - The toolbar keeps every button in view with Icon and Text too (right-click the toolbar).
 - The toolbar's New Terminal (+, ⌘T) and side panel buttons are separate, icons only like the others.
 - Colour levels are the same everywhere: orange from 75%, red from 90% (the CPU/RAM/disk rings and the context

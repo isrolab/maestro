@@ -145,20 +145,19 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `PreToolUse` / `Stop`, or a transcript usage record newer than it (`UsageSnapshot.lastReply`). Bar shows it first
   whatever sections are ticked, then "Claude works again" for 2 minutes; both send a notification. Account-wide, so
   it is in the bar only, not the main window (only the failed instance's own status is there).
-- Sidebar (`sidebarShown`, off by default since 2026-12-29: the user found it a waste, it repeated the pane headers). While
-  it is hidden, it slides in with
-  `LeadingPanel`, not NavigationSplitView, whose sidebar takes the full height and pushes the toolbar aside (the user's
-  request); no `.clipped()` around the inspector or the split views: their top 52 pt went under the toolbar. Toolbar buttons say what only it knew: "N hidden" (`unplacedInstances`) and "Mac busy".
 - No forecast in the bar (the user finds it useless there); it is in the Activity panel.
 - **The main window, outside its toolbar's usage bar, never repeats what the bar shows** (the user's rule, 2026-12-25): no account line, plan
-  bars or countdowns, token totals, top models / projects, or Mac CPU / RAM / disk in the sidebar or panels. The window is
+  bars or countdowns, token totals, top models / projects, or Mac CPU / RAM / disk in the panels. The window is
   for the work (instances, code, activity, charts the bar has no room for), the bar for the figures. Settings ›
   Account still shows the account next to Sign Out / Switch Account.
-- Side panel (since 2026-12-25): two tabs, `InspectorTab.code` (`CodePanel`: git header, Changes with editor tags /
-  live dots / ⚠, commit box, Changing now, Commits, All files; sections fold with `Section(isExpanded:)`, state in
-  `code*` defaults) and `.activity` (`ActivityPanel` + the sections in `ActivityCharts.swift`). `InspectorTab`
-  decodes the old names (Git/Files → code, Usage → activity) so saved `windowConfigs` keep loading; `--panel`
-  accepts them too. Diff and commit-file loads use `.task(id:)` so a slow, older result can't replace a newer one.
+- Panels (the user's choice, 2026-12-29; no tabs, no instance list): `ActivityPanel` (+ the sections in
+  `ActivityCharts.swift`) on the left in `LeadingPanel` (`WindowConfig.showActivity`, nil = shown), `CodePanel` on the right in
+  the inspector (`showInspector`): git header, Changes with editor tags / live dots / ⚠, commit box, Changing now,
+  Commits, All files; sections fold with `Section(isExpanded:)`, state in `code*` defaults. A new `WindowConfig` field must be
+  optional, or saved `windowConfigs` and layouts don't decode. `--panel` opens only the one it names and accepts old names.
+  `LeadingPanel`, not NavigationSplitView, whose sidebar takes the full height and pushes the toolbar aside; no
+  `.clipped()` around the inspector or the split views: their top 52 pt went under the toolbar. Toolbar buttons say
+  what the old sidebar did: "N hidden" (menu, `unplacedInstances`) and "Mac busy". Diff and commit-file loads use `.task(id:)` so a slow, older result can't replace a newer one.
 - Session in the bar: the plan's 5-hour limit when Claude Code reports `five_hour`; the user's plan doesn't, so
   it shows the current 5-hour window estimated from activity (`UsageStats.windowStart`: first message after a
   5-hour gap, or 5 h after the previous window's start when there is no gap; looks back 48 h): tokens used,
@@ -264,8 +263,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 
 ## Not yet verified with real use
 The usage bar in the toolbar (dragging the window by it, its right-click menu, tooltips, "+N"): rendered in hidden windows
-900 to 1,920 pt wide with a replica of the buttons (`NSToolbar.visibleItems`, hit tests), macOS 27 only; the sidebar's slide animation and dragging its edge.
-The sidebar opening from its toolbar button and staying as left; "N hidden" and "Mac busy" (rendered in a replica).
+900 to 1,920 pt wide with a replica of the buttons (`NSToolbar.visibleItems`, hit tests), macOS 27 only; the Activity panel's slide animation and dragging its edge.
+"N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
 The horizontal ⇄ vertical round trip keeping both places, the slim bar's tooltips, the floating bar after minimising or
 ⌘H, Close Project's dialog and relaunch, instances resumed into the launch window.
@@ -291,8 +290,7 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   it (HOME + CFFIXED_USER_HOME + ZDOTDIR; UserDefaults are NOT redirected, so it saves and restores them). Quit the
   user's Maestro first (the script refuses otherwise) and relaunch it afterwards. Transcript records must be compact
   JSON: the scanner matches `"type":"assistant"` byte for byte.
-- Snapshot mode draws the sidebar with `.inset` (the `.sidebar` style's vibrancy can't be captured).
-- The guide's screenshots predate 2026-12-29 (old + button, "Start N" buttons, no usage bar in the toolbar, old project list, no vertical bar, Settings
+- The guide's screenshots predate 2026-12-29 (old + button, sidebar, tabs in the side panel, "Start N" buttons, no usage bar in the toolbar, old project list, no vertical bar, Settings
   without "Usage bar"): retake them with the demo when the user agrees to quit Maestro.
 - Guide: `docs/guide/guide.html` + `img/`; `docs/guide/render.sh` inlines the images (headless Chrome printed before
   file images loaded) and prints `docs/Maestro-User-Guide.pdf` with a throwaway Chrome profile (`CHROME=` overrides

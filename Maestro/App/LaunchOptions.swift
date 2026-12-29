@@ -29,8 +29,8 @@ enum LaunchOptions {
         guard let raw = value("--project") else { return }
         let path = (raw as NSString).expandingTildeInPath
         model.setProject(path, for: window)
-        if let p = value("--panel"), let tab = InspectorTab(name: p) {
-            model.update(window) { $0.inspectorTab = tab; $0.showInspector = true }
+        if let p = value("--panel"), let panel = SidePanel(name: p) {
+            model.update(window) { $0.showActivity = panel == .activity; $0.showInspector = panel == .code }
         }
         if let r = value("--role"), let role = WindowRole(rawValue: r) { model.update(window) { $0.role = role } }
         if let l = value("--layout"), let layout = PaneLayout(rawValue: l) { model.update(window) { $0.layout = layout } }

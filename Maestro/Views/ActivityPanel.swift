@@ -148,6 +148,7 @@ struct ActivityPanel: View {
                         AxisValueLabel(format: .dateTime.hour(), collisionResolution: .greedy)
                     }
                 }
+                .chartYAxis { AxisMarks(preset: .extended, position: .leading) { _ in AxisValueLabel().offset(y: 13) } }   // names beside their bars (half a row down)
                 .chartLegend(position: .top, alignment: .leading)
                 .frame(height: CGFloat(names.count) * 26 + 50)
                 Text("Gaps: the instance was starting, closed, or Maestro wasn't running.")

@@ -6,10 +6,10 @@ struct LeadingPanel<Panel: View, Main: View>: View {
     let shown: Bool
     @ViewBuilder let panel: Panel
     @ViewBuilder let main: Main
-    @AppStorage("sidebarWidth") private var width = 230.0
+    @AppStorage("activityPanelWidth") private var width = 360.0
     @State private var widthAtDragStart: Double?
 
-    static var range: ClosedRange<Double> { 180...360 }
+    static var range: ClosedRange<Double> { 300...700 }
 
     var body: some View {
         HStack(spacing: 0) {

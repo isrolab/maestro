@@ -24,7 +24,7 @@ Or from the command line, straight into a project with 4 instances:
 open -a "build/Release/Maestro.app" --args --project ~/Code/myapp --instances 4
 ```
 
-Options: `--project <path>`, `--instances <n>`, `--panel code|activity` (`git`/`files` also mean code, `usage` activity), `--role terminals|dashboard`,
+Options: `--project <path>`, `--instances <n>`, `--panel code|activity` (opens only that panel; `git`/`files` also mean code, `usage` activity), `--role terminals|dashboard`,
 `--layout grid|tabs`, `--open-settings [general|account|devices]` (lowercase), `--claude-args "<args>"` (extra `claude` arguments for those instances only, after the ones from
 Settings). The other options only work together with `--project`. A launch with `--project` doesn't resume the
 previous run's instances; they are kept and resumed at the next normal launch. E.g.
@@ -46,17 +46,18 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - ⋯ menu on a pane: rename, restart (resumes the same conversation, or starts fresh if nothing was said yet),
   move to another window or screen, copy the session ID, reveal the folder in Finder, close.
 - Instances you can't see (their window is closed, or it shows the dashboard) are counted in the
-  toolbar ("2 hidden"): click it for the sidebar's "Not in a window" list, with a button to bring them into the window.
-- The sidebar lists every instance, in all windows. It is hidden until you open it (first toolbar button, ⌃⌘S): the pane
-  headers already show the window's own instances. It stays as you leave it.
+  toolbar ("2 hidden"): click it to bring one, or all, into the window.
 - Quitting asks first; the conversations are resumed next launch (`claude --resume`), unless you turn that off in Settings.
   With nothing to resume, Maestro opens on the project list, not on your last project.
-- "Mac busy" in the toolbar (and the sidebar's footer) warns when RAM is nearly full or the machine is overloaded (1-minute load above 1.5 × cores)
+- "Mac busy" in the toolbar warns when RAM is nearly full or the machine is overloaded (1-minute load above 1.5 × cores)
   before you add more instances. The Activity panel shows each instance's CPU and RAM; the usage bar the Mac's.
 - ⌘O opens a project in the window; ⇧⌘W closes it (and the window's terminals, after asking). Opening the
   project again brings those terminals back, in the same layout and conversations (unless resuming is off in Settings). ⌘+ / ⌘− change the terminal text size.
 
-**The side panel: two tabs, Code and Activity**
+**Two panels: Activity on the left, Code on the right**
+
+The toolbar's first and last buttons show or hide them (⌃⌘S for Activity); each window remembers its own. Drag a panel's
+edge to resize it.
 
 Nothing the usage bar shows (account, plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk)
 is repeated in the main window: the window is for the work, the bar for the figures.
@@ -113,7 +114,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
     request (payment or plan problem, account on hold, signed out, usage limit reached, Claude's servers not
     answering), in any session on this Mac, with since when; then **Claude works again** in green for 2 minutes
     once a reply works. Each change also sends a notification. The instance whose turn failed shows
-    "Stopped: <reason>" in red (pane header, sidebar, Activity) instead of "Waiting for you";
+    "Stopped: <reason>" in red (pane header, Activity) instead of "Waiting for you";
   - the account: plan badge and name, list price and until when the login is valid (email in the tooltip);
   - this 5-hour session and this week: % used, with a tick at how much of the window has passed (fill left of the
     tick = under pace), and each one's live reset countdown in hours (`72:24:14`). When your plan reports no

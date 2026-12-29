@@ -12,23 +12,18 @@ enum PaneLayout: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// The side panel's tabs. Code: Git and the project's files. Activity: instances, timeline, charts, sessions.
-enum InspectorTab: String, Codable, CaseIterable, Identifiable {
-    case code = "Code", activity = "Activity"
-    var id: String { rawValue }
+/// A terminals window's two panels. Activity, on the left: instances, timeline, charts, sessions. Code, on the right:
+/// git and the project's files.
+enum SidePanel {
+    case activity, code
 
-    /// Also accepts the names of the four panels there were before 2026-12-25 (saved window settings, `--panel`).
+    /// For `--panel`; also accepts the names of the four panels there were before 2026-12-25.
     init?(name: String) {
         switch name.lowercased() {
         case "code", "git", "files": self = .code
         case "activity", "usage": self = .activity
         default: return nil
         }
-    }
-
-    init(from decoder: Decoder) throws {
-        let raw = try decoder.singleValueContainer().decode(String.self)
-        self = InspectorTab(name: raw) ?? .code
     }
 }
 
@@ -38,8 +33,8 @@ struct WindowConfig: Codable, Hashable {
     var layout: PaneLayout = .grid
     var columns: Int = 0            // 0 = automatic
     var projectPath: String?
-    var showInspector = true
-    var inspectorTab: InspectorTab = .code
+    var showInspector = true        // Code, on the right
+    var showActivity: Bool?         // Activity, on the left; optional: settings saved before 2026-12-29 don't have it
     var selectedInstanceID: UUID?  // tab shown in tabs layout / zoomed pane
     var zoomed = false
 }
@@ -247,8 +242,8 @@ final class AppModel {
 
     func instances(in window: UUID) -> [ClaudeInstance] { instances.filter { $0.windowID == window } }
 
-    /// Instances you can't see: their window is closed or shows the dashboard (no terminals). Shown in every
-    /// sidebar so they can be brought back.
+    /// Instances you can't see: their window is closed or shows the dashboard (no terminals). The toolbar's
+    /// "2 hidden" menu brings them back.
     var unplacedInstances: [ClaudeInstance] {
         instances.filter { i in
             guard let w = i.windowID, openWindows.contains(w) else { return true }

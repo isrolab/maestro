@@ -9,20 +9,21 @@ struct WorkspaceWindow: View {
     @AppStorage("usageBarVisible") private var showUsageBar = true
     @State private var windowWidth: CGFloat = 0
     @State private var toolbarLabels = ToolbarLabels()
-    /// Hidden until you open it: the pane headers already show this window's terminals.
-    @AppStorage("sidebarShown") private var showSidebar = false
 
     private var config: WindowConfig { model.config(windowID) }
+    /// Both panels need a project; a dashboard shows them across the window.
+    private var panelsProject: String? { config.role == .terminals ? config.projectPath : nil }
+    private var activityShown: Bool { panelsProject != nil && config.showActivity ?? true }
 
     var body: some View {
-        LeadingPanel(shown: showSidebar) {
-            SidebarView(windowID: windowID)
+        LeadingPanel(shown: activityShown) {
+            if let path = panelsProject { WithProject(path: path) { ActivityPanel(project: $0) } }
         } main: {
             detail
                 .inspector(isPresented: Binding(
-                    get: { config.role == .terminals && config.showInspector && config.projectPath != nil },
-                    set: { v in if config.projectPath != nil { model.update(windowID) { $0.showInspector = v } } })) {
-                    InspectorView(windowID: windowID)
+                    get: { config.showInspector && panelsProject != nil },
+                    set: { v in if panelsProject != nil { model.update(windowID) { $0.showInspector = v } } })) {
+                    Group { if let path = panelsProject { WithProject(path: path) { CodePanel(project: $0) } } }
                         .inspectorColumnWidth(min: 300, ideal: 440, max: 900)
                 }
         }
@@ -73,12 +74,19 @@ struct WorkspaceWindow: View {
         }
     }
 
+    private func bring(_ list: [ClaudeInstance]) {
+        model.update(windowID) { $0.role = .terminals }     // a dashboard shows no terminals
+        for i in list where i.windowID != windowID { model.move(i, to: windowID) }
+        if let last = list.last { model.focus(last) }
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Button { showSidebar.toggle() } label: { Label("Sidebar", systemImage: "sidebar.left") }
+            Button { model.update(windowID) { $0.showActivity = !activityShown } } label: { Label("Activity", systemImage: "sidebar.left") }
                 .keyboardShortcut("s", modifiers: [.command, .control])
-                .accessibilityLabel(showSidebar ? "Hide the sidebar" : "Show the sidebar")
-                .help("Show or hide the sidebar: every terminal, in this window, in others and in none (⌃⌘S)")
+                .disabled(panelsProject == nil)
+                .accessibilityLabel(activityShown ? "Hide the Activity panel" : "Show the Activity panel")
+                .help("Show or hide the Activity panel: running instances, forecast, timeline, lines changed, token charts, turns, tools, errors, permission prompts, sessions (⌃⌘S)")
         }
         ToolbarItem(placement: .navigation) {
             Menu {
@@ -97,12 +105,11 @@ struct WorkspaceWindow: View {
             }
             .help("Project folder for this window: new instances start there and the panels follow it. Click to switch, open another or close it")
         }
-        // What only the sidebar tells, while it is hidden.
-        let hidden = showSidebar ? 0 : model.unplacedInstances.count
-        let busy = showSidebar ? nil : model.system.warning
+        let hidden = model.unplacedInstances
+        let busy = model.system.warning
         let usageWidth = UsageBarToolbarItem.freeWidth(window: windowWidth, title: model.windowTitle(windowID), role: config.role,
                                                        notices: (model.instances.contains(where: \.needsAttention) ? 1 : 0)
-                                                           + (hidden > 0 ? 1 : 0) + (busy != nil ? 1 : 0),
+                                                           + (hidden.isEmpty ? 0 : 1) + (busy != nil ? 1 : 0),
                                                        labels: toolbarLabels.shown)
         UsageBarToolbarItem(width: usageWidth, shown: showUsageBar)
         ToolbarItemGroup(placement: .primaryAction) {
@@ -115,18 +122,26 @@ struct WorkspaceWindow: View {
                 .tint(.orange)
                 .help("Go to the next instance waiting for you (⌘J)")
             }
-            if hidden > 0 {
-                Button { showSidebar = true } label: {
-                    Label("\(hidden) hidden", systemImage: "eye.slash").labelStyle(.titleAndIcon)
+            if !hidden.isEmpty {
+                Menu {
+                    ForEach(hidden) { inst in
+                        Button("\(inst.name): \(inst.status.label)") { bring([inst]) }
+                    }
+                    if hidden.count > 1 {
+                        Divider()
+                        Button("Bring All Here") { bring(hidden) }
+                    }
+                } label: {
+                    Label("\(hidden.count) hidden", systemImage: "eye.slash").labelStyle(.titleAndIcon)
                 }
-                .help("\(hidden) terminal\(hidden == 1 ? " runs" : "s run") without a window showing \(hidden == 1 ? "it" : "them"). Click for the list, to bring \(hidden == 1 ? "it" : "them") here")
+                .help("Terminals still running that no window shows (their window is closed, or shows the dashboard). Choose one to bring it to this window")
             }
             if let busy {
-                Button { showSidebar = true } label: {
+                Button { if panelsProject != nil { model.update(windowID) { $0.showActivity = true } } } label: {
                     Label("Mac busy", systemImage: "exclamationmark.triangle.fill").labelStyle(.titleAndIcon)
                 }
                 .tint(.orange)
-                .help(busy + ": think twice before adding terminals")
+                .help(busy + ": think twice before adding terminals. Click for each one's CPU and RAM in the Activity panel")
             }
             Picker("Window", selection: Binding(get: { config.role }, set: { r in model.update(windowID) { $0.role = r } })) {
                 Label("Terminals", systemImage: "terminal").tag(WindowRole.terminals)
@@ -162,11 +177,11 @@ struct WorkspaceWindow: View {
                 // The group gives it a capsule of its own; ToolbarSpacer didn't separate it from New Terminal.
                 ControlGroup {
                     Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
-                        Label("Panels", systemImage: "sidebar.right")
+                        Label("Code", systemImage: "sidebar.right")
                     }
                     .disabled(config.projectPath == nil)
-                    .accessibilityLabel(config.showInspector ? "Hide the side panel" : "Show the side panel")
-                    .help("Show or hide the side panel: Code (git and files) and Activity (instances, timeline, charts, sessions)")
+                    .accessibilityLabel(config.showInspector ? "Hide the Code panel" : "Show the Code panel")
+                    .help("Show or hide the Code panel: branch, changes with diffs, commit, files changing now, commits, all files")
                 }
             }
         }
@@ -183,33 +198,6 @@ struct WindowAccessor: NSViewRepresentable {
     }
     func updateNSView(_ v: NSView, context: Context) {
         DispatchQueue.main.async { if let w = v.window { onWindow(w) } }
-    }
-}
-
-struct InspectorView: View {
-    let windowID: UUID
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let config = model.config(windowID)
-        VStack(spacing: 0) {
-            Picker("", selection: Binding(get: { config.inspectorTab }, set: { t in model.update(windowID) { $0.inspectorTab = t } })) {
-                ForEach(InspectorTab.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .help("Code: branch, changes with diffs, commit, files changing now, commits, all files. Activity: running instances, forecast, timeline, lines changed, token charts, turns, tools, errors, permission prompts, sessions")
-            .padding(8)
-            Divider()
-            if let path = config.projectPath {
-                WithProject(path: path) { project in
-                    switch config.inspectorTab {
-                    case .code: CodePanel(project: project)
-                    case .activity: ActivityPanel(project: project)
-                    }
-                }
-            }
-        }
     }
 }
 
