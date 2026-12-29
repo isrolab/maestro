@@ -28,6 +28,16 @@ enum Palette {
     }
 }
 
+/// The text sizes of a Maestro window, the ones of the usage bar in its toolbar (the user's rule: panels must not look
+/// bigger or heavier than the top bar). Use these in the panels and pane headers instead of .headline, .callout, .caption;
+/// .caption2 is medium weight on macOS, hence heavier than it looks in code.
+extension Font {
+    static let panelHeading = Font.system(size: 11, weight: .semibold)
+    static let panelText = Font.system(size: 10)
+    static let panelDetail = Font.system(size: 9)
+    static let panelFigure = Font.system(size: 13, weight: .semibold)
+}
+
 extension NSColor {
     convenience init(hex: UInt32) {
         self.init(srgbRed: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255,
@@ -41,9 +51,9 @@ struct StatTile: View {
     let detail: String
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.weight(.semibold).monospacedDigit())
-            Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(title).font(.panelText).foregroundStyle(.secondary)
+            Text(value).font(.panelFigure.monospacedDigit())
+            Text(detail).font(.panelDetail).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)

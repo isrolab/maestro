@@ -6,7 +6,7 @@ struct DayTooltip: View {
     let points: [DailyPoint]
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(day.formatted(.dateTime.weekday(.wide).month().day())).font(.caption.bold())
+            Text(day.formatted(.dateTime.weekday(.wide).month().day())).font(.panelDetail.bold())
             ForEach(points.filter { $0.tokens > 0 }) { p in
                 HStack(spacing: 4) {
                     Circle().fill(Palette.color(for: p.family)).frame(width: 7, height: 7)
@@ -14,9 +14,9 @@ struct DayTooltip: View {
                     Spacer(minLength: 8)
                     Text(Fmt.tokens(p.tokens)).monospacedDigit()
                 }
-                .font(.caption)
+                .font(.panelText)
             }
-            Text("Total \(Fmt.tokens(points.map(\.tokens).reduce(0, +))) tokens").font(.caption2).foregroundStyle(.secondary)
+            Text("Total \(Fmt.tokens(points.map(\.tokens).reduce(0, +))) tokens").font(.panelDetail).foregroundStyle(.secondary)
         }
         .padding(6)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -33,21 +33,21 @@ struct HeatmapView: View {
         let maxT = Double(cells.map(\.tokens).max() ?? 0)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("When you work, last 4 weeks").font(.headline)
+                Text("When you work, last 4 weeks").font(.panelHeading)
                 Spacer()
                 if let h = hover {
                     Text("\(HeatCell.weekdayNames[h.weekday]) \(h.hour):00 · \(Fmt.tokens(h.tokens))"
                          + (h.limitHits > 0 ? " · limit hit \(h.limitHits)×" : ""))
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.panelDetail.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
             if maxT == 0 {
-                Text("No activity yet.").font(.caption).foregroundStyle(.secondary)
+                Text("No activity yet.").font(.panelDetail).foregroundStyle(.secondary)
             } else {
                 VStack(spacing: 2) {
                     ForEach(0..<7, id: \.self) { w in
                         HStack(spacing: 2) {
-                            Text(HeatCell.weekdayNames[w]).font(.caption2).foregroundStyle(.secondary).frame(width: 26, alignment: .leading)
+                            Text(HeatCell.weekdayNames[w]).font(.panelDetail).foregroundStyle(.secondary).frame(width: 26, alignment: .leading)
                             ForEach(0..<24, id: \.self) { h in
                                 let c = cells[w * 24 + h]
                                 // Square-root scale so quieter hours stay visible.
@@ -71,23 +71,23 @@ struct HeatmapView: View {
                     HStack(spacing: 2) {
                         Text("").frame(width: 26)
                         ForEach([0, 6, 12, 18], id: \.self) { h in
-                            Text("\(h)h").font(.caption2).foregroundStyle(.tertiary)
+                            Text("\(h)h").font(.panelDetail).foregroundStyle(.tertiary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
                 HStack(spacing: 10) {
                     HStack(spacing: 3) {
-                        Text("Less").font(.caption2).foregroundStyle(.tertiary)
+                        Text("Less").font(.panelDetail).foregroundStyle(.tertiary)
                         ForEach([0.15, 0.4, 0.7, 1.0], id: \.self) { o in
                             RoundedRectangle(cornerRadius: 2).fill(Palette.chart.opacity(o)).frame(width: 9, height: 9)
                         }
-                        Text("More tokens").font(.caption2).foregroundStyle(.tertiary)
+                        Text("More tokens").font(.panelDetail).foregroundStyle(.tertiary)
                     }
                     if cells.contains(where: { $0.limitHits > 0 }) {
                         HStack(spacing: 3) {
                             RoundedRectangle(cornerRadius: 2).strokeBorder(Color.red, lineWidth: 1.5).frame(width: 9, height: 9)
-                            Text("Plan limit hit").font(.caption2).foregroundStyle(.tertiary)
+                            Text("Plan limit hit").font(.panelDetail).foregroundStyle(.tertiary)
                         }
                     }
                 }
@@ -104,9 +104,9 @@ struct SectionTitle: View {
     var trailing: String?
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.headline)
+            Text(title).font(.panelHeading)
             Spacer()
-            if let trailing { Text(trailing).font(.caption).foregroundStyle(.secondary) }
+            if let trailing { Text(trailing).font(.panelDetail).foregroundStyle(.secondary) }
         }
     }
 }
@@ -120,13 +120,13 @@ struct InstancesTable: View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle(title: "Running instances", trailing: "\(instances.count)")
             if instances.isEmpty {
-                Text("No instance in this project yet — ⌘T starts one.").font(.caption).foregroundStyle(.secondary)
+                Text("No instance in this project yet — ⌘T starts one.").font(.panelDetail).foregroundStyle(.secondary)
             } else {
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
                     GridRow {
                         Text("Instance"); Text("Tokens"); Text("Context"); Text("CPU"); Text("RAM")
                     }
-                    .font(.caption.bold()).foregroundStyle(.secondary)
+                    .font(.panelDetail.bold()).foregroundStyle(.secondary)
                     ForEach(instances) { inst in
                         let u = model.usage.totals(sessions: inst.sessionIDs)
                         let waiting = inst.status == .waiting || inst.status == .idle
@@ -137,7 +137,7 @@ struct InstancesTable: View {
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(inst.name).lineLimit(1).truncationMode(.middle)
                                     Text(inst.failure.map { "Stopped: \($0)" } ?? (waiting ? "Waiting \(Fmt.duration(waited))" : inst.status.label))
-                                        .font(.caption2).lineLimit(1)
+                                        .font(.panelDetail).lineLimit(1)
                                         .foregroundStyle(inst.failure != nil ? .red : waiting && waited > 600 ? .orange : .secondary)
                                 }
                             }
@@ -147,7 +147,7 @@ struct InstancesTable: View {
                             Text(String(format: "%.0f%%", inst.cpuPercent)).gridColumnAlignment(.trailing)
                             Text(Fmt.bytes(inst.memoryBytes)).gridColumnAlignment(.trailing)
                         }
-                        .font(.caption.monospacedDigit())
+                        .font(.panelText.monospacedDigit())
                         .contentShape(Rectangle())
                         .onTapGesture { model.focus(inst) }
                         .help("\(inst.name): click to go to it. Tokens: this instance's sessions. Context: how full its context window is")
@@ -181,12 +181,12 @@ struct WeekForecastLine: View {
                 }()
                 VStack(alignment: .leading, spacing: 2) {
                     Label { Text(text) } icon: { Image(systemName: icon).foregroundStyle(color) }
-                        .font(.callout)
+                        .font(.panelText)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(String(format: "Pace: %.1f%% per hour ", f.ratePerHour)
                          + (f.recentRate ? "over the last 24 hours" : "since the week started")
                          + String(format: " · %.0f%% per day", f.ratePerHour * 24))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.panelDetail).foregroundStyle(.secondary)
                 }
                 .help("Weekly forecast: where your weekly limit is heading if you keep the same pace")
             }
@@ -203,7 +203,7 @@ struct DailyTokensChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Tokens per day, last 30 days").font(.headline)
+                Text("Tokens per day, last 30 days").font(.panelHeading)
                 Spacer()
                 Toggle("Table", isOn: $showTable).toggleStyle(.switch).controlSize(.mini)
                     .help("Show the figures as a table instead of a chart")
@@ -229,8 +229,8 @@ struct DailyTokensChart: View {
         .chartForegroundStyleScale(domain: stats.familiesPresent.map(\.rawValue),
                                    range: stats.familiesPresent.map { Palette.color(for: $0) })
         .chartXSelection(value: $selectedDay)
-        .chartYAxis { AxisMarks { v in AxisGridLine().foregroundStyle(.quaternary); AxisValueLabel { if let d = v.as(Int.self) { Text(Fmt.tokens(d)) } } } }
-        .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated).day()) } }
+        .chartYAxis { AxisMarks { v in AxisGridLine().foregroundStyle(.quaternary); AxisValueLabel { if let d = v.as(Int.self) { Text(Fmt.tokens(d)).font(.panelDetail) } } } }
+        .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.panelDetail) } }
         .chartLegend(position: .bottom, alignment: .leading)
         .frame(height: 170)
         .help("Hover a day to see its tokens by model")
@@ -239,13 +239,13 @@ struct DailyTokensChart: View {
     private var table: some View {
         let days = Dictionary(grouping: stats.daily, by: \.day).sorted { $0.key > $1.key }.filter { $0.value.contains { $0.tokens > 0 } }
         return Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {
-            GridRow { Text("Day"); Text("Tokens") }.font(.caption.bold()).foregroundStyle(.secondary)
+            GridRow { Text("Day"); Text("Tokens") }.font(.panelDetail.bold()).foregroundStyle(.secondary)
             ForEach(days.prefix(30), id: \.key) { day, pts in
                 GridRow {
                     Text(day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
                     Text(Fmt.tokens(pts.map(\.tokens).reduce(0, +))).gridColumnAlignment(.trailing)
                 }
-                .font(.caption.monospacedDigit())
+                .font(.panelText.monospacedDigit())
             }
         }
     }
@@ -256,14 +256,14 @@ struct HourlyTokensChart: View {
     let stats: UsageStats
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Tokens per hour, today").font(.headline)
+            Text("Tokens per hour, today").font(.panelHeading)
             Chart(stats.hourly) { p in
                 BarMark(x: .value("Hour", p.hour, unit: .hour), y: .value("Tokens", p.tokens))
                     .foregroundStyle(Palette.chart)
                     .cornerRadius(2)
             }
-            .chartYAxis { AxisMarks { v in AxisGridLine().foregroundStyle(.quaternary); AxisValueLabel { if let d = v.as(Int.self) { Text(Fmt.tokens(d)) } } } }
-            .chartXAxis { AxisMarks(values: .stride(by: .hour, count: 3)) { _ in AxisValueLabel(format: .dateTime.hour()) } }
+            .chartYAxis { AxisMarks { v in AxisGridLine().foregroundStyle(.quaternary); AxisValueLabel { if let d = v.as(Int.self) { Text(Fmt.tokens(d)).font(.panelDetail) } } } }
+            .chartXAxis { AxisMarks(values: .stride(by: .hour, count: 3)) { _ in AxisValueLabel(format: .dateTime.hour()).font(.panelDetail) } }
             .frame(height: 110)
         }
     }
@@ -279,21 +279,21 @@ struct BarList: View {
     var body: some View {
         let maxV = items.map(\.value).max() ?? 1
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.headline)
-            if items.isEmpty { Text("No data yet").font(.caption).foregroundStyle(.secondary) }
+            Text(title).font(.panelHeading)
+            if items.isEmpty { Text("No data yet").font(.panelDetail).foregroundStyle(.secondary) }
             ForEach(items) { item in
                 HStack(spacing: 8) {
-                    Text(item.name).font(.caption).lineLimit(1).frame(width: 110, alignment: .leading)
+                    Text(item.name).font(.panelText).lineLimit(1).frame(width: 110, alignment: .leading)
                     GeometryReader { g in
                         RoundedRectangle(cornerRadius: 2)
                             .fill(Palette.chart.opacity(0.85))
                             .frame(width: max(2, g.size.width * item.value / max(maxV, 0.0001)))
                     }
                     .frame(height: 8)
-                    Text(format(item.value)).font(.caption.monospacedDigit()).frame(width: 64, alignment: .trailing)
+                    Text(format(item.value)).font(.panelText.monospacedDigit()).frame(width: 64, alignment: .trailing)
                 }
             }
-            if let footer { Text(footer).font(.caption).foregroundStyle(.secondary) }
+            if let footer { Text(footer).font(.panelDetail).foregroundStyle(.secondary) }
         }
     }
 }
@@ -310,14 +310,14 @@ struct ErrorsList: View {
                         Image(systemName: e.isLimit ? "gauge.with.dots.needle.100percent" : "exclamationmark.circle")
                             .foregroundStyle(e.isLimit ? .red : .orange)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(e.text.isEmpty ? e.kind : e.text).font(.callout).lineLimit(2)
+                            Text(e.text.isEmpty ? e.kind : e.text).font(.panelText).lineLimit(2)
                             Text("\(e.time.formatted(date: .omitted, time: .shortened)) · \((e.project as NSString).lastPathComponent) · \(e.kind)")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.panelDetail).foregroundStyle(.secondary)
                         }
                     }
                 }
                 Text("Errors Claude Code showed in any session: usage limit reached, server overloaded, authentication… Retries that succeeded aren't listed.")
-                    .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                    .font(.panelDetail).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

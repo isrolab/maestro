@@ -26,7 +26,7 @@ struct ActivityPanel: View {
                     InstancesTable(instances: model.instances.filter { inScope($0.cwd) })
                     if let w = model.plan.week, !w.hasReset {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Weekly forecast").font(.headline)
+                            Text("Weekly forecast").font(.panelHeading)
                             WeekForecastLine(week: w)
                         }
                     }
@@ -42,8 +42,9 @@ struct ActivityPanel: View {
                     permissionsSection
                     sessionsSection(st)
                     Text("Tokens, turns, tools, errors and sessions come from your Claude Code transcripts in ~/.claude/projects (cache reads included); the timeline, waiting times, permission prompts and summaries from Maestro's own instances.")
-                        .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                        .font(.panelDetail).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
+                .font(.panelText)
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -60,14 +61,14 @@ struct ActivityPanel: View {
                 Text("This project").tag(false)
                 Text("All projects").tag(true)
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .pickerStyle(.segmented).controlSize(.small).labelsHidden().fixedSize()
             .help("This project: instances, sessions and tokens in this folder and its subfolders. All projects: everything on this Mac")
             Spacer()
             if model.usage.isIndexing {
                 ProgressView().controlSize(.small)
-                Text("Reading transcripts…").font(.caption).foregroundStyle(.secondary)
+                Text("Reading transcripts…").font(.panelDetail).foregroundStyle(.secondary)
             } else if let t = model.usage.snapshot.lastScan {
-                Text("\(model.usage.snapshot.files) transcripts · \(Fmt.since(t))").font(.caption).foregroundStyle(.tertiary)
+                Text("\(model.usage.snapshot.files) transcripts · \(Fmt.since(t))").font(.panelDetail).foregroundStyle(.tertiary)
                     .help("Claude Code transcripts read; they are re-read every 5 seconds")
             }
         }
@@ -84,12 +85,12 @@ struct ActivityPanel: View {
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Label("Same file changed by several instances", systemImage: "exclamationmark.triangle.fill")
-                    .font(.headline).foregroundStyle(.orange)
+                    .font(.panelHeading).foregroundStyle(.orange)
                 ForEach(list) { c in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(relative(c.file)).font(.callout.monospaced()).lineLimit(1).truncationMode(.head)
+                        Text(relative(c.file)).font(.panelText.monospaced()).lineLimit(1).truncationMode(.head)
                         Text(c.instances.map { "\($0.name) \(Fmt.since($0.time))" }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.panelDetail).foregroundStyle(.secondary)
                     }
                     .contextMenu {
                         ForEach(c.instances, id: \.id) { i in
@@ -98,7 +99,7 @@ struct ActivityPanel: View {
                     }
                 }
                 Text("Edits in the last 10 minutes. They share the folder, so one may overwrite the other's work: check the file, or tell one of them.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.panelDetail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(10)
             .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
@@ -129,9 +130,9 @@ struct ActivityPanel: View {
         let names = Array(Set(spans.map(\.name))).sorted()
         let first = spans.map(\.start).min() ?? now.addingTimeInterval(-3600)
         return VStack(alignment: .leading, spacing: 6) {
-            Text("Timeline of today").font(.headline)
+            Text("Timeline of today").font(.panelHeading)
             if spans.isEmpty {
-                Text("Fills in as Maestro's instances work and wait for you.").font(.caption).foregroundStyle(.secondary)
+                Text("Fills in as Maestro's instances work and wait for you.").font(.panelDetail).foregroundStyle(.secondary)
             } else {
                 Chart(spans) { s in
                     BarMark(xStart: .value("Start", s.start), xEnd: .value("End", s.end),
@@ -147,14 +148,14 @@ struct ActivityPanel: View {
                     let hours = span <= 3 * 3600 ? 1 : span <= 8 * 3600 ? 2 : span <= 14 * 3600 ? 4 : 6
                     AxisMarks(values: .stride(by: .hour, count: hours)) { _ in
                         AxisGridLine()
-                        AxisValueLabel(format: .dateTime.hour(), collisionResolution: .greedy)
+                        AxisValueLabel(format: .dateTime.hour(), collisionResolution: .greedy).font(.panelDetail)
                     }
                 }
-                .chartYAxis { AxisMarks(preset: .extended, position: .leading) { _ in AxisValueLabel().offset(y: 13) } }   // names beside their bars (half a row down)
+                .chartYAxis { AxisMarks(preset: .extended, position: .leading) { _ in AxisValueLabel().font(.panelText).offset(y: 13) } }   // names beside their bars (half a row down)
                 .chartLegend(position: .top, alignment: .leading)
                 .frame(height: CGFloat(names.count) * 26 + 50)
                 Text("Gaps: the instance was starting, closed, or Maestro wasn't running.")
-                    .font(.caption2).foregroundStyle(.tertiary)
+                    .font(.panelDetail).foregroundStyle(.tertiary)
             }
         }
     }
@@ -165,7 +166,7 @@ struct ActivityPanel: View {
         let start = Calendar.current.startOfDay(for: Date())
         let byClaude = model.live.lines(since: start, project: allProjects ? nil : projectPath)
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Lines changed today" + (allProjects ? "" : " in this project")).font(.headline)
+            Text("Lines changed today" + (allProjects ? "" : " in this project")).font(.panelHeading)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
                 StatTile(title: "Written by Claude", value: "+\(byClaude.added) −\(byClaude.removed)",
                          detail: "\(byClaude.sessions) sessions active today")
@@ -180,10 +181,10 @@ struct ActivityPanel: View {
             if !allProjects, work.isStale {
                 Label("\(work.uncommittedAdded + work.uncommittedRemoved) lines have been uncommitted for \(Fmt.duration(Date().timeIntervalSince(work.uncommittedSince ?? Date()))) — worth a commit.",
                       systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.panelDetail).foregroundStyle(.orange)
             }
             Text("Claude's lines come from Claude Code: the whole session, so a session started yesterday includes yesterday's lines. Sessions in Maestro always count; your other sessions when tracking all sessions is on. Uncommitted lines exclude new files git doesn't track yet.")
-                .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                .font(.panelDetail).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -191,8 +192,8 @@ struct ActivityPanel: View {
 
     private func turnSection(_ st: UsageStats) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Turn length").font(.headline)
-            Text("From your message to Claude's final answer, all Claude Code sessions.").font(.caption).foregroundStyle(.secondary)
+            Text("Turn length").font(.panelHeading)
+            Text("From your message to Claude's final answer, all Claude Code sessions.").font(.panelDetail).foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
                 StatTile(title: "Today, average", value: st.turnsToday.count > 0 ? Fmt.duration(st.turnsToday.average) : "—",
                          detail: st.turnsToday.count > 0 ? "\(st.turnsToday.count) turns · median \(Fmt.duration(st.turnsToday.median))" : "no turns yet today")
@@ -202,7 +203,7 @@ struct ActivityPanel: View {
             if allProjects, st.turnsByProject.count > 1 {
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 3) {
                     GridRow { Text("Project, 7 days"); Text("Turns"); Text("Average"); Text("Longest") }
-                        .font(.caption.bold()).foregroundStyle(.secondary)
+                        .font(.panelDetail.bold()).foregroundStyle(.secondary)
                     ForEach(st.turnsByProject.prefix(8)) { t in
                         GridRow {
                             Text(t.project).lineLimit(1)
@@ -210,13 +211,13 @@ struct ActivityPanel: View {
                             Text(Fmt.duration(t.average)).gridColumnAlignment(.trailing)
                             Text(Fmt.duration(t.longest)).gridColumnAlignment(.trailing)
                         }
-                        .font(.caption.monospacedDigit())
+                        .font(.panelText.monospacedDigit())
                     }
                 }
             }
             if st.turnsToday.longest > 1200 {
                 Text("Turns over 20 minutes often mean a broad task: splitting it or giving more precise instructions usually helps.")
-                    .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                    .font(.panelDetail).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -232,17 +233,17 @@ struct ActivityPanel: View {
         let byInstance = Dictionary(grouping: events, by: \.instanceName).mapValues(\.count).sorted { $0.value > $1.value }
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Permission prompts").font(.headline)
+                Text("Permission prompts").font(.panelHeading)
                 Spacer()
-                Text("\(events.count) in 7 days").font(.caption).foregroundStyle(.secondary)
+                Text("\(events.count) in 7 days").font(.panelDetail).foregroundStyle(.secondary)
             }
             if events.isEmpty {
                 Text("Each time a Maestro instance stops to ask for permission, it's counted here.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.panelDetail).foregroundStyle(.secondary)
             } else {
                 if byInstance.count > 1 {
                     Text(byInstance.map { "\($0.key): \($0.value)" }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.panelDetail).foregroundStyle(.secondary)
                 }
                 ForEach(byRule.prefix(12), id: \.key) { g in
                     PermissionRow(rule: g.events[0].rule, project: g.events[0].project, count: g.events.count,
@@ -261,7 +262,7 @@ struct ActivityPanel: View {
         return VStack(alignment: .leading, spacing: 6) {
             SectionTitle(title: "Sessions", trailing: "\(st.sessions.filter { $0.last > Date().addingTimeInterval(-86400) }.count) active in 24 h")
             if st.sessions.isEmpty {
-                Text("Claude Code sessions appear here, newest first.").font(.caption).foregroundStyle(.secondary)
+                Text("Claude Code sessions appear here, newest first.").font(.panelDetail).foregroundStyle(.secondary)
             }
             ForEach(st.sessions.prefix(15)) { s in
                 let sum = summaries[s.id]
@@ -272,10 +273,10 @@ struct ActivityPanel: View {
                                "\(s.toolCalls) tool calls", sum.map { "\($0.files.count) files · \($0.commits) commits" },
                                sum.flatMap { $0.linesAdded + $0.linesRemoved > 0 ? "+\($0.linesAdded) −\($0.linesRemoved)" : nil },
                                Fmt.since(s.last)] as [String?]).compactMap { $0 }.joined(separator: " · "))
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                            .font(.panelDetail.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
-                    Text(Fmt.tokens(s.tokens)).font(.caption.monospacedDigit())
+                    Text(Fmt.tokens(s.tokens)).font(.panelText.monospacedDigit())
                 }
                 .help(sum.map { s in s.instanceName + (s.files.isEmpty ? "" : "\n" + s.files.map { relative($0) }.joined(separator: "\n")) }
                       ?? "Right-click to resume this conversation or copy its ID")
@@ -311,17 +312,17 @@ private struct PermissionRow: View {
         let offerable = !rule.isEmpty && rule.contains("(")
         let allowed = model.activity.allowedRules.contains("\(project)|\(rule)") || AllowedRulesCache.shared.contains(rule, project: project)
         HStack(alignment: .firstTextBaseline) {
-            Text("\(count)×").font(.callout.monospacedDigit()).frame(minWidth: 28, alignment: .trailing)
+            Text("\(count)×").font(.panelText.monospacedDigit()).frame(minWidth: 28, alignment: .trailing)
             VStack(alignment: .leading, spacing: 1) {
-                Text(rule.isEmpty ? "(request without details)" : rule).font(.callout.monospaced()).lineLimit(1)
+                Text(rule.isEmpty ? "(request without details)" : rule).font(.panelText.monospaced()).lineLimit(1)
                 Text((showProject ? (project as NSString).lastPathComponent + " · " : "") + example)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                    .font(.panelDetail).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
             }
             Spacer()
             if !offerable {
                 EmptyView()
             } else if allowed {
-                Label("Allowed", systemImage: "checkmark").font(.caption).foregroundStyle(.green)
+                Label("Allowed", systemImage: "checkmark").font(.panelDetail).foregroundStyle(.green)
             } else {
                 Button("Always allow…") {
                     if PermissionRules.allowWithConfirmation(rule, project: project) {

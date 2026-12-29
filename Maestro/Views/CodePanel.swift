@@ -43,12 +43,13 @@ struct CodePanel: View {
                                 changesSection(editors: editors, conflicts: conflicts, now: ctx.date)
                             } else {
                                 Text(git.problem ?? "Not a git repository: no changes or commits to show.")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.panelDetail).foregroundStyle(.secondary)
                             }
                             liveSection(editors: editors, conflicts: conflicts, now: ctx.date)
                             if git.isRepo { commitsSection }
                         }
                         .listStyle(.inset)
+                        .modifier(PanelList())
                     }
                     .frame(minHeight: 220)
                     if selection != nil {
@@ -102,7 +103,7 @@ struct CodePanel: View {
                 .help("Current branch — choose another to switch")
                 if git.ahead > 0 { Text("↑\(git.ahead)").help("Commits not pushed yet") }
                 if git.behind > 0 { Text("↓\(git.behind)").foregroundStyle(.orange).help("Commits to pull") }
-                if git.upstream.isEmpty { Text("no upstream").font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize().help("This branch has no remote branch to push to or pull from") }
+                if git.upstream.isEmpty { Text("no upstream").font(.panelDetail).foregroundStyle(.secondary).lineLimit(1).fixedSize().help("This branch has no remote branch to push to or pull from") }
                 Spacer()
                 if git.isBusy { ProgressView().controlSize(.small) }
                 Button { git.fetch() } label: { Image(systemName: "arrow.clockwise") }.help("Fetch: download the remote's new commits without changing your files")
@@ -121,12 +122,13 @@ struct CodePanel: View {
                 Spacer()
                 if let t = git.lastRefresh { Text(Fmt.since(t)).foregroundStyle(.tertiary) }
             }
-            .font(.caption.monospacedDigit())
+            .font(.panelDetail.monospacedDigit())
             if let problem = git.problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    .font(.panelDetail).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .font(.panelText).controlSize(.small)
         .padding(8)
     }
 
@@ -157,13 +159,13 @@ struct CodePanel: View {
             }
         } header: {
             HStack {
-                Text("Changes")
+                Text("Changes").font(.panelHeading)
                 Spacer()
                 if !git.changes.isEmpty {
-                    Button("Stage all") { git.stageAll() }.buttonStyle(.link).font(.caption)
+                    Button("Stage all") { git.stageAll() }.buttonStyle(.link).font(.panelDetail)
                         .help("Stage every change in this project for the next commit")
                     if !staged.isEmpty {
-                        Button("Unstage all") { git.unstageAll() }.buttonStyle(.link).font(.caption)
+                        Button("Unstage all") { git.unstageAll() }.buttonStyle(.link).font(.panelDetail)
                             .help("Take every file out of the next commit (your edits are kept)")
                     }
                 }
@@ -175,7 +177,7 @@ struct CodePanel: View {
         let changed = project.files.changeTime(of: c.path)
         return HStack(spacing: 6) {
             Text(c.code)
-                .font(.caption.monospaced().bold())
+                .font(.panelText.monospaced().bold())
                 .foregroundStyle(Self.color(for: c.code))
                 .frame(width: 14)
                 .help(Self.meaning(of: c.code))
@@ -184,20 +186,20 @@ struct CodePanel: View {
                 Circle().fill(Self.freshness(changed, now: now)).frame(width: 6, height: 6)
                     .help("Changed \(Fmt.since(changed, now: now))")
             }
-            Text((c.path as NSString).deletingLastPathComponent).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            Text((c.path as NSString).deletingLastPathComponent).font(.panelDetail).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
             Spacer(minLength: 4)
             if let shared {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.caption)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.panelDetail)
                     .help("Changed by \(shared) in the last 10 minutes")
             }
             if let editor {
-                Text(editor.name).font(.caption2).lineLimit(1).padding(.horizontal, 5)
+                Text(editor.name).font(.panelDetail).lineLimit(1).padding(.horizontal, 5)
                     .background(.blue.opacity(0.15), in: Capsule())
                     .help("Last edited by this Claude instance or session")
             }
             if let a = c.added, let r = c.removed {
-                Text("+\(a)").foregroundStyle(.green).font(.caption.monospacedDigit())
-                Text("−\(r)").foregroundStyle(.red).font(.caption.monospacedDigit())
+                Text("+\(a)").foregroundStyle(.green).font(.panelDetail.monospacedDigit())
+                Text("−\(r)").foregroundStyle(.red).font(.panelDetail.monospacedDigit())
             }
             Button { c.staged ? git.unstage(c) : git.stage(c) } label: {
                 Image(systemName: c.staged ? "minus.circle.fill" : "plus.circle")
@@ -218,23 +220,23 @@ struct CodePanel: View {
         Section(isExpanded: $showLive) {
             if recent.isEmpty {
                 Text("Files Claude (or anyone) changes in the folder appear here as it happens.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.panelDetail).foregroundStyle(.secondary)
             }
             ForEach(recent.prefix(30)) { ev in
                 HStack(spacing: 6) {
                     Circle().fill(Self.freshness(ev.time, now: now)).frame(width: 7, height: 7)
                     Text((ev.path as NSString).lastPathComponent).strikethrough(ev.removed).lineLimit(1)
                     Text((ev.path as NSString).deletingLastPathComponent)
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                        .font(.panelDetail).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
                     Spacer(minLength: 4)
                     if let both = conflicts[ev.path] {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.caption)
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.panelDetail)
                             .help("Changed by \(both) in the last 10 minutes")
                     }
                     if let who = editors[ev.path] {
-                        Text(who.name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        Text(who.name).font(.panelDetail).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    Text(Fmt.since(ev.time, now: now)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(Fmt.since(ev.time, now: now)).font(.panelDetail.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { open(ev.path) }
@@ -242,9 +244,9 @@ struct CodePanel: View {
             }
         } header: {
             HStack {
-                Text("Changing now")
+                Text("Changing now").font(.panelHeading)
                 Spacer()
-                if !recent.isEmpty { Text("\(recent.count) in 10 min").font(.caption).foregroundStyle(.secondary) }
+                if !recent.isEmpty { Text("\(recent.count) in 10 min").font(.panelDetail).foregroundStyle(.secondary) }
             }
             .help("Every change in the project folder in the last 10 minutes, newest first; the dot fades as it gets older")
         }
@@ -258,10 +260,10 @@ struct CodePanel: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Image(systemName: expandedCommit == c ? "chevron.down" : "chevron.right")
-                            .font(.caption2).foregroundStyle(.secondary).frame(width: 10)
+                            .font(.panelDetail).foregroundStyle(.secondary).frame(width: 10)
                         Text(c.subject).lineLimit(1)
                         Spacer(minLength: 4)
-                        Text(c.short).font(.caption.monospaced()).foregroundStyle(.secondary)
+                        Text(c.short).font(.panelDetail.monospaced()).foregroundStyle(.secondary)
                     }
                     HStack(spacing: 6) {
                         Text(c.author)
@@ -270,16 +272,16 @@ struct CodePanel: View {
                             Text(c.refs).lineLimit(1).padding(.horizontal, 4).background(.blue.opacity(0.15), in: Capsule())
                         }
                     }
-                    .font(.caption).foregroundStyle(.secondary).padding(.leading, 16)
+                    .font(.panelDetail).foregroundStyle(.secondary).padding(.leading, 16)
                     if expandedCommit == c {
                         ForEach(commitFiles) { f in
                             HStack(spacing: 6) {
-                                Text(f.path).font(.caption).lineLimit(1).truncationMode(.middle)
+                                Text(f.path).font(.panelDetail).lineLimit(1).truncationMode(.middle)
                                 Spacer()
                                 Text("+\(f.added.map(String.init) ?? "bin")").foregroundStyle(.green)
                                 Text("−\(f.removed.map(String.init) ?? "bin")").foregroundStyle(.red)
                             }
-                            .font(.caption.monospacedDigit())
+                            .font(.panelDetail.monospacedDigit())
                             .padding(.leading, 16)
                             .contentShape(Rectangle())
                             .onTapGesture { selection = .commitFile(c, f.path) }
@@ -287,7 +289,7 @@ struct CodePanel: View {
                         let added = commitFiles.compactMap(\.added).reduce(0, +)
                         let removed = commitFiles.compactMap(\.removed).reduce(0, +)
                         Text("\(commitFiles.count) files · +\(added) −\(removed)")
-                            .font(.caption).foregroundStyle(.secondary).padding(.leading, 16)
+                            .font(.panelDetail).foregroundStyle(.secondary).padding(.leading, 16)
                     }
                 }
                 .contentShape(Rectangle())
@@ -295,7 +297,7 @@ struct CodePanel: View {
                 .help("Click to see the files of this commit; click a file to see its diff")
             }
         } header: {
-            Text("Commits")
+            Text("Commits").font(.panelHeading)
         }
     }
 
@@ -305,9 +307,9 @@ struct CodePanel: View {
         HStack(spacing: 6) {
             Button { showFiles.toggle() } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: showFiles ? "chevron.down" : "chevron.right").font(.caption2).frame(width: 10)
-                    Text("Files").fontWeight(.semibold)
-                    Text("\(project.files.fileCount)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Image(systemName: showFiles ? "chevron.down" : "chevron.right").font(.panelDetail).frame(width: 10)
+                    Text("Files").font(.panelHeading)
+                    Text("\(project.files.fileCount)").font(.panelDetail.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
             }
@@ -340,6 +342,7 @@ struct CodePanel: View {
             }
         }
         .listStyle(.inset)
+        .modifier(PanelList())
     }
 
     private func fileRow(_ node: FileNode, editors: [String: UsageStore.Editor], codes: [String: String], conflicts: [String: String], now: Date, showPath: Bool = false) -> some View {
@@ -348,21 +351,21 @@ struct CodePanel: View {
         return HStack(spacing: 6) {
             Image(systemName: isDir ? "folder" : "doc")
                 .foregroundStyle(isDir ? Color.accentColor : Color.secondary)
-                .font(.caption)
+                .font(.panelDetail)
             Text(showPath ? node.id : node.name).lineLimit(1).truncationMode(.middle)
             if let changed, now.timeIntervalSince(changed) < 600 {
                 Circle().fill(Self.freshness(changed, now: now)).frame(width: 6, height: 6)
             }
             Spacer(minLength: 4)
             if !isDir, let both = conflicts[node.id] {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.caption)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.panelDetail)
                     .help("Changed by \(both) in the last 10 minutes")
             }
             if !isDir, let who = editors[node.id] {
-                Text(who.name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(who.name).font(.panelDetail).foregroundStyle(.secondary).lineLimit(1)
             }
             if !isDir, let code = codes[node.id] {
-                Text(code).font(.caption.monospaced().bold()).foregroundStyle(Self.color(for: code))
+                Text(code).font(.panelText.monospaced().bold()).foregroundStyle(Self.color(for: code))
                     .help(Self.meaning(of: code))
             }
         }
@@ -424,6 +427,13 @@ struct CodePanel: View {
     }
 }
 
+/// The lists' text size and row height, in line with the top bar.
+private struct PanelList: ViewModifier {
+    func body(content: Content) -> some View {
+        content.font(.panelText).controlSize(.small).environment(\.defaultMinListRowHeight, 20)
+    }
+}
+
 private struct OutputText: Identifiable { let text: String; var id: String { text } }
 
 /// Colored unified diff.
@@ -435,7 +445,7 @@ struct DiffView: View {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).prefix(6000)
         VStack(spacing: 0) {
             HStack {
-                Text("Diff").font(.caption.bold())
+                Text("Diff").font(.panelDetail.bold())
                 Spacer()
                 if let onClose { Button { onClose() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).help("Close the diff").accessibilityLabel("Close the diff") }
             }
@@ -445,7 +455,7 @@ struct DiffView: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         Text(line.isEmpty ? " " : String(line))
-                            .font(.system(size: 11.5, design: .monospaced))
+                            .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(Self.fg(line))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(Self.bg(line))

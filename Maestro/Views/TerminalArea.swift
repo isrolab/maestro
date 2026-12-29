@@ -75,8 +75,8 @@ private struct TabsLayout: View {
                         } label: {
                             HStack(spacing: 6) {
                                 StatusDot(instance: inst)
-                                Text(inst.name).lineLimit(1)
-                                if idx < 9 { Text("⌘\(idx + 1)").foregroundStyle(.tertiary).font(.caption) }
+                                Text(inst.name).font(.panelHeading).lineLimit(1)
+                                if idx < 9 { Text("⌘\(idx + 1)").foregroundStyle(.tertiary).font(.panelText) }
                             }
                             .padding(.horizontal, 10).padding(.vertical, 5)
                             .background(inst.id == current.id ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
@@ -131,10 +131,10 @@ private struct PaneHeader: View {
         HStack(spacing: 8) {
             StatusDot(instance: instance)
             // In a narrow pane the title, then the name, get truncated; the figures on the right never wrap.
-            Text(instance.name).font(.callout.weight(.semibold)).lineLimit(1).layoutPriority(1)
+            Text(instance.name).font(.panelHeading).lineLimit(1).layoutPriority(1)
                 .frame(minWidth: 70, alignment: .leading)
             if let title = model.usage.title(session: instance.currentSessionID) {
-                Text(title).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(title).font(.panelText).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
             let shared = model.conflicts(for: instance)
@@ -146,7 +146,7 @@ private struct PaneHeader: View {
                         Label("\(shared.count)", systemImage: "exclamationmark.triangle.fill")
                             .lineLimit(1).fixedSize()
                     }
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.panelText).foregroundStyle(.orange)
                 }
                 .buttonStyle(.borderless)
                 .help("Another instance changed the same file in the last 10 minutes")
@@ -154,29 +154,29 @@ private struct PaneHeader: View {
             }
             if let failure = instance.failure {
                 Label("Stopped: \(failure)", systemImage: "exclamationmark.octagon.fill")
-                    .font(.caption).foregroundStyle(.red).lineLimit(1).fixedSize()
+                    .font(.panelText).foregroundStyle(.red).lineLimit(1).fixedSize()
                     .help(instance.lastMessage ?? failure)
             } else if instance.needsAttention, let msg = instance.lastMessage {
-                Text(msg).font(.caption).foregroundStyle(.orange).lineLimit(1)
+                Text(msg).font(.panelText).foregroundStyle(.orange).lineLimit(1)
                     .help(msg)
             } else if instance.status == .waiting || instance.status == .idle {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
                     let t = ctx.date.timeIntervalSince(instance.statusSince)
-                    Text("Waiting for you · \(Fmt.duration(t))").font(.caption.monospacedDigit())
+                    Text("Waiting for you · \(Fmt.duration(t))").font(.panelText.monospacedDigit())
                         .foregroundStyle(t > 600 ? .orange : .secondary)
                         .lineLimit(1).fixedSize()
                 }
             } else {
-                Text(instance.status.label).font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                Text(instance.status.label).font(.panelText).foregroundStyle(.secondary).lineLimit(1).fixedSize()
             }
             let lines = model.live.byID[instance.currentSessionID]
             if let lines, lines.linesAdded + lines.linesRemoved > 0 {
-                Text("+\(lines.linesAdded) −\(lines.linesRemoved)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text("+\(lines.linesAdded) −\(lines.linesRemoved)").font(.panelText.monospacedDigit()).foregroundStyle(.secondary)
                     .lineLimit(1).fixedSize()
                     .help("Lines added and removed by Claude in this session")
             }
             if usage.messages > 0 {
-                Text("\(Fmt.tokens(usage.tokens)) tok").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text("\(Fmt.tokens(usage.tokens)) tok").font(.panelText.monospacedDigit()).foregroundStyle(.secondary)
                     .lineLimit(1).fixedSize()
                     .help("Tokens used by this instance's sessions")
             }
@@ -217,9 +217,9 @@ struct ContextGauge: View {
                     .rotationEffect(.degrees(-90))
             }
             .frame(width: 12, height: 12)
-            Text("\(Int(percent))%").font(.caption.monospacedDigit()).foregroundStyle(color)
+            Text("\(Int(percent))%").font(.panelText.monospacedDigit()).foregroundStyle(color)
             if compactions > 0 {
-                Text("⟲\(compactions)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text("⟲\(compactions)").font(.panelText.monospacedDigit()).foregroundStyle(.secondary)
             }
         }
         .fixedSize()
@@ -240,11 +240,11 @@ private struct ConflictList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Also changed by another instance").font(.headline)
+            Text("Also changed by another instance").font(.panelHeading)
             ForEach(conflicts) { c in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ProjectPath.relative(c.file, to: instance.cwd).flatMap { $0.isEmpty ? nil : $0 } ?? c.file)
-                        .font(.callout.monospaced())
+                        .font(.panelText.monospaced())
                     HStack {
                         ForEach(c.instances.filter { $0.id != instance.id }, id: \.id) { other in
                             Button("\(other.name) · \(Fmt.since(other.time))") {
@@ -254,11 +254,11 @@ private struct ConflictList: View {
                             .help("Go to \(other.name)")
                         }
                     }
-                    .font(.caption)
+                    .font(.panelText)
                 }
             }
             Text("Edits in the last 10 minutes. Check the file before one overwrites the other's changes.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.panelText).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(12)
         .frame(width: 320)
