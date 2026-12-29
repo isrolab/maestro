@@ -10,7 +10,9 @@ struct DashboardView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                // Gauges and the "live" state move every 30 s; only the countdowns and "x ago" texts tick every
+                // second (`Countdown`, `SinceText`), so the cards aren't rebuilt every second.
+                TimelineView(.periodic(from: .now, by: 30)) { ctx in
                     let now = ctx.date
                     VStack(alignment: .leading, spacing: 14) {
                         header(now: now)
@@ -57,7 +59,7 @@ struct DashboardView: View {
             }
             Spacer()
             if let p = store.planSource?.planUpdatedAt {
-                Text("plan read \(Fmt.since(p, now: now))").font(.caption).foregroundStyle(.secondary)
+                SinceText(prefix: "plan read ", date: p).font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -96,15 +98,15 @@ private struct SessionCard: View {
              ? "Your plan's 5-hour limit, as Claude Code reports it."
              : "Your plan reports no 5-hour limit: this is the current 5-hour window estimated from activity on your Macs (≈).") {
             if let live {
-                Gauge(percent: live.usedPercent, marker: live.elapsedFraction(at: now) * 100)
+                Gauge(percent: live.usedPercent, marker: live.elapsedFraction(at: now) * 100, title: "Session")
                 HStack {
                     Text("\(Int(live.usedPercent.rounded()))% used").font(.title3.weight(.semibold))
                     Spacer()
-                    Countdown(label: "resets in", to: live.resetsAt, now: now)
+                    Countdown(label: "resets in", to: live.resetsAt)
                 }
             } else if let e = est {
                 let gone = min(1, max(0, now.timeIntervalSince(e.start) / (5 * 3600)))
-                Gauge(percent: gone * 100, marker: nil, tint: .teal)
+                Gauge(percent: gone * 100, marker: nil, tint: .teal, title: "Session, time gone")
                 HStack {
                     VStack(alignment: .leading) {
                         Text("≈ \(Fmt.tokens(e.tokens)) tokens").font(.title3.weight(.semibold))
@@ -112,7 +114,7 @@ private struct SessionCard: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Countdown(label: "≈ ends in", to: e.end, now: now)
+                    Countdown(label: "≈ ends in", to: e.end)
                 }
             } else {
                 Text("No session open: it starts with your next Claude Code message.").foregroundStyle(.secondary)
@@ -130,13 +132,13 @@ private struct WeekCard: View {
             if let w = src?.week, !w.hasReset(at: now) {
                 let elapsed = w.elapsedFraction(at: now) * 100
                 let diff = w.usedPercent - elapsed
-                Gauge(percent: w.usedPercent, marker: elapsed)
+                Gauge(percent: w.usedPercent, marker: elapsed, title: "This week")
                 HStack(alignment: .firstTextBaseline) {
                     Text("\(Int(w.usedPercent.rounded()))% used").font(.title3.weight(.semibold))
                     Text(abs(diff) < 5 ? "on pace" : diff > 0 ? "ahead of pace" : "under pace")
                         .font(.caption).foregroundStyle(diff > 5 ? .orange : .secondary)
                     Spacer()
-                    Countdown(label: "resets in", to: w.resetsAt, now: now)
+                    Countdown(label: "resets in", to: w.resetsAt)
                 }
                 if let f = src?.forecast {
                     Label(f.runsOutAt.map { "At this pace you reach 100% on \($0.formatted(.dateTime.weekday(.wide).hour().minute()))" }
@@ -277,8 +279,10 @@ private struct ComputersCard: View {
                         Image(systemName: "desktopcomputer").foregroundStyle(age < 180 ? .green : .secondary)
                         Text(s.computer).font(.callout.weight(.semibold))
                         Spacer()
-                        Text(age < 180 ? "live" : "updated \(Fmt.since(s.generatedAt, now: now))")
-                            .font(.caption).foregroundStyle(age < 180 ? .green : .orange)
+                        Group {
+                            if age < 180 { Text("live") } else { SinceText(prefix: "updated ", date: s.generatedAt) }
+                        }
+                        .font(.caption).foregroundStyle(age < 180 ? .green : .orange)
                     }
                     if let sys = s.system, age < 180 {
                         Text("CPU \(Fmt.percent(sys.cpu)) · load \(String(format: "%.1f", sys.load1)) / \(sys.cores) · RAM \(Fmt.percent(sys.memory))" + (sys.disk.map { " · Disk \(Fmt.percent($0))" } ?? ""))
@@ -292,7 +296,7 @@ private struct ComputersCard: View {
                             Circle().fill(Color.status(i.status)).frame(width: 8, height: 8)
                             Text(i.name).font(.callout).lineLimit(1)
                             Spacer()
-                            Text("\(i.status) · \(Fmt.since(i.since, now: now))").font(.caption).foregroundStyle(.secondary)
+                            SinceText(prefix: "\(i.status) · ", date: i.since).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -308,6 +312,8 @@ struct Gauge: View {
     var percent: Double
     var marker: Double?
     var tint: Color?
+    /// What it measures, for VoiceOver.
+    var title = "Usage"
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
@@ -321,17 +327,34 @@ struct Gauge: View {
             }
         }
         .frame(height: 10)
+        .accessibilityElement()
+        .accessibilityLabel(title)
+        .accessibilityValue("\(Int(min(percent, 100).rounded()))%"
+                            + (marker.map { ", \(Int(min($0, 100).rounded()))% of the time gone" } ?? ""))
     }
 }
 
+/// A countdown that ticks every second on its own.
 struct Countdown: View {
     let label: String
     let to: Date
-    let now: Date
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             Text(label).font(.caption2).foregroundStyle(.secondary)
-            Text(Fmt.countdown(to.timeIntervalSince(now))).font(.title3.monospacedDigit().weight(.semibold))
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                Text(Fmt.countdown(to.timeIntervalSince(ctx.date))).font(.title3.monospacedDigit().weight(.semibold))
+            }
+        }
+    }
+}
+
+/// "prefix" + "5m ago", kept current every second on its own.
+struct SinceText: View {
+    var prefix = ""
+    let date: Date
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            Text(prefix + Fmt.since(date, now: ctx.date))
         }
     }
 }

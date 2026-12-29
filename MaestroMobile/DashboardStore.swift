@@ -66,9 +66,12 @@ final class DashboardStore {
                 self.isLoading = false
                 self.lastRead = Date()
                 switch result {
-                case .success(let list):
-                    self.error = list.isEmpty ? "No Mac has shared its usage yet. On the Mac: Maestro › Settings › iPhone & iPad." : nil
-                    self.snapshots = list.sorted { $0.generatedAt > $1.generatedAt }
+                case .success(let read):
+                    self.error = read.snapshots.isEmpty
+                        ? (read.problems.first ?? "No Mac has shared its usage yet. On the Mac: Maestro › Settings › iPhone & iPad.")
+                        : read.problems.isEmpty ? nil
+                        : "\(read.problems.count) file\(read.problems.count == 1 ? "" : "s") couldn't be read: " + read.problems.joined(separator: "; ")
+                    self.snapshots = read.snapshots.sorted { $0.generatedAt > $1.generatedAt }
                 case .failure(let e):
                     self.error = e.localizedDescription
                 }
@@ -76,19 +79,26 @@ final class DashboardStore {
         }
     }
 
+    struct ReadResult: Sendable {
+        var snapshots: [DashboardSnapshot] = []
+        /// Files that couldn't be read (the coordinator's error), by name.
+        var problems: [String] = []
+    }
+
     /// Reads every `*.json` in the folder. iCloud files not on the device yet are asked for, and show up
-    /// at the next refresh.
-    nonisolated private static func read(_ folder: URL) -> Result<[DashboardSnapshot], Error> {
+    /// at the next refresh. The folder is listed under one coordinated read, then each file is read under its own,
+    /// one after the other (a coordinator is never used inside another one's block).
+    nonisolated private static func read(_ folder: URL) -> Result<ReadResult, Error> {
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
         let fm = FileManager.default
-        var list: [DashboardSnapshot] = []
+        let coordinator = NSFileCoordinator()
+        var files: [URL] = []
         var failure: Error?
-        NSFileCoordinator().coordinate(readingItemAt: folder, options: [], error: nil) { dir in
+        var folderError: NSError?
+        coordinator.coordinate(readingItemAt: folder, options: [], error: &folderError) { dir in
             do {
-                let names = try fm.contentsOfDirectory(atPath: dir.path)
-                for name in names {
-                    let url = dir.appendingPathComponent(name)
+                for name in try fm.contentsOfDirectory(atPath: dir.path) {
                     if name.hasPrefix("."), name.hasSuffix(".icloud") {
                         // Placeholder ".Mac-Studio.json.icloud": download the real file.
                         let real = dir.appendingPathComponent(String(name.dropFirst().dropLast(".icloud".count)))
@@ -96,66 +106,47 @@ final class DashboardStore {
                         continue
                     }
                     guard name.hasSuffix(".json") else { continue }
-                    try? fm.startDownloadingUbiquitousItem(at: url)
-                    var readError: NSError?
-                    NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &readError) { file in
-                        // A Mac's file is a few KB: anything over 1 MB isn't one of them.
-                        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-                        guard size <= Self.maxFileSize else { return }
-                        if let data = try? Data(contentsOf: file),
-                           let s = try? DashboardSnapshot.decoder.decode(DashboardSnapshot.self, from: data) {
-                            list.append(s)
-                        }
-                    }
+                    files.append(folder.appendingPathComponent(name))
                 }
             } catch {
                 failure = scoped ? error : NSError(domain: "Maestro", code: 1, userInfo: [NSLocalizedDescriptionKey:
                     "Access to the folder was lost: choose it again in Settings."])
             }
         }
+        if let folderError { return .failure(folderError) }
         if let failure { return .failure(failure) }
-        return .success(list)
+
+        var result = ReadResult()
+        for url in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            try? fm.startDownloadingUbiquitousItem(at: url)
+            var readError: NSError?
+            coordinator.coordinate(readingItemAt: url, options: [], error: &readError) { file in
+                // A Mac's file is a few KB: anything over 1 MB isn't one of them.
+                let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                guard size <= Self.maxFileSize else { return }
+                if let data = try? Data(contentsOf: file),
+                   let s = try? DashboardSnapshot.decoder.decode(DashboardSnapshot.self, from: data) {
+                    result.snapshots.append(s)
+                }
+            }
+            if let readError { result.problems.append("\(url.lastPathComponent) (\(readError.localizedDescription))") }
+        }
+        return .success(result)
     }
 
     nonisolated static let maxFileSize = 1024 * 1024
 
-    // MARK: Merged figures
+    // MARK: Merged figures (Shared/DashboardMerge.swift)
 
-    /// Plan usage comes from the account: take the freshest reading of any computer.
-    var planSource: DashboardSnapshot? {
-        snapshots.filter { $0.planUpdatedAt != nil }.max { $0.planUpdatedAt! < $1.planUpdatedAt! } ?? snapshots.first
-    }
+    var planSource: DashboardSnapshot? { snapshots.planSource }
+    var account: DashboardSnapshot.Account? { snapshots.account }
+    var topPeriod: String { snapshots.topPeriod }
+    var tokensPerDay: [DashboardSnapshot.DayTokens] { snapshots.tokensPerDay }
 
-    var account: DashboardSnapshot.Account? { snapshots.compactMap(\.account).first }
-
-    func sum(_ key: KeyPath<DashboardSnapshot, DashboardSnapshot.Tokens>) -> DashboardSnapshot.Tokens {
-        snapshots.reduce(.zero) { .init(tokens: $0.tokens + $1[keyPath: key].tokens, calls: $0.calls + $1[keyPath: key].calls) }
-    }
-
-    func sum<T: AdditiveArithmetic>(_ key: KeyPath<DashboardSnapshot, T>) -> T {
-        snapshots.reduce(.zero) { $0 + $1[keyPath: key] }
-    }
-
+    func sum(_ key: KeyPath<DashboardSnapshot, DashboardSnapshot.Tokens>) -> DashboardSnapshot.Tokens { snapshots.sum(key) }
+    func sum<T: AdditiveArithmetic>(_ key: KeyPath<DashboardSnapshot, T>) -> T { snapshots.sum(key) }
     func merged(_ key: KeyPath<DashboardSnapshot, [DashboardSnapshot.Named]>, top n: Int = 5) -> [DashboardSnapshot.Named] {
-        var d: [String: Double] = [:]
-        for s in snapshots { for x in s[keyPath: key] { d[x.name, default: 0] += x.tokens } }
-        return d.map { .init(name: $0.key, tokens: $0.value) }.sorted { $0.tokens > $1.tokens }.prefix(n).map { $0 }
+        snapshots.merged(key, top: n)
     }
-
-    /// Period of the top models and projects (files of older Mac versions: 30 days).
-    var topPeriod: String { snapshots.first?.topPeriod ?? "30 days" }
-
-    var tokensPerDay: [DashboardSnapshot.DayTokens] {
-        var d: [Date: Int] = [:]
-        for s in snapshots { for x in s.tokensPerDay { d[x.day, default: 0] += x.tokens } }
-        return d.map { .init(day: $0.key, tokens: $0.value) }.sorted { $0.day < $1.day }
-    }
-
-    /// The current 5-hour window, estimated: the earliest window still open on any computer, with the
-    /// tokens of every computer's open window.
-    func sessionEstimate(now: Date = Date()) -> DashboardSnapshot.SessionEstimate? {
-        let open = snapshots.compactMap(\.sessionEstimate).filter { $0.end > now }
-        guard let first = open.min(by: { $0.start < $1.start }) else { return nil }
-        return .init(start: first.start, end: first.end, tokens: open.reduce(0) { $0 + $1.tokens }, calls: open.reduce(0) { $0 + $1.calls })
-    }
+    func sessionEstimate(now: Date = Date()) -> DashboardSnapshot.SessionEstimate? { snapshots.sessionEstimate(now: now) }
 }
