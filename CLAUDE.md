@@ -152,8 +152,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Account still shows the account next to Sign Out / Switch Account.
 - Panels (the user's choice, 2026-12-29; no tabs, no instance list): `ActivityPanel` (+ the sections in
   `ActivityCharts.swift`) on the left in `LeadingPanel` (`WindowConfig.showActivity`, nil = shown), `CodePanel` on the right in
-  the inspector (`showInspector`): git header, Changes with editor tags / live dots / ⚠, commit box, Changing now,
-  Commits, All files; sections fold with `Section(isExpanded:)`, state in `code*` defaults. A new `WindowConfig` field must be
+  the inspector (`showInspector`): on top the read-only files explorer (its own pane, `codeShowExplorer`; the user's
+  request), then git: header, Changes with editor tags / live dots / ⚠, commit box, Changing now,
+  Commits; sections fold with `Section(isExpanded:)`, state in `code*` defaults. Activity's scope is `@State`: always opens on This project. A new `WindowConfig` field must be
   optional, or saved `windowConfigs` and layouts don't decode. `--panel` opens only the one it names and accepts old names.
   `LeadingPanel`, not NavigationSplitView, whose sidebar takes the full height and pushes the toolbar aside; no
   `.clipped()` around the inspector or the split views: their top 52 pt went under the toolbar. Toolbar buttons say

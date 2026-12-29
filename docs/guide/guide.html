@@ -285,12 +285,13 @@
 
 <!-- ============================== 6 ============================== -->
 <h2><span class="num">6</span>Code panel</h2>
-<p>The right-hand panel. It puts everything about the project's code in one list, so you see the branch, what changed, who changed it and the history without switching panels. Click a section's header to fold or unfold it.</p>
+<p>The right-hand panel. The project's files are on top; below, everything about git is in one list, so you see the branch, what changed, who changed it and the history without switching panels. Click a section's header to fold or unfold it.</p>
 <div class="side narrow">
   <figure><img src="img/code.jpg" alt=""><figcaption>Code: branch, changes with who edited them, commit box, files changing now, commits.</figcaption></figure>
   <div>
     <table>
       <tr><th>Element</th><th>What it does</th></tr>
+      <tr><td><b>Files</b></td><td class="wrap">On top: the project's structure, to look at only, folders first, with git status per file. Click a folder's arrow to open it, type in <b>Filter files</b> to find a file, double-click to open one in its usual app. Click <b>Files</b> to fold it; drag the line below to resize it.</td></tr>
       <tr><td>Branch menu</td><td class="wrap">The current branch; pick another to switch.</td></tr>
       <tr><td>↑N ↓N, no upstream</td><td class="wrap">Commits to push / to pull; "no upstream": the branch has no remote branch yet (the first push creates it).</td></tr>
       <tr><td>⟳ ↓ ↑</td><td class="wrap"><b>Fetch</b> (download the remotes' new commits, files unchanged), <b>Pull</b> (fast-forward only: never a merge), <b>Push</b>.</td></tr>
@@ -300,7 +301,6 @@
       <tr><td>Commit message, Commit N</td><td class="wrap">Commits the N staged files. If it fails, git's message shows and your text stays.</td></tr>
       <tr><td><b>Changing now</b></td><td class="wrap">Every change in the folder in the last 10 minutes, newest first, including files git ignores or that were already committed. Double-click to open.</td></tr>
       <tr><td><b>Commits</b></td><td class="wrap">The last 150, with author, date, branches and tags. Click one for its files; click a file for its diff.</td></tr>
-      <tr><td><b>All files</b></td><td class="wrap">Folded at first. The project's files as a tree with their git status; type in <b>Filter files</b> to find one.</td></tr>
     </table>
     <p class="muted">The panel refreshes when files change and every 15 s. If the project is a subfolder of a repository, only that folder's changes are listed, and files staged outside it stop a commit.</p>
     <div class="box tip"><b class="t">Use case</b>Claude says it "updated the config": <b>Changing now</b> shows which file and when, its tag says which instance, and a click in Changes shows the diff.</div>
@@ -309,7 +309,7 @@
 
 <!-- ============================== 7 ============================== -->
 <h2><span class="num">7</span>Activity panel</h2>
-<p>The left-hand panel. Everything about the work, in one scrolling list: who works and who waits, what they changed, how the tokens are spread over the days and hours, and the sessions. <b>This project</b> (its folder and subfolders) or <b>All projects</b>, at the top, with how many transcripts were read. The figures the usage bar already shows (plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk, the account) are not repeated here: the window is for the work, the bar for the figures.</p>
+<p>The left-hand panel. Everything about the work, in one scrolling list: who works and who waits, what they changed, how the tokens are spread over the days and hours, and the sessions. <b>This project</b> (its folder and subfolders) or <b>All projects</b>, at the top (it always opens on This project), with how many transcripts were read. The figures the usage bar already shows (plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk, the account) are not repeated here: the window is for the work, the bar for the figures.</p>
 <div class="side narrow">
   <figure><img src="img/activity.jpg" alt=""><figcaption>Activity: running instances, forecast, timeline, lines changed, then the charts.</figcaption></figure>
   <div>

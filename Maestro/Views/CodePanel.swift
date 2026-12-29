@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Everything about the project's code in one list: branch and remote, changes (with who edited each file, live
-/// highlights and shared-file warnings), the commit box, files changing right now, recent commits, and every file.
+/// The project's code. On top, a read-only explorer of its files; below, git in one list: branch and remote, changes
+/// (with who edited each file, live highlights and shared-file warnings), the commit box, files changing right now and
+/// recent commits.
 struct CodePanel: View {
     let project: ProjectContext
     @Environment(AppModel.self) private var model
@@ -13,7 +14,7 @@ struct CodePanel: View {
     @State private var filter = ""
     @AppStorage("codeShowLive") private var showLive = true
     @AppStorage("codeShowCommits") private var showCommits = true
-    @AppStorage("codeShowFiles") private var showFiles = false
+    @AppStorage("codeShowExplorer") private var showFiles = true
 
     enum DiffSource: Hashable {
         case change(GitFileChange)
@@ -27,26 +28,33 @@ struct CodePanel: View {
         let conflicts = sharedFiles
         // Refreshes the "x s ago" labels and the fading highlights.
         TimelineView(.periodic(from: .now, by: 5)) { ctx in
-            VSplitView {
-                VStack(spacing: 0) {
-                    if git.isRepo { header; Divider() }
-                    List(selection: $selection) {
-                        if git.isRepo {
-                            changesSection(editors: editors, conflicts: conflicts, now: ctx.date)
-                        } else {
-                            Text(git.problem ?? "Not a git repository: no changes or commits to show.")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        liveSection(editors: editors, conflicts: conflicts, now: ctx.date)
-                        if git.isRepo { commitsSection }
-                        filesSection(editors: editors, conflicts: conflicts, now: ctx.date)
+            VStack(spacing: 0) {
+                filesHeader
+                Divider()
+                VSplitView {
+                    if showFiles {
+                        filesList(editors: editors, conflicts: conflicts, now: ctx.date)
+                            .frame(minHeight: 120, idealHeight: 320)
                     }
-                    .listStyle(.inset)
-                }
-                .frame(minHeight: 220)
-                if selection != nil {
-                    DiffView(text: diffText, onClose: { selection = nil })
-                        .frame(minHeight: 140)
+                    VStack(spacing: 0) {
+                        if git.isRepo { header; Divider() }
+                        List(selection: $selection) {
+                            if git.isRepo {
+                                changesSection(editors: editors, conflicts: conflicts, now: ctx.date)
+                            } else {
+                                Text(git.problem ?? "Not a git repository: no changes or commits to show.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            liveSection(editors: editors, conflicts: conflicts, now: ctx.date)
+                            if git.isRepo { commitsSection }
+                        }
+                        .listStyle(.inset)
+                    }
+                    .frame(minHeight: 220)
+                    if selection != nil {
+                        DiffView(text: diffText, onClose: { selection = nil })
+                            .frame(minHeight: 140)
+                    }
                 }
             }
         }
@@ -110,7 +118,6 @@ struct CodePanel: View {
                 Text("+\(git.totalAdded)").foregroundStyle(.green)
                 Text("−\(git.totalRemoved)").foregroundStyle(.red)
                 Text("\(git.branches.count) branches").foregroundStyle(.secondary)
-                Text("\(project.files.fileCount) files").foregroundStyle(.secondary)
                 Spacer()
                 if let t = git.lastRefresh { Text(Fmt.since(t)).foregroundStyle(.tertiary) }
             }
@@ -292,14 +299,35 @@ struct CodePanel: View {
         }
     }
 
-    // MARK: All files
+    // MARK: Files
 
-    @ViewBuilder private func filesSection(editors: [String: UsageStore.Editor], conflicts: [String: String], now: Date) -> some View {
+    private var filesHeader: some View {
+        HStack(spacing: 6) {
+            Button { showFiles.toggle() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: showFiles ? "chevron.down" : "chevron.right").font(.caption2).frame(width: 10)
+                    Text("Files").fontWeight(.semibold)
+                    Text("\(project.files.fileCount)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("The project's files, to look at only (build folders, node_modules and .git are left out). Click to fold or unfold")
+            .accessibilityLabel(showFiles ? "Hide the files" : "Show the files")
+            Spacer()
+            if showFiles {
+                TextField("Filter files", text: $filter)
+                    .textFieldStyle(.roundedBorder).controlSize(.small).frame(maxWidth: 170)
+                    .help("Type part of a file name to find it")
+            }
+        }
+        .frame(height: 22)
+        .padding(.horizontal, 8).padding(.vertical, 5)
+    }
+
+    private func filesList(editors: [String: UsageStore.Editor], conflicts: [String: String], now: Date) -> some View {
         let codes = Dictionary(git.changes.map { ($0.path, $0.code) }, uniquingKeysWith: { a, _ in a })
-        Section(isExpanded: $showFiles) {
-            TextField("Filter files", text: $filter)
-                .textFieldStyle(.roundedBorder)
-                .help("Type part of a file name to find it")
+        return List {
             if filter.isEmpty {
                 OutlineGroup(project.files.tree, children: \.children) { node in
                     fileRow(node, editors: editors, codes: codes, conflicts: conflicts, now: now)
@@ -310,14 +338,8 @@ struct CodePanel: View {
                     fileRow(node, editors: editors, codes: codes, conflicts: conflicts, now: now, showPath: true)
                 }
             }
-        } header: {
-            HStack {
-                Text("All files")
-                Spacer()
-                Text("\(project.files.fileCount)").font(.caption).foregroundStyle(.secondary)
-            }
-            .help("The project's files (build folders, node_modules and .git are left out)")
         }
+        .listStyle(.inset)
     }
 
     private func fileRow(_ node: FileNode, editors: [String: UsageStore.Editor], codes: [String: String], conflicts: [String: String], now: Date, showPath: Bool = false) -> some View {

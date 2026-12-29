@@ -51,6 +51,8 @@
   and remembered per window. Both slide under the toolbar, which no longer moves. The list of instances on the left is
   gone: it repeated the pane headers. What only it did is in the toolbar when needed: "2 hidden" (a menu to bring back
   terminals no window shows) and "Mac busy" (overload; opens Activity, with each instance's CPU and RAM).
+- Code panel: a read-only files explorer on top, above everything about git, instead of "All files" folded at the bottom.
+- Activity always opens on "This project"; it used to remember "All projects".
 - Activity's timeline: the instances' names are beside the bars instead of over them.
 - The toolbar keeps every button in view with Icon and Text too (right-click the toolbar).
 - The toolbar's New Terminal (+, ⌘T) and side panel buttons are separate, icons only like the others.

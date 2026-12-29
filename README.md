@@ -62,7 +62,9 @@ edge to resize it.
 Nothing the usage bar shows (account, plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk)
 is repeated in the main window: the window is for the work, the bar for the figures.
 
-**Code**: everything about the project's code in one list.
+**Code**: the project's files on top, git below; drag the line between them.
+- **Files**: a read-only explorer of the project's structure, folders first, with git status per file and a filter.
+  Maestro never changes files from here; double-click opens one in its usual app. Click "Files" to fold it.
 - Header: branch (switch to another local branch from the menu), ahead/behind, fetch (all remotes, prune) / pull
   (ff-only) / push (the first push sets the upstream on `origin`); changed files, +/−, branches, files.
 - **Changes** with +/− per file, which instance edited each file (from the transcripts), a fading dot on files
@@ -71,11 +73,10 @@ is repeated in the main window: the window is for the work, the bar for the figu
   right-click: open, reveal, copy path.
 - **Changing now**: every change in the folder in the last 10 minutes (FSEvents), including files git ignores.
 - **Commits**: the last 150; click one to see its files with +/−, then a file for its diff.
-- **All files** (folded by default): the tree with git status per file, a filter, double-click to open.
 - Sections fold and unfold from their header. The project can be a subfolder of a repository: the panel then lists
   only that folder's changes. Refreshes when files change and every 15 s.
 
-**Activity**: everything about the work in one scrolling panel ("This project" or "All projects").
+**Activity**: everything about the work in one scrolling panel ("This project", or "All projects" until you close the panel).
 - Shared files: files two instances changed within 10 minutes (right-click to go to an instance).
 - Running instances: status (and how long each has been waiting for you), tokens, context %, CPU, RAM; click to go.
 - Weekly forecast: projected % at the reset at your current pace, or when you'd reach 100%, and the pace per hour

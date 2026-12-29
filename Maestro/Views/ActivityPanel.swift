@@ -9,7 +9,8 @@ import SwiftUI
 struct ActivityPanel: View {
     let project: ProjectContext
     @Environment(AppModel.self) private var model
-    @AppStorage("activityScopeAll") private var allProjects = false
+    /// Not remembered: the panel always opens on this project.
+    @State private var allProjects = false
 
     private var projectPath: String { project.root }
     private var work: WorkToday { project.git.work }
@@ -50,6 +51,7 @@ struct ActivityPanel: View {
         // The git numbers of "Lines changed today" are loaded by the project's git refresh while a panel shows them.
         .onAppear { project.git.showsWork(true) }
         .onDisappear { project.git.showsWork(false) }
+        .onChange(of: projectPath) { allProjects = false }
     }
 
     private var scopeBar: some View {
