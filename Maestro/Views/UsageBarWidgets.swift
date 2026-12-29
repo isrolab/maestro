@@ -52,10 +52,10 @@ struct UsageBarPace: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.18))
+                Capsule().fill(.primary.opacity(0.18))
                 if used > 0 { Capsule().fill(tint).frame(width: max(4, g.size.width * min(1, used))) }
                 if showMarker {
-                    Rectangle().fill(.white.opacity(0.9))
+                    Rectangle().fill(.primary.opacity(0.9))
                         .frame(width: 1.5, height: g.size.height + 4)
                         .offset(x: g.size.width * min(1, marker) - 0.75)
                 }
@@ -120,7 +120,7 @@ struct UsageBarRing: View {
         let tint = UsageLevel(fraction: fraction).color(normal: .green)
         VStack(spacing: 1) {
             ZStack {
-                Circle().stroke(.white.opacity(0.18), lineWidth: 3.5)
+                Circle().stroke(.primary.opacity(0.18), lineWidth: 3.5)
                 Circle().trim(from: 0, to: min(1, max(0.01, fraction)))
                     .stroke(tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
@@ -128,7 +128,7 @@ struct UsageBarRing: View {
                     .font(.system(size: size * 0.3, weight: .semibold).monospacedDigit())
             }
             .frame(width: size, height: size)
-            Text(label).font(.system(size: 9)).foregroundStyle(.white.opacity(0.75))
+            Text(label).font(.system(size: 9)).foregroundStyle(.primary.opacity(0.75))
         }
         .fixedSize()
         .accessibilityElement(children: .ignore)

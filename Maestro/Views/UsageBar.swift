@@ -1,8 +1,8 @@
 import SwiftUI
 import AppKit
 
-/// The usage bar, docked across the top of Maestro's windows (`docked`), or floating above every app, on every Space and
-/// over full-screen apps, when none of them is visible (horizontal, or vertical: UsageBarSlim.swift):
+/// The usage bar floating above every app, on every Space and over full-screen apps, while no Maestro window is visible
+/// (horizontal, or vertical: UsageBarSlim.swift). Maestro's windows have it in their toolbar (UsageBarCompact.swift):
 /// plan usage (5-hour session and week, pace, live reset countdowns, share per day), Claude worked / waited,
 /// token totals, the top models and projects of the last 7 days, CPU / RAM / disk, and which computers the figures cover; one or two rows.
 /// The figures the rest of the main window doesn't repeat. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
@@ -22,34 +22,24 @@ struct UsageBarView: View {
     @AppStorage("usageBarShowSystem") private var showSystem = true
     @AppStorage("usageBarShowComputers") private var showComputers = true
     @AppStorage("usageBarTwoRows") private var twoRows = false
-    /// The floating bar as a narrow column (Settings › General); the docked one is always horizontal.
+    /// The floating bar as a narrow column (Settings › General).
     @AppStorage("usageBarVertical") private var vertical = false
     @AppStorage("usageBarTwoColumns") private var twoColumns = false
 
-    /// Fixed across the top of a Maestro window instead of floating.
-    var docked = false
-    @AppStorage("usageBarRowsChosen") private var rowsChosen = false
+    /// The whole bar in a popover of the toolbar's compact one, instead of floating.
+    var expanded = false
 
     var body: some View {
         // Totals refresh every 30 s (and whenever new transcript lines are read);
         // the countdowns tick every second on their own.
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
-            if docked { dockedRows(now: ctx.date) }
+            if expanded { rows(two: true, now: ctx.date) }
             else if vertical { columns(two: twoColumns, now: ctx.date) }
             else { rows(two: twoRows, now: ctx.date) }
         }
-        .modifier(UsageBarFrame(docked: docked, opacity: opacity))
+        .modifier(UsageBarFrame(expanded: expanded, opacity: opacity))
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
-    }
-
-    /// One row if the window is wide enough (unless you picked two), else two, else two that scroll sideways.
-    private func dockedRows(now: Date) -> some View {
-        ViewThatFits(in: .horizontal) {
-            if !(twoRows && rowsChosen) { rows(two: false, now: now) }
-            rows(two: true, now: now)
-            ScrollView(.horizontal, showsIndicators: false) { rows(two: true, now: now) }
-        }
     }
 
     private func rows(two: Bool, now: Date) -> some View {
@@ -139,43 +129,20 @@ struct UsageBarView: View {
     }
 }
 
-/// Floating: a half-transparent rounded strip the size of its content. Docked: the window's full width, opaque, with
-/// the same right-click menu. It stays while Maestro is in the background: you read it there when the window is on
-/// another screen, and taking it out would resize every terminal.
+/// Floating: a half-transparent rounded strip the size of its content. In the popover: the popover's own shape.
 private struct UsageBarFrame: ViewModifier {
-    let docked: Bool
+    let expanded: Bool
     let opacity: Double
 
     func body(content: Content) -> some View {
-        if docked {
-            content
-                .frame(maxWidth: .infinity)
-                .fixedSize(horizontal: false, vertical: true)
-                .background(Color(white: 0.09))
-                .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
-                .overlay(UsageBarMouse())
+        if expanded {
+            content.fixedSize().background(Color(white: 0.09))
         } else {
             content
                 .fixedSize()
                 .shadow(color: .black.opacity(0.6), radius: 1, y: 0.5)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(opacity)))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.12)))
-        }
-    }
-}
-
-/// Lays the docked bar over the top of the window's split view, under the toolbar; the columns pad themselves by its
-/// `height`. (Stacking it above the split view needs a window without `.fullSizeContentView`: see CLAUDE.md.)
-struct DockedUsageBar: ViewModifier {
-    let shown: Bool
-    @Binding var height: CGFloat
-
-    func body(content: Content) -> some View {
-        content.overlay(alignment: .top) {
-            if shown {
-                UsageBarView(docked: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            }
         }
     }
 }
@@ -429,7 +396,7 @@ private struct UsageBarWeek: View {
 
 // MARK: Account
 
-private struct UsageBarAccount: View {
+struct UsageBarAccount: View {
     let now: Date
     @Environment(AppModel.self) private var model
 
@@ -462,14 +429,14 @@ private struct UsageBarAccount: View {
                 .foregroundStyle(expiresSoon ? Color.orange : Color.white.opacity(0.7))
         }
         .fixedSize()
-        .help(accountHelp(i))
+        .help(Self.help(i, account: model.account))
     }
 
-    private func accountHelp(_ i: ClaudeAccount.Info) -> String {
+    static func help(_ i: ClaudeAccount.Info, account: ClaudeAccount) -> String {
         guard i.loggedIn else { return "Claude Code is signed out on this Mac. Right-click › Account to sign in from Settings." }
-        var lines = ["The Claude account Claude Code uses on this Mac: \(model.account.planLabel)"
+        var lines = ["The Claude account Claude Code uses on this Mac: \(account.planLabel)"
                      + (i.planTier.isEmpty ? "" : " (\(i.planTier))") + ", \(i.email)."]
-        if let p = model.account.listPrice { lines.append("List price: \(p) (claude.com/pricing, not your bill).") }
+        if let p = account.listPrice { lines.append("List price: \(p) (claude.com/pricing, not your bill).") }
         if !i.organization.isEmpty { lines.append("Organization: \(i.organization)" + (i.role.isEmpty ? "" : ", \(i.role)") + ".") }
         if let d = i.loginExpiresAt {
             lines.append("Login valid until \(d.formatted(date: .long, time: .shortened)); after that Claude Code asks you to sign in again.")

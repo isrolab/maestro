@@ -23,7 +23,7 @@ final class UsageBarController {
     }
 
     /// Floating only when you can't see Maestro: while any of its windows shows on a screen, focused or not, the
-    /// docked bar has the figures.
+    /// toolbar has the figures (UsageBarCompact).
     nonisolated static func shouldFloat(enabled: Bool, windowVisible: Bool) -> Bool { enabled && !windowVisible }
 
     /// Shows or hides the floating bar. Called when a window is covered or uncovered, and by the app's 0.5 s tick for
@@ -52,7 +52,7 @@ final class UsageBarController {
         // First shown by the next tick: the window is up by then, so the floating bar doesn't flash at launch.
     }
 
-    /// Both bars: the docked one follows the same default.
+    /// Both bars: the toolbar's one follows the same default.
     func toggle() {
         Self.enabled.toggle()
         update()
@@ -182,24 +182,27 @@ final class UsageBarPanel: NSPanel {
     }
 }
 
-/// The docked bar's mouse: a drag moves the window and a right-click opens the menu, as on the floating bar. Hovering
+/// The toolbar bar's mouse: a drag moves the window and a right-click opens the menu, as on the floating bar. Hovering
 /// still reaches the figures below (their tooltips).
 struct UsageBarMouse: NSViewRepresentable {
+    var hasMenu = true
+
     final class Catcher: NSView {
+        var hasMenu = true
         override func hitTest(_ point: NSPoint) -> NSView? {
             switch NSApp.currentEvent?.type {
             case .leftMouseDown, .rightMouseDown: super.hitTest(point)
             default: nil
             }
         }
-        override func menu(for event: NSEvent) -> NSMenu? { UsageBarMenu.shared.make(docked: true) }
+        override func menu(for event: NSEvent) -> NSMenu? { hasMenu ? UsageBarMenu.shared.make(docked: true) : nil }
         override func mouseDown(with event: NSEvent) {
-            if event.modifierFlags.contains(.control) { NSMenu.popUpContextMenu(UsageBarMenu.shared.make(docked: true), with: event, for: self) }
+            if event.modifierFlags.contains(.control), let menu = menu(for: event) { NSMenu.popUpContextMenu(menu, with: event, for: self) }
             else { window?.performDrag(with: event) }
         }
     }
     func makeNSView(context: Context) -> Catcher { Catcher() }
-    func updateNSView(_ view: Catcher, context: Context) {}
+    func updateNSView(_ view: Catcher, context: Context) { view.hasMenu = hasMenu }
 }
 
 /// The right-click menu. Reads and writes the same defaults as the view's @AppStorage, so it updates live.
@@ -214,6 +217,7 @@ final class UsageBarMenu: NSObject {
         ("Computers", "usageBarShowComputers"),
     ]
 
+    /// `docked`: for the bar in a window's toolbar.
     func make(docked: Bool) -> NSMenu {
         let d = UserDefaults.standard
         let vertical = !docked && d.bool(forKey: "usageBarVertical")
@@ -228,25 +232,10 @@ final class UsageBarMenu: NSObject {
             if s.key == "usageBarShowDays" { item.isEnabled = d.object(forKey: "usageBarShowWeek") as? Bool ?? true }
             menu.addItem(item)
         }
-        menu.addItem(.separator())
-        let rows = NSMenuItem(title: vertical ? "Two Columns" : "Two Rows", action: #selector(toggle(_:)), keyEquivalent: "")
-        rows.target = self
-        let rowsKey = vertical ? "usageBarTwoColumns" : "usageBarTwoRows"
-        rows.representedObject = rowsKey
-        rows.state = d.bool(forKey: rowsKey) ? .on : .off
-        menu.addItem(rows)
-        let current = d.object(forKey: "usageBarOpacity") as? Double ?? 0.5
-        let opacity = NSMenuItem(title: "Background Opacity", action: nil, keyEquivalent: "")
-        let sub = NSMenu()
-        for (title, value) in [("30%", 0.3), ("50%", 0.5), ("70%", 0.7), ("90%", 0.9)] {
-            let item = NSMenuItem(title: title, action: #selector(setOpacity(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = value
-            item.state = abs(current - value) < 0.01 ? .on : .off
-            sub.addItem(item)
+        if !docked {
+            menu.addItem(.separator())
+            addFloatingOptions(to: menu, vertical: vertical)
         }
-        opacity.submenu = sub
-        menu.addItem(opacity)
         menu.addItem(.separator())
         let account = NSMenuItem(title: "Account", action: nil, keyEquivalent: "")
         let accountMenu = NSMenu()
@@ -268,13 +257,38 @@ final class UsageBarMenu: NSObject {
         accountMenu.addItem(details)
         account.submenu = accountMenu
         menu.addItem(account)
-        let open = NSMenuItem(title: "Open Maestro", action: #selector(openApp), keyEquivalent: "")
-        open.target = self
-        menu.addItem(open)
+        if !docked {
+            let open = NSMenuItem(title: "Open Maestro", action: #selector(openApp), keyEquivalent: "")
+            open.target = self
+            menu.addItem(open)
+        }
         let hide = NSMenuItem(title: "Hide Usage Bar (⌥⌘U)", action: #selector(hideBar), keyEquivalent: "")
         hide.target = self
         menu.addItem(hide)
         return menu
+    }
+
+    /// Rows or columns and opacity: the toolbar's bar has neither.
+    private func addFloatingOptions(to menu: NSMenu, vertical: Bool) {
+        let d = UserDefaults.standard
+        let rows = NSMenuItem(title: vertical ? "Two Columns" : "Two Rows", action: #selector(toggle(_:)), keyEquivalent: "")
+        rows.target = self
+        let rowsKey = vertical ? "usageBarTwoColumns" : "usageBarTwoRows"
+        rows.representedObject = rowsKey
+        rows.state = d.bool(forKey: rowsKey) ? .on : .off
+        menu.addItem(rows)
+        let current = d.object(forKey: "usageBarOpacity") as? Double ?? 0.5
+        let opacity = NSMenuItem(title: "Background Opacity", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        for (title, value) in [("30%", 0.3), ("50%", 0.5), ("70%", 0.7), ("90%", 0.9)] {
+            let item = NSMenuItem(title: title, action: #selector(setOpacity(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = value
+            item.state = abs(current - value) < 0.01 ? .on : .off
+            sub.addItem(item)
+        }
+        opacity.submenu = sub
+        menu.addItem(opacity)
     }
 
     @objc private func toggle(_ item: NSMenuItem) {

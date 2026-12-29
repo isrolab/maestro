@@ -102,7 +102,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 
 - Usage bar: `Views/UsageBarWindow.swift` (controller, panel, right-click menu), `Views/UsageBar.swift` (the view),
   `Views/UsageBarWidgets.swift` (pace bar, metric, share list, ring, `SessionEstimate`), `Views/UsageBarSlim.swift` (the
-  vertical bar's sections), `System/WindowCover.swift` (is a window of ours visible?). The fit timer and the defaults observer run
+  vertical bar's sections), `Views/UsageBarCompact.swift` (the toolbar's), `System/WindowCover.swift` (is a window of ours visible?). The fit timer and the defaults observer run
   only while the bar shows. An `NSPanel` (level `.statusBar`, all Spaces, full-screen auxiliary,
   never key). Sizing, learned the hard way (2026-12-22):
   - `sizingOptions = .preferredContentSize` makes SwiftUI and AppKit resize each other until the stack overflows.
@@ -117,19 +117,22 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `intrinsicContentSize` every second and on every defaults change, then `fit` sets the frame (top-left kept). Its right-click menu is AppKit
   (`UsageBarMenu`, opened from `UsageBarPanel.sendEvent`): SwiftUI `.contextMenu` never opens in a panel that
   can't become key. Menu and view share the `usageBar*` defaults.
-  Docked or floating (the user's rule, 2026-12-29): `UsageBarView(docked: true)` is always at the top of
+  In the toolbar or floating (the user's rule, 2026-12-29): `UsageBarCompact` is in the toolbar of every
   `WorkspaceWindow`; the floating panel shows only when no Maestro window is visible on any screen, whatever has the
   focus (`shouldFloat`; `update()` on occlusion changes and each tick). `WindowCover` decides from the window
   server's list of positions: `NSWindow.occlusionState` alone stays `.visible` behind WhatsApp covering it all.
-  `DockedUsageBar` overlays it on the NavigationSplitView and each column pads its
-  top by the bar's height. Don't stack it above the split view: NSSplitView then shades its own top 52 pt (over the
-  pane headers), and removing `.fullSizeContentView` to avoid that shipped with a report that windows couldn't be
-  moved (2026-12-29, exact mechanism not found). `safeAreaInset` and a titlebar accessory both hid content.
+  Toolbar form (`Views/UsageBarCompact.swift`, one bar since the user found the toolbar plus a second row wasteful): a
+  toolbar item gets the width it asks for and the buttons go into the » menu when that is too much; `.principal`
+  and the window title each take ~100 pt more. So the item is `.navigation`, the project's name is in the folder button
+  (`NoToolbarTitle`), and `UsageBarToolbarItem.freeWidth` computes the exact width: **changing the toolbar's buttons
+  means changing its numbers**. The item stays, empty, when the bar is hidden: it keeps the buttons on the right.
+  `ViewThatFits` picks roomy, compact, then fewer sections (`leastImportantFirst`) with "+N". A `Label` in a toolbar shows
+  only its icon. Leave `.fullSizeContentView` alone: removing it shipped with a report that windows couldn't be moved.
   Layouts can be tried in a throwaway test: NSHostingController with `sceneBridgingOptions`, a window with alpha 0,
   `cacheDisplay`.
   Vertical floating bar (`usageBarVertical`, Settings › General): `Views/UsageBarSlim.swift`, design B of three shown to
   the user (2026-12-29, a wide column wasted space): 92 pt of content, main figure of each section, details in
-  tooltips, no Computers. A new section needs a slim form there too. The docked bar is always horizontal.
+  tooltips, no Computers. A new section needs a slim form there and one in UsageBarCompact.
   `place` keeps one autosaved frame per orientation (the autosave name is cleared before moving, or the move overwrites the other's). `usageBarTwoColumns` mirrors `usageBarTwoRows`.
   `fit` switches to two rows when one row is wider than the screen, unless the user picked a layout
   (`usageBarRowsChosen`), and keeps the bar on screen; a vertical bar on the right half keeps its right edge.
@@ -142,7 +145,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   whatever sections are ticked, then "Claude works again" for 2 minutes; both send a notification. Account-wide, so
   it is in the bar only, not the main window (only the failed instance's own status is there).
 - No forecast in the bar (the user finds it useless there); it is in the Activity panel.
-- **The main window, outside its docked usage bar, never repeats what the bar shows** (the user's rule, 2026-12-25): no account line, plan
+- **The main window, outside its toolbar's usage bar, never repeats what the bar shows** (the user's rule, 2026-12-25): no account line, plan
   bars or countdowns, token totals, top models / projects, or Mac CPU / RAM / disk in the sidebar or panels. The window is
   for the work (instances, code, activity, charts the bar has no room for), the bar for the figures. Settings ›
   Account still shows the account next to Sign Out / Switch Account.
@@ -255,6 +258,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   app covering Maestro was missed that way.
 
 ## Not yet verified with real use
+The usage bar in the toolbar (dragging the window by it, its right-click menu, tooltips, "+N"): rendered in hidden windows
+900 to 1,920 pt wide with a replica of the buttons (`NSToolbar.visibleItems`, hit tests), macOS 27 only.
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
 The horizontal ⇄ vertical round trip keeping both places, the slim bar's tooltips, the floating bar after minimising or
 ⌘H, Close Project's dialog and relaunch, instances resumed into the launch window.
@@ -281,7 +286,7 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   user's Maestro first (the script refuses otherwise) and relaunch it afterwards. Transcript records must be compact
   JSON: the scanner matches `"type":"assistant"` byte for byte.
 - Snapshot mode draws the sidebar with `.inset` (the `.sidebar` style's vibrancy can't be captured).
-- The guide's screenshots predate 2026-12-29 (old + button, "Start N" buttons, no docked bar, old project list, no vertical bar, Settings
+- The guide's screenshots predate 2026-12-29 (old + button, "Start N" buttons, no usage bar in the toolbar, old project list, no vertical bar, Settings
   without "Usage bar"): retake them with the demo when the user agrees to quit Maestro.
 - Guide: `docs/guide/guide.html` + `img/`; `docs/guide/render.sh` inlines the images (headless Chrome printed before
   file images loaded) and prints `docs/Maestro-User-Guide.pdf` with a throwaway Chrome profile (`CHROME=` overrides

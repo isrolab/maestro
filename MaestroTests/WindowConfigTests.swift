@@ -39,6 +39,30 @@ struct UsageBarPlacementTests {
     }
 }
 
+struct UsageBarCompactTests {
+    @Test func aNarrowWindowKeepsWhatMattersMost() {
+        let all: [UsageBarSection] = [.outage, .account, .week, .top, .system, .computers]
+        #expect(UsageBarCompact.keep(6, of: all) == all)
+        #expect(UsageBarCompact.keep(5, of: all) == [.outage, .account, .week, .top, .system])
+        #expect(UsageBarCompact.keep(2, of: all) == [.outage, .week])
+        #expect(UsageBarCompact.keep(1, of: all) == [.outage])
+        #expect(UsageBarCompact.keep(0, of: all) == [])
+        #expect(UsageBarCompact.keep(1, of: [.session, .week, .tokens]) == [.week])
+    }
+
+    @MainActor @Test func theBarLeavesRoomForTheButtons() {
+        func free(_ x: CGFloat, _ width: CGFloat, _ title: String = "shop", waiting: Bool = false, role: WindowRole = .terminals) -> CGFloat {
+            UsageBarToolbarItem.freeWidth(detail: CGRect(x: x, y: 0, width: width, height: 500), title: title, role: role, waiting: waiting)
+        }
+        #expect(free(250, 400) == 0)
+        #expect(free(250, 1600) > 1000)
+        #expect(free(250, 1600, waiting: true) == free(250, 1600) - 120)
+        #expect(free(250, 1600, "a-much-longer-name") < free(250, 1600))
+        #expect(free(0, 1600) < free(250, 1600))                       // no sidebar: the window's buttons are in the way
+        #expect(free(250, 1600, role: .dashboard) > free(250, 1600))
+    }
+}
+
 struct WindowCoverTests {
     let left = CGRect(x: 0, y: 0, width: 1920, height: 1080), right = CGRect(x: 1920, y: 0, width: 1920, height: 1080)
     let maestro = CGRect(x: 1920, y: 30, width: 1920, height: 1050)

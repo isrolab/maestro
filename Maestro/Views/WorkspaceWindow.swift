@@ -7,30 +7,27 @@ struct WorkspaceWindow: View {
     @Environment(\.openSettings) private var openSettings
 
     @AppStorage("usageBarVisible") private var showUsageBar = true
-    @State private var barHeight: CGFloat = 68
-    private var barInset: CGFloat { showUsageBar ? barHeight : 0 }
+    @State private var detailFrame: CGRect = .zero
 
     private var config: WindowConfig { model.config(windowID) }
 
     var body: some View {
         NavigationSplitView {
             SidebarView(windowID: windowID)
-                .padding(.top, barInset)
                 .navigationSplitViewColumnWidth(min: 210, ideal: 250, max: 360)
         } detail: {
             detail
-                .padding(.top, barInset)
                 .inspector(isPresented: Binding(
                     get: { config.role == .terminals && config.showInspector && config.projectPath != nil },
                     set: { v in if config.projectPath != nil { model.update(windowID) { $0.showInspector = v } } })) {
                     InspectorView(windowID: windowID)
-                        .padding(.top, barInset)
                         .inspectorColumnWidth(min: 300, ideal: 440, max: 900)
                 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { detailFrame = $0 }
         }
-        .modifier(DockedUsageBar(shown: showUsageBar, height: $barHeight))
         .navigationTitle(model.windowTitle(windowID))
         .toolbar { toolbar }
+        .modifier(NoToolbarTitle())
         .focusedSceneValue(\.maestroWindow, windowID)
         .task {
             if LaunchOptions.takeOpenSettings() {
@@ -86,9 +83,14 @@ struct WorkspaceWindow: View {
                 }
             } label: {
                 Label(config.projectPath.map { ($0 as NSString).lastPathComponent } ?? "Project", systemImage: "folder")
+                    .labelStyle(.titleAndIcon)
+                    .fontWeight(.semibold)
             }
             .help("Project folder for this window: new instances start there and the panels follow it. Click to switch, open another or close it")
         }
+        let usageWidth = UsageBarToolbarItem.freeWidth(detail: detailFrame, title: model.windowTitle(windowID), role: config.role,
+                                                       waiting: model.instances.contains(where: \.needsAttention))
+        UsageBarToolbarItem(width: usageWidth, shown: showUsageBar)
         ToolbarItemGroup(placement: .primaryAction) {
             let waiting = model.instances.filter(\.needsAttention).count
             if waiting > 0 {

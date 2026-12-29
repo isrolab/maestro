@@ -1,0 +1,379 @@
+import SwiftUI
+
+/// The usage bar inside the toolbar of Maestro's windows: every section in two short lines, between the project's name
+/// and the buttons. Details are in the tooltips. Sections that don't fit go behind a "+2" button, which shows
+/// the whole bar. A wide window gets the `roomy` form: each day's %, the pace, the next models and projects.
+struct UsageBarCompact: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("usageBarShowAccount") private var showAccount = true
+    @AppStorage("usageBarShowSession") private var showSession = true
+    @AppStorage("usageBarShowWeek") private var showWeek = true
+    @AppStorage("usageBarShowTokens") private var showTokens = true
+    @AppStorage("usageBarShowTop") private var showTop = true
+    @AppStorage("usageBarShowActivity") private var showActivity = true
+    @AppStorage("usageBarShowSystem") private var showSystem = true
+    @AppStorage("usageBarShowComputers") private var showComputers = true
+
+    var body: some View {
+        let all = sections
+        TimelineView(.periodic(from: .now, by: 30)) { ctx in
+            ViewThatFits(in: .horizontal) {
+                row(all, hidden: 0, now: ctx.date, roomy: true)
+                ForEach(Array(stride(from: all.count, through: 1, by: -1)), id: \.self) { n in
+                    row(Self.keep(n, of: all), hidden: all.count - n, now: ctx.date)
+                }
+                row(Self.keep(1, of: all), hidden: max(0, all.count - 1), now: ctx.date, days: false)
+                row([], hidden: all.count, now: ctx.date)
+            }
+        }
+    }
+
+    private func row(_ shown: [UsageBarSection], hidden: Int, now: Date, roomy: Bool = false, days: Bool = true) -> some View {
+        HStack(spacing: 10) {
+            HStack(spacing: roomy ? 14 : 10) {
+                ForEach(Array(shown.enumerated()), id: \.element) { i, section in
+                    if i > 0 { Rectangle().fill(.primary.opacity(0.15)).frame(width: 1, height: 28) }
+                    UsageBarCompactSection(section: section, now: now, roomy: roomy, roomForDays: days)
+                }
+                if shown.isEmpty && hidden == 0 { Text("Right-click to choose what to show").font(.caption).foregroundStyle(.secondary) }
+            }
+            .overlay(UsageBarMouse())
+            if hidden > 0 { UsageBarMore(count: hidden) }
+        }
+        .fixedSize()
+    }
+
+    private var sections: [UsageBarSection] {
+        var v: [UsageBarSection] = []
+        if model.outage != nil { v.append(.outage) }
+        else if model.outageRecovered != nil { v.append(.recovered) }
+        if showAccount, model.account.info != nil { v.append(.account) }
+        if showSession { v.append(.session) }
+        if showWeek { v.append(.week) }
+        if showActivity { v.append(.activity) }
+        if showTokens { v.append(.tokens) }
+        if showTop { v.append(.top) }
+        if showSystem { v.append(.system) }
+        if showComputers { v.append(.computers) }
+        return v
+    }
+
+    /// The first to go when the window is narrow come first.
+    nonisolated static let leastImportantFirst: [UsageBarSection] =
+        [.computers, .activity, .tokens, .top, .account, .system, .session, .week, .recovered, .outage]
+
+    /// The `n` sections that matter most, in the bar's order.
+    nonisolated static func keep(_ n: Int, of all: [UsageBarSection]) -> [UsageBarSection] {
+        let dropped = Set(leastImportantFirst.filter(all.contains).prefix(max(0, all.count - n)))
+        return all.filter { !dropped.contains($0) }
+    }
+}
+
+/// "+2": the sections the window has no room for.
+private struct UsageBarMore: View {
+    let count: Int
+    @Environment(AppModel.self) private var model
+    @State private var open = false
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Text("+\(count)").font(.system(size: 11, weight: .semibold))
+                .padding(.horizontal, 6).padding(.vertical, 3)
+                .background(.primary.opacity(0.1), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("\(count) more section\(count == 1 ? "" : "s"): no room in this window. Click to see the whole bar")
+        .accessibilityLabel("Show the whole usage bar")
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            UsageBarView(expanded: true).environment(model)
+        }
+    }
+}
+
+private struct UsageBarCompactSection: View {
+    let section: UsageBarSection
+    let now: Date
+    let roomy: Bool
+    let roomForDays: Bool
+    @Environment(AppModel.self) private var model
+    @AppStorage("usageBarShowDays") private var showDays = true
+
+    var body: some View {
+        let _ = model.usage.version
+        switch section {
+        case .outage:
+            if let o = model.outage {
+                state("exclamationmark.octagon.fill", .red, "Claude stopped", o.headline)
+                    .help((o.message.isEmpty ? o.headline : o.message)
+                          + "\nSince \(o.since.formatted(date: .omitted, time: .shortened)). Goes away at the next reply that works.")
+            }
+        case .recovered:
+            if let r = model.outageRecovered {
+                state("checkmark.circle.fill", .green, "Claude works again", "stopped \(Fmt.duration(r.at.timeIntervalSince(r.since)))")
+            }
+        case .account: if let i = model.account.info { account(i) }
+        case .session: session
+        case .week: week
+        case .activity: activity
+        case .tokens: tokens
+        case .top: top
+        case .system: UsageBarCompactSystem()
+        case .computers: computers
+        }
+    }
+
+    // MARK: Pieces
+
+    private func small(_ s: String) -> some View {
+        Text(s).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+    }
+
+    private func figure(_ s: String) -> some View {
+        Text(s).font(.system(size: 13, weight: .semibold).monospacedDigit()).lineLimit(1)
+    }
+
+    private func pair(_ name: String, _ value: String, alert: Bool = false) -> some View {
+        GridRow {
+            Text(name).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).gridColumnAlignment(.leading)
+            Text(value).font(.system(size: 11, weight: .semibold).monospacedDigit())
+                .foregroundStyle(alert ? Color.red : Color.primary).lineLimit(1).gridColumnAlignment(.trailing)
+        }
+    }
+
+    private func pairs(@ViewBuilder _ rows: () -> some View) -> some View {
+        Grid(horizontalSpacing: 6, verticalSpacing: 2, content: rows)
+    }
+
+    private func state(_ icon: String, _ tint: Color, _ title: String, _ detail: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 17)).foregroundStyle(tint)
+            VStack(alignment: .leading, spacing: 1) { Text(title).font(.system(size: 12, weight: .semibold)); small(detail) }
+        }
+        .padding(.horizontal, 7).padding(.vertical, 3)
+        .background(tint.opacity(0.25), in: RoundedRectangle(cornerRadius: 7))
+    }
+
+    // MARK: Plan
+
+    private func account(_ i: ClaudeAccount.Info) -> some View {
+        let expires = i.loginExpiresAt.flatMap { $0.timeIntervalSince(now) < 3 * 86400 ? $0 : nil }
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(i.loggedIn ? model.account.planLabel.uppercased() : "SIGNED OUT")
+                .font(.system(size: 9, weight: .heavy)).foregroundStyle(.white)
+                .padding(.horizontal, 5).padding(.vertical, 1.5)
+                .background(Capsule().fill(i.loggedIn ? Color.purple : Color.orange))
+            if i.loggedIn, let expires {
+                Text("login → " + expires.formatted(.dateTime.day().month(.abbreviated))).font(.system(size: 10)).foregroundStyle(.orange)
+            } else if i.loggedIn {
+                Text(i.name.isEmpty ? i.email : i.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+            }
+        }
+        .help(UsageBarAccount.help(i, account: model.account))
+    }
+
+    /// "This week 9%" over its bar, and the countdown over the reset time.
+    private func limit(_ title: String, value: String, used: Double, marker: Double, tint: Color, showMarker: Bool, note: String,
+                       end: Date, estimated: Bool) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    small(title)
+                    if roomy { small("· " + note) }
+                    Spacer(minLength: 0)
+                    figure(value)
+                }
+                UsageBarPace(used: used, marker: marker, tint: tint, showMarker: showMarker, title: title).frame(height: 5)
+            }
+            .frame(width: roomy ? 160 : 104)
+            VStack(alignment: .leading, spacing: 1) {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    figure((estimated ? "≈" : "") + Fmt.hoursCountdown(end.timeIntervalSince(ctx.date)))
+                }
+                small((estimated ? "ends " : "resets ") + end.formatted(estimated ? .dateTime.hour().minute()
+                                                                       : .dateTime.weekday(.abbreviated).hour().minute()))
+            }
+        }
+    }
+
+    @ViewBuilder private var session: some View {
+        if let s = model.plan.session, !s.hasReset {
+            limit("Session", value: "\(Int(s.usedPercent.rounded()))%", used: s.usedPercent / 100, marker: s.elapsedFraction,
+                  tint: .usageTint(s.usedPercent), showMarker: true, note: s.pace, end: s.resetsAt, estimated: false)
+                .help("5-hour session: \(Int(s.usedPercent.rounded()))% used, \(s.pace), \(Int(s.elapsedFraction * 100))% of the 5 hours gone (tick).")
+        } else if let e = SessionEstimate(model.usage, now: now) {
+            let gone = min(1, max(0, now.timeIntervalSince(e.start) / (5 * 3600)))
+            limit("Session", value: Fmt.tokens(e.tokens), used: gone, marker: gone, tint: .teal, showMarker: false, note: "\(Int(gone * 100))% gone", end: e.end, estimated: true)
+                .help("Your plan reports no 5-hour limit: this is the current 5-hour window, estimated from your activity. "
+                      + "Value: tokens used in it (\(e.calls) calls). Bar: time gone.")
+        } else {
+            VStack(alignment: .leading, spacing: 1) { small("Session"); figure("—") }
+                .help("No Claude Code activity in the last 5 hours: a new session starts with your next message.")
+        }
+    }
+
+    @ViewBuilder private var week: some View {
+        if let w = model.plan.week, !w.hasReset {
+            HStack(spacing: 10) {
+                limit("Week", value: "\(Int(w.usedPercent.rounded()))%", used: w.usedPercent / 100, marker: w.elapsedFraction,
+                      tint: .usageTint(w.usedPercent), showMarker: true, note: w.pace, end: w.resetsAt, estimated: false)
+                    .help("\(Int(w.usedPercent.rounded()))% of your weekly limit used, \(w.pace): \(Int(w.elapsedFraction * 100))% of the week gone (tick). "
+                          + "Resets \(w.resetsAt.formatted(date: .complete, time: .shortened)).")
+                if showDays && roomForDays, let f = model.plan.weekForecast(usage: model.usage, now: now) { days(f, week: w) }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 1) { small("Week"); figure("—") }.help("Shows after a Claude Code reply")
+        }
+    }
+
+    private func days(_ f: WeekForecast, week: LimitWindow) -> some View {
+        let cal = Calendar.current
+        let known = Dictionary(f.days.map { (cal.startOfDay(for: $0.day), $0) }, uniquingKeysWith: { a, _ in a })
+        let maxP = max(5, f.days.compactMap(\.percent).max() ?? 0)
+        let today = cal.startOfDay(for: now)
+        let width: CGFloat = roomy ? 24 : 13, height: CGFloat = roomy ? 15 : 21
+        return HStack(alignment: .bottom, spacing: roomy ? 3 : 2) {
+            ForEach(week.calendarDays, id: \.self) { d in
+                let share = known[d], p = share?.percent ?? 0, isToday = d == today
+                VStack(spacing: 1) {
+                    if roomy {
+                        Text(share?.percent == nil ? " " : "\(share!.estimated ? "≈" : "")\(Int(p.rounded()))%")
+                            .font(.system(size: 8.5).monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                    }
+                    ZStack(alignment: .bottom) {
+                        RoundedRectangle(cornerRadius: 2).fill(.primary.opacity(0.1)).frame(width: width, height: height)
+                        if share != nil {
+                            RoundedRectangle(cornerRadius: 2).fill(Color.accentColor.opacity(isToday ? 1 : 0.55))
+                                .frame(width: width, height: max(2, height * p / maxP))
+                        }
+                    }
+                    .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(isToday ? Color.primary.opacity(0.9) : .clear, lineWidth: 1))
+                    Text(d.formatted(.dateTime.weekday(.abbreviated)).prefix(2))
+                        .font(.system(size: 8.5, weight: isToday ? .bold : .regular))
+                        .foregroundStyle(isToday ? .primary : .secondary).fixedSize()
+                }
+                .frame(width: width)
+                .help(d.formatted(.dateTime.weekday(.wide).day().month())
+                      + (share == nil ? "" : ": \(share!.estimated ? "≈" : "")\(Int(p.rounded()))% of the week"))
+            }
+        }
+    }
+
+    // MARK: Work, tokens, machine
+
+    private var activity: some View {
+        let st = model.usage.stats(project: nil)
+        return pairs { pair("Worked", Fmt.duration(st.workedToday)); pair("Waited", Fmt.duration(st.waitedToday)) }
+            .help("Every Claude Code session today: time spent on turns, and time waiting for your next prompt.")
+    }
+
+    private var tokens: some View {
+        let st = model.usage.stats(project: nil)
+        return HStack(spacing: 10) {
+            pairs { pair("Today", Fmt.tokens(st.today.tokens)); pair("5 h", Fmt.tokens(st.last5h.tokens)) }
+            pairs { pair("7 days", Fmt.tokens(st.last7d.tokens)); pair("30 days", Fmt.tokens(st.last30d.tokens)) }
+            if st.errorsToday.count > 0 { pairs { pair("Errors", "\(st.errorsToday.count)", alert: true); pair("Sessions", "\(st.sessions.count)") } }
+        }
+        .help("Tokens on this Mac. Output today \(Fmt.tokens(st.today.output)), \(Fmt.percent(st.today.cacheHitRate)) of the input from the cache. "
+              + "\(st.sessions.count) sessions; last 7 days: \(st.compactions7d) compactions, \(st.errors7d) API errors.")
+    }
+
+    private var top: some View {
+        let shares = model.usage.topShares(since: now.addingTimeInterval(-7 * 86400))
+        let next = roomy ? 3 : 1     // how many of each
+        return Grid(horizontalSpacing: 10, verticalSpacing: 2) {
+            ranking(shares.models, next, of: shares.total)
+            ranking(shares.projects, next, of: shares.total)
+            if shares.models.isEmpty && shares.projects.isEmpty { pair("No tokens yet", "") }
+        }
+        .help(UsageBarTop.help(shares))
+    }
+
+    /// "Opus 5.5 50%  Opus 5.6 49%": the first ones, in columns.
+    @ViewBuilder private func ranking(_ items: [NamedValue], _ count: Int, of total: Int) -> some View {
+        if !items.isEmpty {
+            GridRow {
+                ForEach(items.prefix(count)) { item in
+                    HStack(spacing: 5) {
+                        Text(item.name.count > 16 ? item.name.prefix(15) + "…" : item.name).foregroundStyle(.secondary)
+                        Text(usageShare(item.value, of: total)).fontWeight(.semibold).monospacedDigit()
+                    }
+                    .font(.system(size: 11)).lineLimit(1).gridColumnAlignment(.leading)
+                }
+            }
+        }
+    }
+
+    private var computers: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {       // not a Label: a toolbar shows only its icon
+                Image(systemName: "desktopcomputer").foregroundStyle(.green)
+                Text(DashboardExport.computerName).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+            }
+            small("plan %: all computers")
+        }
+        .help("Tokens, sessions and projects come from the Claude Code transcripts on this Mac only. "
+              + "Plan usage (%) comes from your Claude account, so it includes every computer and claude.ai.")
+    }
+}
+
+/// On its own: `model.system` changes every 3 s and shouldn't redraw the other sections.
+private struct UsageBarCompactSystem: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let sys = model.system
+        HStack(spacing: 7) {
+            ring(sys.cpuFraction, "CPU", help: "\(sys.cores) cores, load \(String(format: "%.1f", sys.load1))")
+            ring(sys.memoryFraction, "RAM", help: "\(Fmt.bytes(sys.usedMemory)) used of \(Fmt.bytes(sys.physicalMemory))")
+            if sys.diskTotal > 0 {
+                ring(sys.diskFraction, "Disk", help: "\(Fmt.diskBytes(sys.diskFree)) available of \(Fmt.diskBytes(sys.diskTotal))")
+            }
+        }
+    }
+
+    private func ring(_ fraction: Double, _ label: String, help: String) -> some View {
+        UsageBarRing(fraction: fraction, label: label, size: 27).help("\(label): \(help)")
+    }
+}
+
+/// The compact bar's place in the toolbar: whatever is free between the folder button and the others. Always there, empty
+/// when the bar is hidden: it keeps the buttons at the window's right edge. Dragging it moves the window.
+struct UsageBarToolbarItem: ToolbarContent {
+    let width: CGFloat
+    let shown: Bool
+
+    /// The toolbar gives an item the width it asks for, and moves the buttons into its » menu when that is too much:
+    /// so the bar asks for what the rest leaves. `detail`: the split view's detail column (side panel included), in the
+    /// window. Tested: every button stays visible.
+    static func freeWidth(detail: CGRect, title: String, role: WindowRole, waiting: Bool) -> CGFloat {
+        let titleWidth = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
+        let leading: CGFloat = (detail.minX < 100 ? 150 : 0) + 72 + titleWidth     // window and sidebar buttons, folder, title
+        let buttons: CGFloat = (role == .terminals ? 414 : 106) + (waiting ? 120 : 0)
+        return max(0, (detail.width - leading - buttons - 8).rounded(.down))
+    }
+
+    var body: some ToolbarContent {
+        if #available(macOS 26, *) {
+            item.sharedBackgroundVisibility(.hidden)      // no glass capsule around it
+        } else {
+            item
+        }
+    }
+
+    private var item: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Group { if shown && width > 60 { UsageBarCompact() } else { Color.clear } }
+                .frame(width: max(width, 1), height: 44)
+                .background(UsageBarMouse(hasMenu: shown))
+        }
+    }
+}
+
+/// The project's name is in the folder button: the title next to it would say it twice and take the bar's room.
+/// The window keeps its title for the Window menu and Mission Control.
+struct NoToolbarTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) { content.toolbar(removing: .title) } else { content }
+    }
+}

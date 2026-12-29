@@ -99,9 +99,11 @@ is repeated in the main window: the window is for the work, the bar for the figu
   lines for the ones that ran in Maestro (right-click: resume in a new instance, copy the session ID).
 
 **Usage bar (always in sight)**
-- While a Maestro window is visible on any screen, focused or not, the bar is fixed across the top of it (one row or
-  two, depending on the width; drag it to move the window). When none is visible (covered, minimised, hidden, on
-  another Space or closed), it floats: a half-transparent bar above every app, on every Space and over full-screen apps.
+- While a Maestro window is visible on any screen, focused or not, the figures are in its toolbar, between the project
+  button and the other buttons: one line of two-line sections, with the details in the tooltips. A wide window shows
+  more (each day's %, the pace, the next models and projects); in a narrow one, what doesn't fit is behind "+N"
+  (click it for the whole bar). When no window is visible (covered, minimised, hidden, on another Space or closed), the
+  bar floats: half-transparent, above every app, on every Space and over full-screen apps.
 - The floating bar is horizontal or vertical (Settings › General › Usage bar). Vertical is a slim strip, 112 pt wide,
   with each section's main figure; the rest is in its tooltips, and the computer's name is left out. Each shape
   remembers where you drag it.
@@ -129,10 +131,10 @@ is repeated in the main window: the window is for the work, the bar for the figu
     from this Mac's transcripts.
 - Projects are grouped by the folder you started Claude in: work in `acme-shop/web/services/api` counts for acme-shop.
   Only this Mac's transcripts are read, so projects you work on on another Mac don't appear.
-- Window ▸ Show or Hide Usage Bar (⌥⌘U). On by default, for both the fixed and the floating bar; the floating
+- Window ▸ Show or Hide Usage Bar (⌥⌘U). On by default, for both the toolbar's and the floating bar; the floating
   one stays when every Maestro window is closed (Maestro itself must be running) and never takes focus. Right-click
-  (or Control-click): choose sections (the session and the week separately), one or two rows (columns when vertical),
-  background opacity, hide. A floating bar too wide (or too tall) for the screen switches to two rows (or columns)
+  (or Control-click): choose sections (the session and the week separately), hide, and for the floating bar one or two
+  rows (columns when vertical) and background opacity. A floating bar too wide (or too tall) for the screen switches to two rows (or columns)
   until you pick a layout yourself.
 
 **Settings (⌘,)**: three tabs.
