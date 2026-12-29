@@ -159,7 +159,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `ActivityCharts.swift`) on the left in `SlidingPanels` (`WindowConfig.showActivity`, nil = hidden; `configsAtLaunch` clears it: closed at every launch, the user's request), `CodePanel` on the right
   (`showInspector`): on top the read-only files explorer (its own pane, `codeShowExplorer`; the user's
   request), then git: header, Changes with editor tags / live dots / ⚠, commit box, Changing now,
-  Commits; sections fold with `Section(isExpanded:)`, state in `code*` defaults. Activity's scope is `@State`: always opens on All projects, the first tab. A new `WindowConfig` field must be
+  Commits; sections fold with `Section(isExpanded:)`, state in `code*` defaults. Activity's scope is `@State`: always opens on All projects, the first tab. Running
+  instances come first, above everything (the user's request, 2026-12-29). A new `WindowConfig` field must be
   optional, or saved `windowConfigs` and layouts don't decode. `--panel` opens only the one it names and accepts old names.
   `SlidingPanels` is plain SwiftUI: NavigationSplitView's sidebar pushes the toolbar aside, and `.inspector`'s split view
   draws an `NSTitlebarBackgroundView` (52 pt, blurred) at its own top, which covered the terminals' headers once the

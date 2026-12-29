@@ -1,9 +1,9 @@
 import Charts
 import SwiftUI
 
-/// Everything about the work in one scrolling panel: shared-file warnings, charts of tokens per day and per hour, when
-/// you work, turn length, tool calls, API errors, running instances (who works, who waits for you, tokens, context, CPU,
-/// RAM), the weekly forecast, today's timeline, lines changed, permission prompts and sessions (the user's order).
+/// Everything about the work in one scrolling panel: running instances (who works, who waits for you, tokens, context,
+/// CPU, RAM), shared-file warnings, charts of tokens per day and per hour, when you work, turn length, tool calls, API
+/// errors, the weekly forecast, today's timeline, lines changed, permission prompts and sessions (the user's order).
 /// Figures the usage bar already shows (plan usage, token totals, top models and projects, CPU / RAM, account) are
 /// not repeated here.
 struct ActivityPanel: View {
@@ -22,6 +22,7 @@ struct ActivityPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     scopeBar
+                    InstancesTable(instances: model.instances.filter { inScope($0.cwd) })
                     conflictsSection
                     DailyTokensChart(stats: st)
                     HourlyTokensChart(stats: st)
@@ -30,7 +31,6 @@ struct ActivityPanel: View {
                     BarList(title: "Tool calls, last 7 days", items: Array(st.tools7d.prefix(10)), format: { "\(Int($0))" },
                             footer: "\(st.editedFiles7d) files edited in the last 7 days")
                     ErrorsList(stats: st)
-                    InstancesTable(instances: model.instances.filter { inScope($0.cwd) })
                     if let w = model.plan.week, !w.hasReset {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Weekly forecast").font(.panelHeading)

@@ -37,7 +37,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - An empty window offers 1, 2, 4 or 6 terminals; each button draws the layout you will get (e.g. 2 × 2).
 - Grid (auto or 1–6 columns, draggable dividers) or tabs; double-click a pane header to zoom it.
 - Each pane shows its status, how long it has been waiting for you, the session title, lines added/removed, tokens, and a context gauge (orange from 75%, red from 90%, ⟲ = times compacted).
-- **Shared files**: when two instances change the same file within 10 minutes (they share the folder), both panes show "⚠ shared file", the file is marked in the Code panel and listed at the top of the Activity panel, and you get a notification.
+- **Shared files**: when two instances change the same file within 10 minutes (they share the folder), both panes show "⚠ shared file", the file is marked in the Code panel and listed near the top of the Activity panel, and you get a notification.
 - **Session summary**: when a session ends (closed, /clear, exit) you get a notification with its duration, tokens, files, commits and lines; the Activity panel's Sessions list shows it (files, commits, lines).
 - When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there). ⌘J goes to the next instance waiting for you. ⌘1…⌘9 focus panes.
 - **✕** in a pane's title bar closes that instance. It asks first when there is something to lose (a conversation, work
@@ -77,6 +77,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
   only that folder's changes. Refreshes when files change and every 15 s.
 
 **Activity**: everything about the work in one scrolling panel ("All projects", or "This project" until you close the panel).
+- Running instances: status (and how long each has been waiting for you), tokens, context %, CPU, RAM; click to go.
 - Shared files: files two instances changed within 10 minutes (right-click to go to an instance).
 - Tokens per day over 30 days by model family (hover for details or switch to a table), tokens per hour today, and
   a heat map of when you work (weekday × hour, 4 weeks) with the hours where you hit a plan limit. Tokens come from
@@ -84,7 +85,6 @@ is repeated in the main window: the window is for the work, the bar for the figu
 - Turn length (your message → Claude's final answer), from the transcripts, so it covers all your sessions:
   today's average, median and longest; in "All projects", a 7-day table per project (turns, average, longest).
 - Tool calls by type and files edited (7 days); today's API errors, one by one.
-- Running instances: status (and how long each has been waiting for you), tokens, context %, CPU, RAM; click to go.
 - Weekly forecast: projected % at the reset at your current pace, or when you'd reach 100%, and the pace per hour
   and per day. Readings are kept in `plan-history.json` (within a week usage only goes up, so a lower figure from
   an idle session is ignored).

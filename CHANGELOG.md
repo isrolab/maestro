@@ -58,8 +58,8 @@
 - One text scale for the panels and terminals: smaller, lighter text in the Activity and Code panels and in the
   terminals' title bars. Terminals start at 10 pt instead of 13 (⌘+ / ⌘−, or Settings › General; a size you chose stays).
 - Activity is closed at each launch, and always opens on "All projects" (now the first tab).
-- Activity: the charts come first; running instances, forecast, timeline and lines changed are now just above permission
-  prompts. In the timeline, the names are beside the bars instead of over them, and waiting for you is blue.
+- Activity: running instances come first, then the charts; forecast, timeline and lines changed are now just above
+  permission prompts. In the timeline, the names are beside the bars instead of over them, and waiting for you is blue.
 - The toolbar keeps every button in view with Icon and Text too (right-click the toolbar).
 - The toolbar's New Terminal (+, ⌘T) and Code panel buttons are separate, icons only like the others.
 - Colour levels are the same everywhere: orange from 75%, red from 90% (the CPU/RAM/disk rings and the context
