@@ -56,7 +56,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 
 **Two panels: Activity on the left, Code on the right**
 
-The toolbar's first and last buttons show or hide them (⌃⌘S for Activity); each window remembers its own. Drag a panel's
+The toolbar's first and last buttons show or hide them (⌃⌘S for Activity); Activity is closed at each launch, Code stays as you left it, per window. Drag a panel's
 edge to resize it.
 
 Nothing the usage bar shows (account, plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk)
@@ -76,7 +76,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
 - Sections fold and unfold from their header. The project can be a subfolder of a repository: the panel then lists
   only that folder's changes. Refreshes when files change and every 15 s.
 
-**Activity**: everything about the work in one scrolling panel ("This project", or "All projects" until you close the panel).
+**Activity**: everything about the work in one scrolling panel ("All projects", or "This project" until you close the panel).
 - Shared files: files two instances changed within 10 minutes (right-click to go to an instance).
 - Tokens per day over 30 days by model family (hover for details or switch to a table), tokens per hour today, and
   a heat map of when you work (weekday × hour, 4 weeks) with the hours where you hit a plan limit. Tokens come from

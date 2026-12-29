@@ -101,7 +101,10 @@ final class AppModel {
 
     nonisolated static func configsAtLaunch(_ saved: [UUID: WindowConfig], resuming: Set<UUID>) -> [UUID: WindowConfig] {
         var configs = saved
-        for (id, c) in saved where c.role == .terminals && !resuming.contains(id) { configs[id]?.projectPath = nil }
+        for (id, c) in saved {
+            configs[id]?.showActivity = nil      // the left panel is closed at every launch
+            if c.role == .terminals && !resuming.contains(id) { configs[id]?.projectPath = nil }
+        }
         return configs
     }
 

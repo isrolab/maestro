@@ -105,6 +105,16 @@ struct InstanceNameTests {
         #expect(at[dashboard]?.projectPath == "/r")
     }
 
+    @Test func theLeftPanelIsClosedAtLaunchAndTheRightOneAsLeft() {
+        let id = UUID()
+        var open = WindowConfig(projectPath: "/p")
+        #expect(open.showActivity == nil && open.showInspector)
+        open.showActivity = true
+        open.showInspector = false
+        let at = AppModel.configsAtLaunch([id: open], resuming: [id])
+        #expect(at[id]?.showActivity == nil && at[id]?.showInspector == false)
+    }
+
     @Test func closeProjectMessageCountsTerminals() {
         #expect(AppModel.closeProjectMessage(running: 1, working: 0, reopens: false).hasPrefix("This stops the terminal in this window. Conv"))
         #expect(AppModel.closeProjectMessage(running: 1, working: 0, reopens: true).contains("brings it back"))

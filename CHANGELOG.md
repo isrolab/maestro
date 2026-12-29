@@ -48,7 +48,7 @@
 - The project list is one centred column (Open Project…, then recent projects); the side panel hides until a project
   is open.
 - Two panels without tabs: Activity on the left, Code on the right, each with its own toolbar button (⌃⌘S for Activity)
-  and remembered per window. Both slide under the toolbar, which no longer moves. The list of instances on the left is
+  (Code is remembered per window). Both slide under the toolbar, which no longer moves. The list of instances on the left is
   gone: it repeated the pane headers. What only it did is in the toolbar when needed: "2 hidden" (a menu to bring back
   terminals no window shows) and "Mac busy" (overload; opens Activity, with each instance's CPU and RAM).
 - Code panel: a read-only files explorer on top, above everything about git, instead of "All files" folded at the bottom.
@@ -56,7 +56,7 @@
   gone, reset date, cores, GB…), instead of the short form.
 - One text scale for the whole window, the top bar's: smaller, lighter text in the Activity and Code panels and in the
   terminals' title bars. Terminals start at 10 pt instead of 13 (⌘+ / ⌘−, or Settings › General; a size you chose stays).
-- Activity always opens on "This project"; it used to remember "All projects".
+- Activity is closed at each launch, and always opens on "All projects" (now the first tab).
 - Activity: the charts come first; running instances, forecast, timeline and lines changed are now just above permission
   prompts. In the timeline, the names are beside the bars instead of over them, and waiting for you is blue.
 - The toolbar keeps every button in view with Icon and Text too (right-click the toolbar).

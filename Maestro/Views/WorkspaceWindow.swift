@@ -13,7 +13,7 @@ struct WorkspaceWindow: View {
     private var config: WindowConfig { model.config(windowID) }
     /// Both panels need a project; a dashboard shows them across the window.
     private var panelsProject: String? { config.role == .terminals ? config.projectPath : nil }
-    private var activityShown: Bool { panelsProject != nil && config.showActivity ?? true }
+    private var activityShown: Bool { panelsProject != nil && config.showActivity ?? false }
 
     var body: some View {
         LeadingPanel(shown: activityShown) {

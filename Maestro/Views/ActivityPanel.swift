@@ -9,8 +9,8 @@ import SwiftUI
 struct ActivityPanel: View {
     let project: ProjectContext
     @Environment(AppModel.self) private var model
-    /// Not remembered: the panel always opens on this project.
-    @State private var allProjects = false
+    /// Not remembered: the panel always opens on all projects.
+    @State private var allProjects = true
 
     private var projectPath: String { project.root }
     private var work: WorkToday { project.git.work }
@@ -52,17 +52,17 @@ struct ActivityPanel: View {
         // The git numbers of "Lines changed today" are loaded by the project's git refresh while a panel shows them.
         .onAppear { project.git.showsWork(true) }
         .onDisappear { project.git.showsWork(false) }
-        .onChange(of: projectPath) { allProjects = false }
+        .onChange(of: projectPath) { allProjects = true }
     }
 
     private var scopeBar: some View {
         HStack {
             Picker("", selection: $allProjects) {
-                Text("This project").tag(false)
                 Text("All projects").tag(true)
+                Text("This project").tag(false)
             }
             .pickerStyle(.segmented).controlSize(.small).labelsHidden().fixedSize()
-            .help("This project: instances, sessions and tokens in this folder and its subfolders. All projects: everything on this Mac")
+            .help("All projects: everything on this Mac. This project: instances, sessions and tokens in this folder and its subfolders")
             Spacer()
             if model.usage.isIndexing {
                 ProgressView().controlSize(.small)

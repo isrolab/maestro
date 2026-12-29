@@ -120,7 +120,7 @@ struct InstancesTable: View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle(title: "Running instances", trailing: "\(instances.count)")
             if instances.isEmpty {
-                Text("No instance in this project yet — ⌘T starts one.").font(.panelDetail).foregroundStyle(.secondary)
+                Text("No instance running here — ⌘T starts one.").font(.panelDetail).foregroundStyle(.secondary)
             } else {
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
                     GridRow {
