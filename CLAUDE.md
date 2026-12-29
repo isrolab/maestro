@@ -1,11 +1,18 @@
 # Maestro — notes for working on this repo
 
-Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs many Claude Code terminals
+Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened runtime in Release) that runs many Claude Code terminals
 (SwiftTerm) side by side with a Code panel (git + files) and an Activity panel, plus an always-on-top usage bar. User-facing docs: `README.md`; history: `CHANGELOG.md`.
 
 ## Build
 - `scripts/build.sh` → `build/Release/Maestro.app`; `--install` quits the running app, waits up to 20 s until it is
-  gone (aborts if it still runs, e.g. its quit confirmation is open) and copies it to /Applications.
+  gone (aborts if it still runs, e.g. its quit confirmation is open; the app is matched by its /Applications path, so a
+  Debug test host doesn't count), copies it to `Maestro.app.new` with ditto and swaps it in (rollback on failure).
+- CI: `.github/workflows/tests.yml` on `macos-26` (newest non-beta Xcode): test.sh, build.sh, build-ios.sh on every
+  push to main and every pull request. No `gh` on the dev Mac: read runs with
+  `curl https://api.github.com/repos/isrolab/maestro/actions/runs` (public repo).
+- Hardened runtime: Release only (`ENABLE_HARDENED_RUNTIME: YES`; Debug keeps it off because the test host loads the
+  separately signed test bundle). SwiftTerm is linked statically, so library validation has nothing to refuse.
+  `codesign -dv` shows `flags=0x10002(adhoc,runtime)`.
 - Release is universal (`ARCHS: arm64 x86_64`, built with `-destination generic/platform=macOS`; without it xcodebuild
   builds only the host arch) and has `CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO`, so no `get-task-allow`.
   Check with `lipo -archs` and `codesign -d --entitlements -`. Test the Intel slice with
@@ -19,7 +26,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 - Swift 6 language mode (`SWIFT_VERSION: "6.0"`, strict concurrency complete) and `SWIFT_TREAT_WARNINGS_AS_ERRORS: YES` on
   every target: a warning fails the build (packages are not affected).
 - Tests: `scripts/test.sh` (target `MaestroTests`, Swift Testing, `@testable import Maestro`, log in
-  `build/test.log`, derived data in `build/TestData`). The host is a Debug Maestro.app, same bundle id, so it would
+  `build/test.log`; derived data in `build/TestData`, or `~/Library/Caches/Maestro/TestData-<hash>` when the repo is
+  under ~/Documents, ~/Desktop or ~/Downloads: each ad-hoc signed test host is a new app to macOS, which asked for
+  Documents access at every run, and parallel runs flooded the user with prompts on 2026-12-29). The host is a Debug Maestro.app, same bundle id, so it would
   share the real app's settings and support folder: `MaestroMain` (MaestroApp.swift) checks
   `LaunchOptions.isRunningTests` (XCTest env vars) and then runs a bare `NSApplication` (accessory policy; with
   `.prohibited` xcodebuild waited 4 minutes for it to quit): no SwiftUI scenes, no `AppModel.start()`, no hooks,
@@ -55,10 +64,20 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   overwritten; original kept in `original-statusline.json`). It writes to the symlink's target (dotfiles) and keeps
   the file's permissions; `disable()` only removes a statusLine that is ours. Our statusline script always
   chains to the user's original command. Honour `CLAUDE_CONFIG_DIR`.
-- Processes: `Shell.run` (Maestro/System/Shell.swift) drains stdout and stderr concurrently, closes stdin and
-  stops the process after a timeout. Git uses it (30 s, 120 s for fetch/pull/push/commit, always
-  `-c core.fsmonitor=false`, `diff`/`show` with `--no-ext-diff --no-textconv`: a cloned repo's config must not run
-  programs); `ClaudeAccount` runs `claude auth …` through `$SHELL -l -i -c` (PATH from .zshrc), 20 s.
+- Processes: `Shell.run` (Maestro/System/Shell.swift) starts the child with posix_spawn in its own process group
+  (the whole group is killed on timeout; no inherited descriptors), drains stdout and stderr concurrently, closes
+  stdin. Git uses it (30 s, 120 s for fetch/pull/push/commit, `Git.timedOutCode` = -2 shows a note instead of "not a
+  repository"; always `-c core.fsmonitor=false --literal-pathspecs`, commit-file diffs `:(top,literal)`; `status`,
+  numstat and ls-files with `-z`; `diff`/`show` with `--no-ext-diff --no-textconv`: a cloned repo's config must not
+  run programs). `Git.isAvailable` checks `xcode-select -p` once: /usr/bin/git is a stub without the Command Line
+  Tools. Push without upstream: branch remote, `remote.pushDefault`, origin, first remote.
+- `LoginEnvironment` reads PATH and `CLAUDE_CONFIG_DIR` once from `$SHELL -l -i` at launch (8 s): an app opened from
+  Finder doesn't get .zshrc variables, but `claude` (started through the login shell) does. `AppPaths.claudeHome`
+  follows it; the transcript scan, account check, status line repoint and instance resume wait for it.
+  `ClaudeAccount` runs `claude auth …` directly with that PATH (login shell only if not found), 20 s.
+- Logging: `Log` (os.Logger, subsystem com.isrolab.maestro). Stored files (`StoredFile`): instances, activity, plan
+  history, layouts; one that exists but doesn't decode is renamed `<name>.bad` instead of being overwritten.
+  `writeAtomically` sets permissions on the temp file before the rename.
 - "Always allow…" rules (`PermissionRules.describe`): a prefix rule `Bash(git push:*)` only for a single plain
   command; any shell operator (`;`, `|`, `&`, `||`, backticks, `$(`, redirections), several `&&` commands or an interpreter/wrapper
   (`interpreters`: sh, env, xargs, sudo, python, node, ssh, find, npx, source, `.`, builtin, arch, open, tmux…), a
@@ -120,10 +139,13 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
 - `UsageStore.version` changes only when a scan read new lines; it keys `statsCache` (one entry per project
   for the current version and minute). Bumping it on every 5-s scan made every usage view recompute 30 days.
   `snapshot` is replaced only then too (`snapshot.lastScan` = when that data was read; `UsageStore.lastScan` = the
-  latest scan, not observed). Transcripts are read in 8 MB chunks (`TranscriptScanner.chunkSize`).
+  latest scan, not observed). Transcripts are read in 8 MB chunks (`TranscriptScanner.defaultChunkSize`; root folder and chunk size
+  are injectable for tests: `TranscriptScanner(root:chunkSize:)`, `scan(now:)`).
   The week forecast is cached the same way: `PlanUsage.weekForecast(usage:now:)` (bar, iPhone export).
 - `PlanUsage.newer` also refuses a window whose `resets_at` is more than 120 s earlier than the current one (an
   idle session still sending last week's window after the reset).
+- Lines changed / commits today: `WorkToday` (Maestro/Git), loaded by `GitModel` with its poll (at most every 15 s,
+  only while an Activity panel shows it) and shared by every panel of the project.
 - Code panel (git): the project may be a subfolder of the repo. `status -- .` and `diff --relative`, with the
   `rev-parse --show-prefix` prefix stripped, keep paths project-relative (what `-C <project>` commands, the
   file rows and Open/Reveal expect); commit file lists are repo-relative, so their diff uses `:(top)path`.
@@ -137,7 +159,13 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed) that runs ma
   Notification, PermissionRequest, Stop, StopFailure, SubagentStart, SessionEnd → appended to `$MAESTRO_EVENTS`; polled every 0.5 s.
   The hook script drops `tool_response` (sed cut at the first `,"tool_response":`, which can only be the key since
   quotes inside JSON strings are escaped; it comes after `tool_input`) and appends under a `mkdir` lock
-  (`<events>.lock`), one `printf` per line. The app reads `hook_event_name`, `session_id` (must match
+  (`<events>.lock`), one `printf` per line; after ~2 s it takes over a lock only if older than 10 s, and only removes
+  a lock it took. Script texts: `HookSetup.hookScript()`, `statusLineScript(paths:)`, `settingsJSON(paths:)`, all
+  run in tests with /bin/sh. Lines over 256 KB (a big Write) are not JSON-decoded: `HookEvent` finds the needed
+  keys by byte search. The pane command (`ClaudeInstance.startCommand`) writes a `MaestroClaudeExited` line with
+  claude's exit code, then starts the shell with `env -u MAESTRO_*`; claude missing (127) or exiting before any hook
+  shows a failure instead of "Starting". A new session id is accepted only after its SessionStart (or if known), so
+  a nested claude's hooks can't switch the instance. Decisions live in `InstanceState.apply` (pure, tested). The app reads `hook_event_name`, `session_id` (must match
   `ClaudeInstance.isValidSessionID`), `tool_name`, `tool_input`, `message`, `notification_type`, and for StopFailure `error`,
   `error_details`, `last_assistant_message`.
 - **Status line stdin** (single-line JSON): `rate_limits.five_hour/seven_day {used_percentage, resets_at}`,
@@ -214,7 +242,12 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
 ## Conventions
 - Claude decides when to commit (one commit per feature/fix, then push). Before every commit: document the change
   (README, CHANGELOG, this file, docs/guide when the UI changes) and re-check the existing docs against the code. The .xcodeproj and build/ stay out of git.
-- Charts: Swift Charts; colours from `Palette` in `ActivityCharts.swift` (working = green slot, waiting = orange, heatmap = blue).
+- Main-model pieces: `OutageMonitor`, `ConflictDetector`, `Notifier` (Maestro/App), injected clock/notify, tested.
+  `ProjectPath.contains/relative` and `ClaudeTools.edit` are the one rule for "in the project" and "edit tools".
+- Colour levels: `UsageLevel` everywhere (orange from 75%, red from 90%): plan limits, CPU/RAM/disk rings, context gauge.
+- Charts: Swift Charts; colours from `Palette` in `Views/ChartStyle.swift` (working = green slot, waiting = orange, heatmap = blue).
 - Shared with the iOS app (`Shared/`): `Fmt` (tokens, durations, countdowns, "5m ago"), `UsageLevel` (75% / 90%
   thresholds and colours of a plan limit), `readJSONObject(_:)` (file or data → `[String: Any]?`),
-  `Data.writeAtomically(to:permissions:)`, `DashboardSnapshot`. Don't duplicate them per app.
+  `Data.writeAtomically(to:permissions:)`, `DashboardSnapshot` (instances carry `statusKey` = InstanceStatus raw value;
+  iOS colours by it), `DashboardMerge` (several Macs added up, tested on the Mac), `ClaudeLinks` (claude.ai URLs).
+  Don't duplicate them per app.

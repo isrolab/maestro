@@ -18,7 +18,7 @@ struct InstanceState {
         case reply
     }
 
-    static let editTools: Set = ["Edit", "Write", "MultiEdit", "NotebookEdit"]
+    static let editTools = ClaudeTools.edit
 
     private(set) var status: InstanceStatus = .starting
     private(set) var statusSince: Date

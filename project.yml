@@ -48,6 +48,9 @@ targets:
           ONLY_ACTIVE_ARCH: NO
           # No com.apple.security.get-task-allow (debugger attach) in builds you hand out.
           CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+          # Hardened runtime: no library injection (DYLD_*) into the app, whose terminals inherit the privacy
+          # permissions you give it. Debug keeps it off: the test host loads the separately signed test bundle.
+          ENABLE_HARDENED_RUNTIME: YES
 
   # Unit tests (Swift Testing), hosted by the app: scripts/test.sh. The app starts nothing when it hosts tests
   # (MaestroMain, LaunchOptions.isRunningTests).

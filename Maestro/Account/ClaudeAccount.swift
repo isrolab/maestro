@@ -31,7 +31,6 @@ final class ClaudeAccount {
     private(set) var info: Info?
     private(set) var isLoading = false
     private(set) var error: String?
-    private(set) var checkedAt: Date?
     /// Output of the last `claude auth logout`, if it failed.
     private(set) var actionError: String?
 
@@ -83,7 +82,6 @@ final class ClaudeAccount {
             await MainActor.run {
                 guard let account = self else { return }
                 account.isLoading = false
-                account.checkedAt = Date()
                 guard let info else {
                     account.error = output.isEmpty ? "Claude Code didn't answer (is `claude` installed?)" : output
                     return

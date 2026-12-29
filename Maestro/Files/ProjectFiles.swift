@@ -55,10 +55,7 @@ final class ProjectFiles {
 
     /// The path relative to the project, or nil when it is outside it (`/a/bc` is not in `/a/b`).
     nonisolated static func relative(_ path: String, to root: String) -> String? {
-        let r = root.hasSuffix("/") && root.count > 1 ? String(root.dropLast()) : root
-        if path == r { return "" }
-        guard path.hasPrefix(r + "/") else { return nil }
-        return String(path.dropFirst(r.count + 1))
+        ProjectPath.relative(path, to: root)
     }
 
     // MARK: Tree

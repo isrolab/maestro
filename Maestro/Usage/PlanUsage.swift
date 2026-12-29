@@ -38,7 +38,6 @@ final class PlanUsage {
         }
     }
 
-    var hasData: Bool { session != nil || week != nil }
 
     /// Reads one status line payload. Returns true if it carried rate-limit data.
     @discardableResult

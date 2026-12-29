@@ -255,7 +255,7 @@ private struct ConflictList: View {
             Text("Also changed by another instance").font(.headline)
             ForEach(conflicts) { c in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(c.file.hasPrefix(instance.cwd + "/") ? String(c.file.dropFirst(instance.cwd.count + 1)) : c.file)
+                    Text(ProjectPath.relative(c.file, to: instance.cwd).flatMap { $0.isEmpty ? nil : $0 } ?? c.file)
                         .font(.callout.monospaced())
                     HStack {
                         ForEach(c.instances.filter { $0.id != instance.id }, id: \.id) { other in

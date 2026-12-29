@@ -171,7 +171,7 @@ final class LiveSessions {
     func lines(since date: Date, project: String?) -> (added: Int, removed: Int, sessions: Int) {
         var a = 0, r = 0, n = 0
         for s in byID.values where s.updatedAt >= date {
-            if let project, !(s.project == project || s.project.hasPrefix(project + "/")) { continue }
+            if let project, !ProjectPath.contains(project, s.project) { continue }
             a += s.linesAdded; r += s.linesRemoved; n += 1
         }
         return (a, r, n)

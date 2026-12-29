@@ -76,7 +76,6 @@ struct UsageStats {
     var errorsToday: [APIErrorRecord] = []
     var errors7d = 0
     var compactions7d = 0
-    var autoCompactions7d = 0
     /// Start of the current 5-hour window, estimated: the first message after a gap of 5 h or more; with no such
     /// gap, a new window starts at the first message 5 h or more after the previous window's start.
     var windowStart: Date?
@@ -116,7 +115,7 @@ struct TopShares {
 /// (sessions started in acme-shop/web/services/api count for acme-shop). nil = every project.
 func inProject(_ path: String, _ project: String?) -> Bool {
     guard let project else { return true }
-    return path == project || path.hasPrefix(project.hasSuffix("/") ? project : project + "/")
+    return ProjectPath.contains(project, path)
 }
 
 extension UsageStore {
@@ -240,7 +239,7 @@ extension UsageStore {
         for t in snap.tools where t.time >= t7d {
             if !inProject(t.project, project) { continue }
             tools[t.name, default: 0] += 1
-            if let f = t.file, ["Edit", "Write", "MultiEdit", "NotebookEdit"].contains(t.name) { edited.insert(f) }
+            if let f = t.file, ClaudeTools.edit.contains(t.name) { edited.insert(f) }
         }
         st.tools7d = tools.map { NamedValue(name: $0.key, value: Double($0.value), count: $0.value) }.sorted { $0.value > $1.value }
         st.editedFiles7d = edited.count
@@ -293,7 +292,6 @@ extension UsageStore {
         st.errorsToday = errors7d.filter { $0.time >= startToday }.reversed()
         let comp7d = snap.compactions.filter { $0.time >= t7d && inProject($0.project, project) }
         st.compactions7d = comp7d.count
-        st.autoCompactions7d = comp7d.filter(\.automatic).count
 
         st.sessions = snap.sessions.values.filter { inProject($0.project, project) }
             .sorted { $0.last > $1.last }

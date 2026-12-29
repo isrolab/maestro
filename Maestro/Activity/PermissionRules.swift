@@ -85,12 +85,6 @@ enum PermissionRules {
         URL(fileURLWithPath: project).appendingPathComponent(".claude/settings.local.json")
     }
 
-    static func isAllowed(_ rule: String, project: String) -> Bool {
-        guard let obj = readJSONObject(settingsURL(project: project)),
-              let allow = (obj["permissions"] as? [String: Any])?["allow"] as? [String] else { return false }
-        return allow.contains(rule)
-    }
-
     /// Asks, then adds the rule. Returns true if added.
     @MainActor
     static func allowWithConfirmation(_ rule: String, project: String) -> Bool {

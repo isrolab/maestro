@@ -30,6 +30,13 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- Colour levels are the same everywhere: orange from 75%, red from 90% (the CPU/RAM/disk rings and the context
+  gauge used 70% and 70/85%).
+- Hardened runtime on the Release build. GitHub runs the tests and builds on every push.
+- Inside: the main model split (outage, conflicts, notifications), instance decisions as a tested value type,
+  injectable folders for the transcript reader, hook scripts and settings edits; 127 tests (were 63). `scripts/test.sh`
+  builds outside ~/Documents (macOS asked for Documents access at every run); `build.sh --install` swaps the app in
+  with rollback; VoiceOver labels on rings, gauges and icon buttons.
 - iPhone/iPad sharing is off until turned on (the file holds your name and email); a Mac already sharing keeps it.
   Turning it off removes every file the Mac wrote, under earlier Mac names too.
 - Swift 6 language mode, and any compiler warning now fails the build.
@@ -72,6 +79,18 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Git: file names with `*`, `?`, `[`, quotes, tabs or new lines show and stage correctly (`-z`, literal paths); a
+  slow `git status` keeps the last state with a note instead of "not a repository"; without the Command Line Tools
+  the Code panel says so instead of calling a stub; push without an upstream uses the branch's remote.
+- A pane whose `claude` is missing or exits at once shows why instead of staying "Starting"; a `claude` started in
+  an instance's shell after it exits can't change that instance's session or status.
+- `CLAUDE_CONFIG_DIR` and PATH set in `~/.zshrc` are now seen by Maestro opened from Finder (read once from your
+  login shell); the account check no longer runs a full interactive shell every 10 minutes.
+- "Track all sessions": turning it off can't bring back a status line you had deleted.
+- Files that can't be read (instances, activity, plan history, layouts) are renamed `.bad` instead of overwritten;
+  failed saves are logged and retried. Very large hook events no longer freeze the window.
+- The iPhone/iPad app redraws only its countdowns every second, and reads the iCloud folder without nesting file
+  coordinators; the Mac writes its file through a file coordinator, off the main thread.
 - Code panel in a repository subfolder: Commit no longer takes files staged outside the folder (it stops and lists them).
 - No second "waiting for you" notification a minute after each turn (Claude Code's idle reminder).
 - A build or `npm install` in the project no longer refreshes git several times a second.

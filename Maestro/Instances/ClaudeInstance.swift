@@ -40,7 +40,6 @@ final class ClaudeInstance: Identifiable {
     /// The last turn ended on an API error (payment, limit, servers…), or claude didn't start: its headline,
     /// until a turn works.
     var failure: String? { state.failure }
-    var terminalTitle: String = ""
     /// Every session id this instance has used (a /clear or /resume starts a new one).
     var sessionIDs: [String] { state.sessionIDs }
     var currentSessionID: String { state.currentSessionID }
@@ -215,9 +214,7 @@ private final class TerminalDelegate: LocalProcessTerminalViewDelegate {
     init(owner: ClaudeInstance) { self.owner = owner }
 
     func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
-    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
-        MainActor.assumeIsolated { owner?.terminalTitle = title }
-    }
+    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {}
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
     func processTerminated(source: TerminalView, exitCode: Int32?) {
         Task { @MainActor [weak owner] in owner?.processEnded() }

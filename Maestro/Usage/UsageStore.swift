@@ -216,7 +216,7 @@ final class UsageStore {
         var result: [String: Editor] = [:]
         for t in snapshot.tools {
             guard let f = t.file, f.hasPrefix(prefix),
-                  ["Edit", "Write", "MultiEdit", "NotebookEdit"].contains(t.name) else { continue }
+                  ClaudeTools.edit.contains(t.name) else { continue }
             let rel = String(f.dropFirst(prefix.count))
             if let existing = result[rel], existing.time > t.time { continue }
             let name = bySession[t.session] ?? snapshot.sessions[t.session]?.title.map { "“\($0)”" } ?? "session \(t.session.prefix(6))"

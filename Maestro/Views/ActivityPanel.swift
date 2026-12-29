@@ -72,7 +72,7 @@ struct ActivityPanel: View {
     }
 
     private func inScope(_ project: String) -> Bool {
-        allProjects || project == projectPath || project.hasPrefix(projectPath + "/")
+        allProjects || ProjectPath.contains(projectPath, project)
     }
 
     // MARK: Shared files
@@ -104,7 +104,7 @@ struct ActivityPanel: View {
     }
 
     private func relative(_ path: String) -> String {
-        path.hasPrefix(projectPath + "/") ? String(path.dropFirst(projectPath.count + 1)) : path
+        ProjectPath.relative(path, to: projectPath).flatMap { $0.isEmpty ? nil : $0 } ?? path
     }
 
     // MARK: Waiting

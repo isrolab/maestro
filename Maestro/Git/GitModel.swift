@@ -129,7 +129,6 @@ final class GitModel {
 
     init(root: String) { self.root = root }
 
-    var stagedCount: Int { changes.filter(\.staged).count }
     var totalAdded: Int { changes.compactMap(\.added).reduce(0, +) }
     var totalRemoved: Int { changes.compactMap(\.removed).reduce(0, +) }
 
