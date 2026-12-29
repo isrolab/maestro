@@ -17,7 +17,20 @@ final class UsageBarController {
         set { UserDefaults.standard.set(newValue, forKey: "usageBarVisible") }
     }
 
-    var isVisible: Bool { panel?.isVisible == true }
+    /// Docked in the window while Maestro has the focus, floating otherwise.
+    nonisolated static func shouldFloat(enabled: Bool, appActive: Bool, windowShowing: Bool) -> Bool {
+        enabled && !(appActive && windowShowing)
+    }
+
+    /// Shows or hides the floating bar. Called when Maestro gains or loses the focus, and by the app's 0.5 s tick for
+    /// what changes meanwhile (last window closed or minimised, another Space).
+    func update() {
+        guard started else { return }
+        let showing = AppModel.shared.nsWindows.values.contains { $0.isVisible && !$0.isMiniaturized && $0.isOnActiveSpace }
+        let float = Self.shouldFloat(enabled: Self.enabled, appActive: NSApp.isActive, windowShowing: showing)
+        if float != (panel?.isVisible == true) { float ? showPanel() : hidePanel() }
+    }
+    private var started = false
 
     func restore() {
         // "Plan Usage" used to be one switch for both the session and the week.
@@ -27,11 +40,22 @@ final class UsageBarController {
             if d.object(forKey: "usageBarShowWeek") == nil { d.set(plan, forKey: "usageBarShowWeek") }
             d.removeObject(forKey: "usageBarShowPlan")
         }
-        if Self.enabled { show() }
+        started = true
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { UsageBarController.shared.update() }
+            }
+        }
+        // First shown by the next tick: the window is up by then, so the floating bar doesn't flash at launch.
     }
-    func toggle() { isVisible ? hide() : show() }
 
-    func show() {
+    /// Both bars: the docked one follows the same default.
+    func toggle() {
+        Self.enabled.toggle()
+        update()
+    }
+
+    private func showPanel() {
         if panel == nil { panel = makePanel() }
         // Keep the panel the size of its content: measured every second (counters change width) and right
         // after any setting changes (sections, rows). Measuring from outside SwiftUI's layout avoids the
@@ -49,16 +73,14 @@ final class UsageBarController {
         }
         panel?.orderFrontRegardless()
         refit()
-        Self.enabled = true
     }
 
-    func hide() {
+    private func hidePanel() {
         panel?.orderOut(nil)
         fitTimer?.invalidate()
         fitTimer = nil
         if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
         defaultsObserver = nil
-        Self.enabled = false
     }
 
     private func makePanel() -> NSPanel {
@@ -130,6 +152,20 @@ final class UsageBarPanel: NSPanel {
             super.sendEvent(event)
         }
     }
+}
+
+/// Right-click anywhere on the docked bar opens the same menu; every other event goes through to the view below.
+struct UsageBarRightClick: NSViewRepresentable {
+    final class Catcher: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard let e = NSApp.currentEvent else { return nil }
+            let isMenuClick = e.type == .rightMouseDown || (e.type == .leftMouseDown && e.modifierFlags.contains(.control))
+            return isMenuClick ? super.hitTest(point) : nil
+        }
+        override func menu(for event: NSEvent) -> NSMenu? { UsageBarMenu.shared.make() }
+    }
+    func makeNSView(context: Context) -> Catcher { Catcher() }
+    func updateNSView(_ view: Catcher, context: Context) {}
 }
 
 /// The right-click menu. Reads and writes the same defaults as the view's @AppStorage, so it updates live.
@@ -222,5 +258,5 @@ final class UsageBarMenu: NSObject {
         NotificationCenter.default.post(name: .maestroOpenSettings, object: nil)
     }
     @objc private func openApp() { NSApp.activate() }
-    @objc private func hideBar() { UsageBarController.shared.hide() }
+    @objc private func hideBar() { if UsageBarController.enabled { UsageBarController.shared.toggle() } }
 }

@@ -4,7 +4,8 @@ import AppKit
 /// A slim, half-transparent bar that floats above every app, on every Space and over full-screen apps:
 /// plan usage (5-hour session and week, pace, live reset countdowns, share per day), Claude worked / waited,
 /// token totals, the top models and projects of the last 7 days, CPU / RAM / disk, and which computers the figures cover; one or two rows.
-/// The figures the main window doesn't repeat. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
+/// While a Maestro window has the focus it is docked across the top of the window instead (`docked`).
+/// The figures the rest of the main window doesn't repeat. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
 /// sections, rows and opacity.
 ///
 /// Each section is a view of its own that reads only the model figures it shows, so a CPU change every 3 s redraws the
@@ -22,35 +23,51 @@ struct UsageBarView: View {
     @AppStorage("usageBarShowComputers") private var showComputers = true
     @AppStorage("usageBarTwoRows") private var twoRows = false
 
+    /// Fixed across the top of a Maestro window instead of floating.
+    var docked = false
+    @AppStorage("usageBarRowsChosen") private var rowsChosen = false
+    @Environment(\.controlActiveState) private var activeState
+
     var body: some View {
         // Totals refresh every 30 s (and whenever new transcript lines are read);
         // the countdowns tick every second on their own.
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
-            let first = row1, second = row2
-            VStack(alignment: .leading, spacing: 0) {
-                if twoRows {
-                    VStack(alignment: .leading, spacing: 8) {
-                        // fixedSize on each row: a row must never be squeezed to the other row's width.
-                        if !first.isEmpty { HStack(alignment: .center, spacing: 16) { sections(first, now: ctx.date) }.fixedSize() }
-                        if !first.isEmpty && !second.isEmpty { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
-                        if !second.isEmpty { HStack(alignment: .center, spacing: 16) { sections(second, now: ctx.date) }.fixedSize() }
-                    }
-                } else {
-                    HStack(alignment: .center, spacing: 16) { sections(first + second, now: ctx.date) }.fixedSize()
-                }
-                if first.isEmpty && second.isEmpty {
-                    Text("Usage bar: right-click to choose what to show").font(.caption)
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            if docked { dockedRows(now: ctx.date) } else { rows(two: twoRows, now: ctx.date) }
         }
-        .fixedSize()
+        .modifier(UsageBarFrame(docked: docked, opacity: opacity, dimmed: activeState == .inactive))
         .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.6), radius: 1, y: 0.5)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(opacity)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.12)))
         .environment(\.colorScheme, .dark)
+    }
+
+    /// One row if the window is wide enough (unless you picked two), else two, else two that scroll sideways.
+    private func dockedRows(now: Date) -> some View {
+        ViewThatFits(in: .horizontal) {
+            if !(twoRows && rowsChosen) { rows(two: false, now: now) }
+            rows(two: true, now: now)
+            ScrollView(.horizontal, showsIndicators: false) { rows(two: true, now: now) }
+        }
+    }
+
+    private func rows(two: Bool, now: Date) -> some View {
+        let first = row1, second = row2
+        return VStack(alignment: .leading, spacing: 0) {
+            if two {
+                VStack(alignment: .leading, spacing: 8) {
+                    // fixedSize on each row: a row must never be squeezed to the other row's width.
+                    if !first.isEmpty { HStack(alignment: .center, spacing: 16) { sections(first, now: now) }.fixedSize() }
+                    if !first.isEmpty && !second.isEmpty { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
+                    if !second.isEmpty { HStack(alignment: .center, spacing: 16) { sections(second, now: now) }.fixedSize() }
+                }
+            } else {
+                HStack(alignment: .center, spacing: 16) { sections(first + second, now: now) }.fixedSize()
+            }
+            if first.isEmpty && second.isEmpty {
+                Text("Usage bar: right-click to choose what to show").font(.caption)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .fixedSize()
     }
 
     /// Plan usage and Claude's time on the first row; tokens, top lists, machine and computers on the second.
@@ -85,6 +102,33 @@ struct UsageBarView: View {
 
     private var divider: some View {
         Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 38)
+    }
+}
+
+/// Floating: a half-transparent rounded strip the size of its content. Docked: the window's full width, opaque, with
+/// the same right-click menu; dimmed (not removed) while Maestro is in the background, since taking it out would
+/// resize every terminal at each switch between apps.
+private struct UsageBarFrame: ViewModifier {
+    let docked: Bool
+    let opacity: Double
+    let dimmed: Bool
+
+    func body(content: Content) -> some View {
+        if docked {
+            content
+                .opacity(dimmed ? 0.45 : 1)
+                .frame(maxWidth: .infinity)
+                .fixedSize(horizontal: false, vertical: true)
+                .background(Color(white: 0.09))
+                .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
+                .overlay(UsageBarRightClick())
+        } else {
+            content
+                .fixedSize()
+                .shadow(color: .black.opacity(0.6), radius: 1, y: 0.5)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(opacity)))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.12)))
+        }
     }
 }
 

@@ -160,6 +160,7 @@ final class AppModel {
         }
         outageMonitor.expireRecovered()
         if tickCount % 60 == 0 { activity.save() }
+        UsageBarController.shared.update()
         let waiting = instances.filter(\.needsAttention).count
         let badge = waiting > 0 ? "\(waiting)" : nil
         if NSApp.dockTile.badgeLabel != badge { NSApp.dockTile.badgeLabel = badge }

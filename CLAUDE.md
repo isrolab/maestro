@@ -113,6 +113,13 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `intrinsicContentSize` every second and on every defaults change, then `fit` sets the frame (top-left kept). Its right-click menu is AppKit
   (`UsageBarMenu`, opened from `UsageBarPanel.sendEvent`): SwiftUI `.contextMenu` never opens in a panel that
   can't become key. Menu and view share the `usageBar*` defaults.
+  Docked or floating (the user's rule, 2026-12-29): Maestro focused with a window in sight → `UsageBarView(docked: true)`
+  at the top of `WorkspaceWindow`, no floating panel; otherwise the panel (`shouldFloat`, `update()` on app
+  activation and each tick). The docked bar stays, dimmed, when Maestro loses the focus: removing it would resize
+  every terminal at each app switch. It sits in a VStack above the NavigationSplitView, and `WindowAccessor` removes
+  `.fullSizeContentView`: with it, NSSplitView shades its own top 52 pt (over the pane headers). `safeAreaInset` and a
+  titlebar accessory both hid content. Layouts can be tried in a throwaway test: NSHostingController with
+  `sceneBridgingOptions`, a window with alpha 0, `cacheDisplay`.
   `fit` switches to two rows when one row is wider than the screen, unless the user picked a layout
   (`usageBarRowsChosen`), and keeps the bar's left edge on screen.
 - "Claude stopped" (`AppModel.outage`, `Usage/ServiceStatus.swift`): blocking API errors (rate_limit,
@@ -124,7 +131,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   whatever sections are ticked, then "Claude works again" for 2 minutes; both send a notification. Account-wide, so
   it is in the bar only, not the main window (only the failed instance's own status is there).
 - No forecast in the bar (the user finds it useless there); it is in the Activity panel.
-- **The main window never repeats what the usage bar shows** (the user's rule, 2026-12-25): no account line, plan
+- **The main window, outside its docked usage bar, never repeats what the bar shows** (the user's rule, 2026-12-25): no account line, plan
   bars or countdowns, token totals, top models / projects, or Mac CPU / RAM / disk in the sidebar or panels. The window is
   for the work (instances, code, activity, charts the bar has no room for), the bar for the figures. Settings ›
   Account still shows the account next to Sign Out / Switch Account.
