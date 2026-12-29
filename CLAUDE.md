@@ -127,7 +127,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   (`NoToolbarTitle`), and `UsageBarToolbarItem.freeWidth` computes the exact width: **changing the toolbar's buttons
   means changing its numbers** (`labelsWidth` is for Icon and Text, seen by `ToolbarLabels`). macOS 26+ joins neighbouring plain buttons in one capsule: a `ControlGroup` separates
   them (`ToolbarSpacer` didn't). The item stays, empty, when the bar is hidden: it keeps the buttons on the right.
-  `ViewThatFits` picks roomy, compact, then fewer sections (`leastImportantFirst`) with "+N". A `Label` in a toolbar shows
+  `ViewThatFits` picks full (the floating bar's own sections: the user wants all the figures there, 2026-12-29), full and
+  tight (`usageBarDense`, about 1,165 pt with the user's sections; fits a 1,875 pt window with one notice), roomy, compact,
+  then fewer sections (`leastImportantFirst`) with "+N". Shared sections use `.foreground`, never `.white` (light mode). A `Label` in a toolbar shows
   only its icon. Leave `.fullSizeContentView` alone: removing it shipped with a report that windows couldn't be moved.
   Layouts can be tried in a throwaway test: NSHostingController with `sceneBridgingOptions`, a window with alpha 0,
   `cacheDisplay`.

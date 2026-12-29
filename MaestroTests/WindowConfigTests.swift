@@ -39,6 +39,14 @@ struct UsageBarCompactTests {
         #expect(UsageBarCompact.keep(1, of: [.session, .week, .tokens]) == [.week])
     }
 
+    @MainActor @Test func theTightBarRoundsAndShrinks() {
+        #expect(Fmt.diskBytes(494_384_795_648, whole: true) == "494 GB")
+        #expect(Fmt.diskBytes(0, whole: true) == "—")
+        #expect(Fmt.diskBytes(2_000_000_000_000, whole: true) == Fmt.diskBytes(2_000_000_000_000))
+        #expect(UsageBarPace.gaugeWidth("under pace · 61% of week gone", dense: false) == 170)
+        #expect(UsageBarPace.gaugeWidth("under pace · 61% of week gone", dense: true) < 150)
+    }
+
     @MainActor @Test func theBarLeavesRoomForTheButtons() {
         func free(_ width: CGFloat, _ title: String = "shop", notices: Int = 0, role: WindowRole = .terminals) -> CGFloat {
             UsageBarToolbarItem.freeWidth(window: width, title: title, role: role, notices: notices)

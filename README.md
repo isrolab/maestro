@@ -103,9 +103,9 @@ is repeated in the main window: the window is for the work, the bar for the figu
 
 **Usage bar (always in sight)**
 - While a Maestro window is visible on any screen, focused or not, the figures are in its toolbar, between the project
-  button and the other buttons: one line of two-line sections, with the details in the tooltips. A wide window shows
-  more (each day's %, the pace, the next models and projects); in a narrow one, what doesn't fit is behind "+N"
-  (click it for the whole bar). When no window is visible (covered, minimised, hidden, on another Space or closed), the
+  button and the other buttons. When there is room they say everything the floating bar says (with the usual sections, a
+  window about as wide as a 1,920 pt screen); a narrower window gets two short lines per section, with the details in
+  the tooltips, and what still doesn't fit is behind "+N" (click it for the whole bar). When no window is visible (covered, minimised, hidden, on another Space or closed), the
   bar floats: half-transparent, above every app, on every Space and over full-screen apps.
 - The floating bar is horizontal or vertical (Settings › General › Usage bar). Vertical is a slim strip, 112 pt wide,
   with each section's main figure; the rest is in its tooltips, and the computer's name is left out. Each shape

@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// The usage bar inside the toolbar of Maestro's windows: every section in two short lines, between the project's name
-/// and the buttons. Details are in the tooltips. Sections that don't fit go behind a "+2" button, which shows
-/// the whole bar. A wide window gets the `roomy` form: each day's %, the pace, the next models and projects.
+/// The usage bar inside the toolbar of Maestro's windows: between the project's name and the buttons. When there
+/// is room it is the floating bar's own sections, with everything they say, then the same a little tighter (`usageBarDense`).
+/// A narrower window gets two short lines per section, details in the tooltips: first the `roomy` form (each day's %, the
+/// pace, the next models and projects), then the compact one. Sections that still don't fit go behind a "+2" button,
+/// which shows the whole bar.
 struct UsageBarCompact: View {
     @Environment(AppModel.self) private var model
     @AppStorage("usageBarShowAccount") private var showAccount = true
@@ -18,6 +20,10 @@ struct UsageBarCompact: View {
         let all = sections
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
             ViewThatFits(in: .horizontal) {
+                if !all.isEmpty {
+                    full(all, dense: false, now: ctx.date)
+                    full(all, dense: true, now: ctx.date)
+                }
                 row(all, hidden: 0, now: ctx.date, roomy: true)
                 ForEach(Array(stride(from: all.count, through: 1, by: -1)), id: \.self) { n in
                     row(Self.keep(n, of: all), hidden: all.count - n, now: ctx.date)
@@ -26,6 +32,20 @@ struct UsageBarCompact: View {
                 row([], hidden: all.count, now: ctx.date)
             }
         }
+    }
+
+    /// The floating bar's sections, whole.
+    private func full(_ shown: [UsageBarSection], dense: Bool, now: Date) -> some View {
+        HStack(spacing: dense ? 8 : 16) {
+            ForEach(Array(shown.enumerated()), id: \.element) { i, section in
+                if i > 0 { Rectangle().fill(.primary.opacity(0.15)).frame(width: 1, height: 34) }
+                section.view(now: now)
+            }
+        }
+        .environment(\.usageBarDense, dense)
+        .foregroundStyle(.primary)
+        .overlay(UsageBarMouse())
+        .fixedSize()
     }
 
     private func row(_ shown: [UsageBarSection], hidden: Int, now: Date, roomy: Bool = false, days: Bool = true) -> some View {

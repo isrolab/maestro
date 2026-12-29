@@ -41,8 +41,11 @@ enum Fmt {
     }
 
     /// Disk sizes in decimal units, as Finder shows them ("994 GB", "1 TB").
-    static func diskBytes(_ b: UInt64) -> String {
-        b == 0 ? "—" : ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .file)
+    /// `whole`: "494 GB" instead of "494.38 GB", where room is short.
+    static func diskBytes(_ b: UInt64, whole: Bool = false) -> String {
+        let gb = (Double(b) / 1e9).rounded()
+        if whole, gb >= 1, gb < 1000 { return "\(Int(gb)) GB" }
+        return b == 0 ? "—" : ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .file)
     }
 
     static func since(_ d: Date, now: Date = Date()) -> String {

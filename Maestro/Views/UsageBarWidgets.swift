@@ -49,6 +49,12 @@ struct UsageBarPace: View {
     /// What it measures, for VoiceOver ("This week").
     var title = "Usage"
 
+    /// A gauge's width: 170, or just what its note needs when the bar is tight.
+    static func gaugeWidth(_ note: String, dense: Bool) -> CGFloat {
+        guard dense else { return 170 }
+        return max(120, (note as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 9)]).width.rounded(.up) + 1)
+    }
+
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
@@ -68,6 +74,12 @@ struct UsageBarPace: View {
     }
 }
 
+/// The small lines under the figures: caption2, or a thinner 9 pt when the bar is tight.
+struct UsageBarDetailFont: ViewModifier {
+    @Environment(\.usageBarDense) private var dense
+    func body(content: Content) -> some View { content.font(dense ? .system(size: 9) : .caption2) }
+}
+
 struct UsageBarMetric: View {
     var title: String
     var value: String
@@ -76,10 +88,10 @@ struct UsageBarMetric: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption).foregroundStyle(.white.opacity(0.75))
+            Text(title).font(.caption).foregroundStyle(.foreground.opacity(0.75))
             Text(value).font(.system(size: 15, weight: .semibold).monospacedDigit())
-                .foregroundStyle(alert ? Color.red : Color.white)
-            Text(detail).font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(alert ? AnyShapeStyle(.red) : AnyShapeStyle(.foreground))
+            Text(detail).font(.caption2.monospacedDigit()).foregroundStyle(.foreground.opacity(0.7))
         }
         .fixedSize()
     }
@@ -93,17 +105,17 @@ struct UsageBarShareList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption).foregroundStyle(.white.opacity(0.75))
+            Text(title).font(.caption).foregroundStyle(.foreground.opacity(0.75))
             if let first = items.first {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(first.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(usageShare(first.value, of: total)).font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
+                    Text(usageShare(first.value, of: total)).font(.caption.monospacedDigit()).foregroundStyle(.foreground.opacity(0.7))
                 }
                 Text(items.dropFirst().prefix(2).map { "\($0.name) \(usageShare($0.value, of: total))" }.joined(separator: " · "))
-                    .font(.caption2).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                    .modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7)).lineLimit(1)
             } else {
                 Text("—").font(.system(size: 13, weight: .semibold))
-                Text("no tokens yet").font(.caption2).foregroundStyle(.white.opacity(0.7))
+                Text("no tokens yet").modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7))
             }
         }
         .fixedSize()
@@ -115,6 +127,7 @@ struct UsageBarRing: View {
     var fraction: Double
     var label: String
     var size: CGFloat = 32
+    @Environment(\.usageBarDense) private var dense
 
     var body: some View {
         let tint = UsageLevel(fraction: fraction).color(normal: .green)
@@ -128,7 +141,7 @@ struct UsageBarRing: View {
                     .font(.system(size: size * 0.3, weight: .semibold).monospacedDigit())
             }
             .frame(width: size, height: size)
-            Text(label).font(.system(size: 9)).foregroundStyle(.primary.opacity(0.75))
+            Text(label).font(.system(size: dense ? 8.5 : 9)).foregroundStyle(.primary.opacity(0.75))
         }
         .fixedSize()
         .accessibilityElement(children: .ignore)
