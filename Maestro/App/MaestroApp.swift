@@ -128,7 +128,7 @@ struct MaestroCommands: Commands {
             Button("New Dashboard Window") {
                 let id = UUID()
                 model.windowConfigs[id] = WindowConfig(role: .dashboard,
-                                                       projectPath: window.flatMap { model.config($0).projectPath } ?? model.recentProjects.first,
+                                                       projectPath: window.flatMap { model.config($0).projectPath },
                                                        showInspector: false)
                 model.update(id) { _ in }
                 openWindow(value: id)

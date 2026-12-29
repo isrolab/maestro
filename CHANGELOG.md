@@ -32,6 +32,10 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- Maestro and new windows open on the project list instead of loading your last project. Terminals that resume still
+  come back with their project, now in the window that opens instead of under "Not in a window".
+- The project list is one centred column (Open Project…, then recent projects); the side panel hides until a project
+  is open.
 - The toolbar's + is now a labelled "New Terminal" button (⌘T): with one terminal open, nothing said how to add another.
 - Colour levels are the same everywhere: orange from 75%, red from 90% (the CPU/RAM/disk rings and the context
   gauge used 70% and 70/85%).

@@ -43,6 +43,16 @@ struct InstanceNameTests {
         #expect(try JSONDecoder().decode(WindowConfig.self, from: data).projectPath == nil)
     }
 
+    @Test func onlyWindowsWithTerminalsToResumeKeepTheirProjectAtLaunch() {
+        let idle = UUID(), resuming = UUID(), dashboard = UUID()
+        let at = AppModel.configsAtLaunch([idle: WindowConfig(layout: .tabs, projectPath: "/p"),
+                                           resuming: WindowConfig(projectPath: "/q"),
+                                           dashboard: WindowConfig(role: .dashboard, projectPath: "/r")], resuming: [resuming])
+        #expect(at[idle]?.projectPath == nil && at[idle]?.layout == .tabs)
+        #expect(at[resuming]?.projectPath == "/q")
+        #expect(at[dashboard]?.projectPath == "/r")
+    }
+
     @Test func closeProjectMessageCountsTerminals() {
         #expect(AppModel.closeProjectMessage(running: 1, working: 0).hasPrefix("This stops the terminal in this window. Conv"))
         let several = AppModel.closeProjectMessage(running: 3, working: 2)

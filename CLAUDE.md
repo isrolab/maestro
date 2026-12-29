@@ -156,8 +156,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 - `AppModel.project(_:)` caches a `ProjectContext` per folder (git poll every 15 s + FSEvents);
   `releaseUnusedProjects()` stops the ones no open window shows, on project change and window close.
 - `AppModel.closeProject(in:)`: closes the instances the window shows (none for a dashboard) and sets `projectPath` to nil.
-  A saved config with a nil project means "closed": `migrateWindow` must not replace it with the first render's
-  default (the most recent project), or the project would reopen at launch.
+- Never load a project nobody chose (the user's rule, 2026-12-29): a new window has none (`ProjectChooser`), and
+  `configsAtLaunch` drops the saved project of terminal windows with nothing to resume. Instances resumed at launch
+  whose window macOS didn't reopen go to an open window without a project (`windowForResuming`).
 - `scripts/build.sh` writes the full log to `build/xcodebuild.log` and fails on a failed build (it used to pipe
   through grep, which hid the failure and installed the old app).
 

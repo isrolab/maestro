@@ -13,17 +13,19 @@ struct TerminalArea: View {
             } description: {
                 Text("Each instance is a full `claude` terminal in \(((config.projectPath ?? "") as NSString).lastPathComponent), like your Terminal windows.")
             } actions: {
-                HStack {
-                    ForEach([1, 2, 4, 6], id: \.self) { n in
-                        Button("Start \(n)") { for _ in 0..<n { model.newInstance(in: windowID) } }
-                            .help("Start \(n) Claude instance\(n == 1 ? "" : "s") in this project")
+                VStack(spacing: 12) {
+                    HStack {
+                        ForEach([1, 2, 4, 6], id: \.self) { n in
+                            Button("Start \(n)") { for _ in 0..<n { model.newInstance(in: windowID) } }
+                                .help("Start \(n) Claude instance\(n == 1 ? "" : "s") in this project")
+                        }
                     }
-                }
-                if !model.unplacedInstances.isEmpty {
-                    Button("Bring \(model.unplacedInstances.count) running instance(s) here") {
-                        for i in model.unplacedInstances { model.move(i, to: windowID) }
+                    if !model.unplacedInstances.isEmpty {
+                        Button("Bring \(model.unplacedInstances.count) running instance(s) here") {
+                            for i in model.unplacedInstances { model.move(i, to: windowID) }
+                        }
+                        .help("Instances whose window is closed or shows the dashboard: show them in this window")
                     }
-                    .help("Instances whose window is closed or shows the dashboard: show them in this window")
                 }
             }
         } else if config.zoomed, let sel = list.first(where: { $0.id == config.selectedInstanceID }) {

@@ -72,7 +72,7 @@ final class LayoutStore {
     func spreadOverScreens(model: AppModel, openWindow: (UUID) -> Void) {
         let screens = NSScreen.screens.sorted { $0.frame.minX < $1.frame.minX }
         var windows = model.openWindows.sorted { (model.nsWindows[$0]?.frame.minX ?? 0) < (model.nsWindows[$1]?.frame.minX ?? 0) }
-        let project = windows.first.flatMap { model.config($0).projectPath } ?? model.recentProjects.first
+        let project = windows.first.flatMap { model.config($0).projectPath }
         for (i, screen) in screens.enumerated() {
             let id: UUID
             if i < windows.count {

@@ -15,8 +15,8 @@ struct WorkspaceWindow: View {
         } detail: {
             detail
                 .inspector(isPresented: Binding(
-                    get: { config.role == .terminals && config.showInspector },
-                    set: { v in model.update(windowID) { $0.showInspector = v } })) {
+                    get: { config.role == .terminals && config.showInspector && config.projectPath != nil },
+                    set: { v in if config.projectPath != nil { model.update(windowID) { $0.showInspector = v } } })) {
                     InspectorView(windowID: windowID)
                         .inspectorColumnWidth(min: 300, ideal: 440, max: 900)
                 }
@@ -58,20 +58,10 @@ struct WorkspaceWindow: View {
             case .dashboard: WithProject(path: path) { DashboardView(project: $0) }
             }
         } else {
-            ContentUnavailableView {
-                Label("Choose a project folder", systemImage: "folder.badge.plus")
-            } description: {
-                Text("Claude instances start in this folder, and the Code and Activity panels follow it.")
-            } actions: {
-                Button("Open Project…") { model.chooseProject(for: windowID) }
-                    .buttonStyle(.borderedProminent)
-                    .help("Choose the folder Claude works in (⌘O)")
-                ForEach(model.recentProjects.prefix(5), id: \.self) { p in
-                    Button((p as NSString).abbreviatingWithTildeInPath) { model.setProject(p, for: windowID) }
-                        .buttonStyle(.link)
-                        .help("Open this recent project")
-                }
-            }
+            ProjectChooser(recent: Array(model.recentProjects.prefix(5)), running: model.unplacedInstances.count,
+                           choose: { model.chooseProject(for: windowID) },
+                           open: { model.setProject($0, for: windowID) },
+                           bringRunning: { for i in model.unplacedInstances { model.move(i, to: windowID) } })
         }
     }
 
@@ -132,6 +122,7 @@ struct WorkspaceWindow: View {
                 Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
                     Label("Panels", systemImage: "sidebar.right")
                 }
+                .disabled(config.projectPath == nil)
                 .accessibilityLabel(config.showInspector ? "Hide the side panel" : "Show the side panel")
                 .help("Show or hide the side panel: Code (git and files) and Activity (instances, timeline, charts, sessions)")
             }
@@ -203,5 +194,72 @@ struct WithProject<Content: View>: View {
             if let project, project.root == path { content(project) } else { Color.clear }
         }
         .task(id: path) { project = model.project(path) }
+    }
+}
+
+/// What a window without a project shows: Open Project… and the recent ones, in one centred column.
+struct ProjectChooser: View {
+    let recent: [String]
+    /// Running instances no window shows.
+    let running: Int
+    let choose: () -> Void
+    let open: (String) -> Void
+    let bringRunning: () -> Void
+
+    var body: some View {
+        VStack(spacing: 20) {
+            VStack(spacing: 6) {
+                Image(systemName: "folder.badge.plus").font(.system(size: 40)).foregroundStyle(.secondary)
+                    .padding(.bottom, 6)
+                Text("Choose a project folder").font(.title2.bold())
+                Text("Claude terminals start in this folder, and the Code and Activity panels follow it.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            Button("Open Project…", action: choose)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .help("Choose the folder Claude works in (⌘O)")
+            if running > 0 {
+                Button("Bring \(running) running terminal\(running == 1 ? "" : "s") here", action: bringRunning)
+                    .help("Terminals still running whose window is closed: show them in this window")
+            }
+            if !recent.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Recent").font(.caption.bold()).foregroundStyle(.secondary).padding(.leading, 8)
+                    ForEach(recent, id: \.self) { RecentProjectRow(path: $0, open: open) }
+                }
+                .frame(maxWidth: 420)
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct RecentProjectRow: View {
+    let path: String
+    let open: (String) -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button { open(path) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "folder").foregroundStyle(.tint).frame(width: 20)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text((path as NSString).lastPathComponent)
+                    Text((path as NSString).abbreviatingWithTildeInPath)
+                        .font(.caption).foregroundStyle(.secondary).truncationMode(.middle)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(hovering ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Open this recent project")
     }
 }

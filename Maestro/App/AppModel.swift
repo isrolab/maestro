@@ -94,8 +94,16 @@ final class AppModel {
         recentProjects = UserDefaults.standard.stringArray(forKey: "recentProjects") ?? []
         if let data = UserDefaults.standard.data(forKey: "windowConfigs"),
            let configs = try? JSONDecoder().decode([UUID: WindowConfig].self, from: data) {
-            windowConfigs = configs
+            // Maestro opens on the project list; only windows whose terminals are about to resume keep their project.
+            let resuming = restoreInstances ? Set(loadSavedInstances().compactMap(\.windowID)) : []
+            windowConfigs = Self.configsAtLaunch(configs, resuming: resuming)
         }
+    }
+
+    nonisolated static func configsAtLaunch(_ saved: [UUID: WindowConfig], resuming: Set<UUID>) -> [UUID: WindowConfig] {
+        var configs = saved
+        for (id, c) in saved where c.role == .terminals && !resuming.contains(id) { configs[id]?.projectPath = nil }
+        return configs
     }
 
     func start() {
@@ -177,7 +185,7 @@ final class AppModel {
 
     // MARK: Windows
 
-    func config(_ id: UUID) -> WindowConfig { windowConfigs[id] ?? WindowConfig(projectPath: recentProjects.first) }
+    func config(_ id: UUID) -> WindowConfig { windowConfigs[id] ?? WindowConfig() }
 
     func update(_ id: UUID, _ change: (inout WindowConfig) -> Void) {
         var c = config(id)
@@ -202,8 +210,11 @@ final class AppModel {
     func migrateWindow(from old: UUID, to new: UUID) {
         for i in instances where i.windowID == old { i.windowID = new }
         if let oldConfig = windowConfigs[old] {
-            // A saved config without a project is a window whose project you closed: keep it that way.
-            if windowConfigs[new] == nil || !instances(in: new).isEmpty { windowConfigs[new] = oldConfig }
+            // The first render's config wins only if something was opened in it (`--project`, a quick click).
+            let saved = windowConfigs[new]
+            if saved == nil || (saved?.projectPath == nil && oldConfig.projectPath != nil) || !instances(in: new).isEmpty {
+                windowConfigs[new] = oldConfig
+            }
             windowConfigs[old] = nil
             persistWindowConfigs()
         }
@@ -423,11 +434,29 @@ final class AppModel {
         return saved.filter { ClaudeInstance.isValidSessionID($0.sessionID) }
     }
 
+    /// macOS usually doesn't reopen windows after a quit, so the saved window is gone: use an open one still on the
+    /// project list, with the old window's settings. None free: the instance is listed under "Not in a window".
+    private func windowForResuming(_ s: SavedInstance) -> UUID? {
+        if let old = s.windowID, openWindows.contains(old) { return old }
+        if let old = s.windowID, let new = resumedWindows[old] { return new }
+        guard let free = openWindows.first(where: { config($0).projectPath == nil && instances(in: $0).isEmpty })
+        else { return s.windowID }
+        var c = s.windowID.flatMap { windowConfigs[$0] } ?? WindowConfig()
+        c.role = .terminals
+        c.projectPath = c.projectPath ?? s.cwd
+        update(free) { $0 = c }
+        if let old = s.windowID { resumedWindows[old] = free }
+        return free
+    }
+    /// Saved window → the open window that took its instances at launch.
+    @ObservationIgnored private var resumedWindows: [UUID: UUID] = [:]
+
     private func restoreSavedInstances() {
         let saved = toRestore
         toRestore = []
         // Only resume sessions that actually have a transcript (Claude saves one after the first message).
-        for s in saved where FileManager.default.fileExists(atPath: s.cwd) {
+        for var s in saved where FileManager.default.fileExists(atPath: s.cwd) {
+            s.windowID = windowForResuming(s)
             let hasTranscript = UsageStore.transcriptExists(sessionID: s.sessionID)
             let window = s.windowID ?? openWindows.first ?? UUID()
             if hasTranscript { newInstance(in: window, resume: s) }
