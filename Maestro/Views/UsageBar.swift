@@ -6,13 +6,15 @@ import AppKit
 /// token totals, the top models and projects of the last 7 days, CPU / RAM / disk, and which computers the figures cover; one or two rows.
 /// The figures the main window doesn't repeat. Window ▸ Show or Hide Usage Bar (⌥⌘U); drag it anywhere, right-click for
 /// sections, rows and opacity.
+///
+/// Each section is a view of its own that reads only the model figures it shows, so a CPU change every 3 s redraws the
+/// rings and not the whole bar.
 struct UsageBarView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("usageBarOpacity") private var opacity = 0.5
     @AppStorage("usageBarShowAccount") private var showAccount = true
     @AppStorage("usageBarShowSession") private var showSession = true
     @AppStorage("usageBarShowWeek") private var showWeek = true
-    @AppStorage("usageBarShowDays") private var showDays = true
     @AppStorage("usageBarShowTokens") private var showTokens = true
     @AppStorage("usageBarShowTop") private var showTop = true
     @AppStorage("usageBarShowActivity") private var showActivity = true
@@ -24,20 +26,17 @@ struct UsageBarView: View {
         // Totals refresh every 30 s (and whenever new transcript lines are read);
         // the countdowns tick every second on their own.
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
-            let usage = model.usage
-            let _ = usage.version
-            let st = usage.stats(project: nil)
-            let first = row1(st, now: ctx.date), second = row2(st)
+            let first = row1, second = row2
             VStack(alignment: .leading, spacing: 0) {
                 if twoRows {
                     VStack(alignment: .leading, spacing: 8) {
                         // fixedSize on each row: a row must never be squeezed to the other row's width.
-                        if !first.isEmpty { HStack(alignment: .center, spacing: 16) { sections(first) }.fixedSize() }
+                        if !first.isEmpty { HStack(alignment: .center, spacing: 16) { sections(first, now: ctx.date) }.fixedSize() }
                         if !first.isEmpty && !second.isEmpty { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
-                        if !second.isEmpty { HStack(alignment: .center, spacing: 16) { sections(second) }.fixedSize() }
+                        if !second.isEmpty { HStack(alignment: .center, spacing: 16) { sections(second, now: ctx.date) }.fixedSize() }
                     }
                 } else {
-                    HStack(alignment: .center, spacing: 16) { sections(first + second) }.fixedSize()
+                    HStack(alignment: .center, spacing: 16) { sections(first + second, now: ctx.date) }.fixedSize()
                 }
                 if first.isEmpty && second.isEmpty {
                     Text("Usage bar: right-click to choose what to show").font(.caption)
@@ -55,133 +54,135 @@ struct UsageBarView: View {
     }
 
     /// Plan usage and Claude's time on the first row; tokens, top lists, machine and computers on the second.
-    private func row1(_ st: UsageStats, now: Date) -> [AnyView] {
-        var v: [AnyView] = []
+    private var row1: [UsageBarSection] {
+        var v: [UsageBarSection] = []
         // Always first and never hidden: Claude stopped answering, or just came back.
-        if let o = model.outage { v.append(AnyView(outage(o))) }
-        else if let r = model.outageRecovered { v.append(AnyView(recovered(r))) }
-        if showAccount, let i = model.account.info { v.append(AnyView(account(i, now: now))) }
-        if showSession { v.append(AnyView(session(now: now))) }
-        if showWeek { v.append(AnyView(week(now: now))) }
-        if showActivity { v.append(AnyView(activity(st))) }
+        if model.outage != nil { v.append(.outage) }
+        else if model.outageRecovered != nil { v.append(.recovered) }
+        if showAccount, model.account.info != nil { v.append(.account) }
+        if showSession { v.append(.session) }
+        if showWeek { v.append(.week) }
+        if showActivity { v.append(.activity) }
         return v
     }
 
-    private func row2(_ st: UsageStats) -> [AnyView] {
-        var v: [AnyView] = []
-        if showTokens { v.append(AnyView(tokens(st))) }
-        if showTop { v.append(AnyView(top(st))) }
-        if showSystem { v.append(AnyView(system)) }
-        if showComputers { v.append(AnyView(computers)) }
+    private var row2: [UsageBarSection] {
+        var v: [UsageBarSection] = []
+        if showTokens { v.append(.tokens) }
+        if showTop { v.append(.top) }
+        if showSystem { v.append(.system) }
+        if showComputers { v.append(.computers) }
         return v
     }
 
     /// Sections separated by thin dividers.
-    @ViewBuilder private func sections(_ views: [AnyView]) -> some View {
-        ForEach(views.indices, id: \.self) { i in
+    @ViewBuilder private func sections(_ list: [UsageBarSection], now: Date) -> some View {
+        ForEach(Array(list.enumerated()), id: \.element) { i, section in
             if i > 0 { divider }
-            views[i]
+            section.view(now: now)
         }
     }
 
     private var divider: some View {
         Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 38)
     }
+}
 
-    // MARK: Claude stopped / works again
+/// The sections of the bar, in the order they can appear.
+enum UsageBarSection: Hashable {
+    case outage, recovered, account, session, week, activity, tokens, top, system, computers
 
-    private func outage(_ o: ServiceOutage) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            Image(systemName: "exclamationmark.octagon.fill").font(.system(size: 20)).foregroundStyle(.red)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Claude stopped").font(.caption).foregroundStyle(.white.opacity(0.75))
-                Text(o.headline).font(.system(size: 15, weight: .semibold))
-                Text("since \(o.since.formatted(date: .omitted, time: .shortened)) · " + Fmt.since(o.lastFailure))
-                    .font(.caption2).foregroundStyle(.white.opacity(0.7))
-            }
-            .fixedSize()
+    @MainActor @ViewBuilder func view(now: Date) -> some View {
+        switch self {
+        case .outage: UsageBarOutage()
+        case .recovered: UsageBarRecovered()
+        case .account: UsageBarAccount(now: now)
+        case .session: UsageBarSession(now: now)
+        case .week: UsageBarWeek(now: now)
+        case .activity: UsageBarActivity()
+        case .tokens: UsageBarTokens()
+        case .top: UsageBarTop()
+        case .system: UsageBarSystem()
+        case .computers: UsageBarComputers()
         }
-        .padding(.horizontal, 8).padding(.vertical, 3)
-        .background(RoundedRectangle(cornerRadius: 8).fill(.red.opacity(0.35)))
-        .help((o.message.isEmpty ? o.headline : o.message)
-              + "\n\nClaude Code sessions get this error instead of an answer. It goes away by itself at the next "
-              + "reply that works, in any session.")
     }
+}
 
-    private func recovered(_ r: (headline: String, since: Date, at: Date)) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(.green)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Claude works again").font(.system(size: 15, weight: .semibold))
-                Text("stopped \(Fmt.duration(r.at.timeIntervalSince(r.since))): \(r.headline.lowercased())")
-                    .font(.caption2).foregroundStyle(.white.opacity(0.7))
-            }
-            .fixedSize()
-        }
-        .help("Claude stopped at \(r.since.formatted(date: .omitted, time: .shortened)) (\(r.headline.lowercased())) "
-              + "and answered again at \(r.at.formatted(date: .omitted, time: .shortened)).")
-    }
+private extension Color {
+    static func usageTint(_ percent: Double) -> Color { UsageLevel(percent: percent).color }
+}
 
-    // MARK: Plan usage
+// MARK: Claude stopped / works again
 
-    /// The 5-hour session and its countdown. It doesn't depend on the week: it stays while the week waits
-    /// for a fresh reading.
-    private func session(now: Date) -> some View {
-        let plan = model.plan
-        let est = estimatedSession(now: now)
-        return HStack(alignment: .center, spacing: 16) {
-            sessionGauge(plan.session, estimate: est)
-            sessionCountdown(plan.session, estimate: est)
-        }
-        .help(plan.updatedAt.map { "Plan usage updated \(Fmt.since($0))" } ?? "")
-    }
+private struct UsageBarOutage: View {
+    @Environment(AppModel.self) private var model
 
-    /// This week: gauge, countdown and the week's days.
-    @ViewBuilder private func week(now: Date) -> some View {
-        let plan = model.plan
-        HStack(alignment: .center, spacing: 16) {
-            if let week = plan.week, !week.hasReset {
-                weekGauge(week)
-                countdown(week)
-                if showDays, let f = plan.weekForecast(usage: model.usage, now: now) {
-                    days(f, week: week)
-                }
-            } else {
+    var body: some View {
+        if let o = model.outage {
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: "exclamationmark.octagon.fill").font(.system(size: 20)).foregroundStyle(.red)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("This week").font(.caption).foregroundStyle(.white.opacity(0.75))
-                    Text("—").font(.system(size: 15, weight: .semibold))
-                    Text("shows after a Claude Code reply").font(.caption2).foregroundStyle(.white.opacity(0.7))
+                    Text("Claude stopped").font(.caption).foregroundStyle(.white.opacity(0.75))
+                    Text(o.headline).font(.system(size: 15, weight: .semibold))
+                    Text("since \(o.since.formatted(date: .omitted, time: .shortened)) · " + Fmt.since(o.lastFailure))
+                        .font(.caption2).foregroundStyle(.white.opacity(0.7))
                 }
+                .fixedSize()
             }
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 8).fill(.red.opacity(0.35)))
+            .help((o.message.isEmpty ? o.headline : o.message)
+                  + "\n\nClaude Code sessions get this error instead of an answer. It goes away by itself at the next "
+                  + "reply that works, in any session.")
         }
-        .help(plan.updatedAt.map { "Plan usage updated \(Fmt.since($0))" } ?? "")
     }
+}
 
-    private func weekGauge(_ w: LimitWindow) -> some View {
-        let elapsed = w.elapsedFraction * 100
-        let diff = w.usedPercent - elapsed
-        let pace = abs(diff) < 5 ? "on pace" : diff > 0 ? "ahead of pace" : "under pace"
-        return VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("This week").font(.caption).foregroundStyle(.white.opacity(0.75))
-                Spacer(minLength: 8)
-                Text("\(Int(w.usedPercent.rounded()))%").font(.system(size: 15, weight: .semibold).monospacedDigit())
+private struct UsageBarRecovered: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let r = model.outageRecovered {
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(.green)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Claude works again").font(.system(size: 15, weight: .semibold))
+                    Text("stopped \(Fmt.duration(r.at.timeIntervalSince(r.since))): \(r.headline.lowercased())")
+                        .font(.caption2).foregroundStyle(.white.opacity(0.7))
+                }
+                .fixedSize()
             }
-            UsageBarPace(used: w.usedPercent / 100, marker: w.elapsedFraction, tint: tint(w.usedPercent))
-                .frame(width: 170, height: 6)
-            Text("\(pace) · \(Int(elapsed))% of week gone").font(.caption2).foregroundStyle(.white.opacity(0.7))
+            .help("Claude stopped at \(r.since.formatted(date: .omitted, time: .shortened)) (\(r.headline.lowercased())) "
+                  + "and answered again at \(r.at.formatted(date: .omitted, time: .shortened)).")
         }
-        .frame(width: 170)
-        .help("Blue: \(Int(w.usedPercent))% of your weekly limit used. Tick: \(Int(elapsed))% of the 7-day window has passed. "
-              + "Fill left of the tick = under pace (you'd finish the week below 100%); past it = ahead of pace.")
     }
+}
+
+// MARK: Plan usage
+
+/// The 5-hour session and its countdown. It doesn't depend on the week: it stays while the week waits
+/// for a fresh reading.
+private struct UsageBarSession: View {
+    let now: Date
+    @Environment(AppModel.self) private var model
 
     /// The current 5-hour session window, worked out from your activity (`UsageStats.windowStart`): it starts at
     /// the first message after a gap of 5 hours or more, or 5 hours after the previous window started when you
     /// work without such a gap. Used when the plan reports no 5-hour limit.
     struct SessionEstimate { var start: Date; var end: Date; var tokens: Int; var calls: Int }
 
-    private func estimatedSession(now: Date) -> SessionEstimate? {
+    var body: some View {
+        let plan = model.plan
+        let _ = model.usage.version
+        let est = estimatedSession()
+        HStack(alignment: .center, spacing: 16) {
+            sessionGauge(plan.session, estimate: est)
+            sessionCountdown(plan.session, estimate: est)
+        }
+        .help(plan.updatedAt.map { "Plan usage updated \(Fmt.since($0))" } ?? "")
+    }
+
+    private func estimatedSession() -> SessionEstimate? {
         let st = model.usage.stats(project: nil)
         guard let start = st.windowStart else { return nil }
         let end = start.addingTimeInterval(5 * 3600)
@@ -224,8 +225,8 @@ struct UsageBarView: View {
                 Spacer(minLength: 8)
                 Text(value).font(.system(size: 15, weight: .semibold).monospacedDigit())
             }
-            UsageBarPace(used: fill, marker: marker, tint: live != nil ? tint(live!.usedPercent) : Color.teal,
-                    showMarker: live != nil)
+            UsageBarPace(used: fill, marker: marker, tint: live != nil ? Color.usageTint(live!.usedPercent) : Color.teal,
+                         showMarker: live != nil, title: "This session")
                 .frame(width: 170, height: 6)
             Text(note).font(.caption2).foregroundStyle(.white.opacity(0.7)).fixedSize()
         }
@@ -249,6 +250,54 @@ struct UsageBarView: View {
         }
         .help(live != nil ? "When your 5-hour session limit resets."
               : "Your plan reports no 5-hour limit; this is when the current 5-hour window (from your activity) ends.")
+    }
+
+}
+
+/// This week: gauge, countdown and the week's days.
+private struct UsageBarWeek: View {
+    let now: Date
+    @Environment(AppModel.self) private var model
+    @AppStorage("usageBarShowDays") private var showDays = true
+
+    var body: some View {
+        let plan = model.plan
+        let _ = model.usage.version
+        HStack(alignment: .center, spacing: 16) {
+            if let week = plan.week, !week.hasReset {
+                weekGauge(week)
+                countdown(week)
+                if showDays, let f = plan.weekForecast(usage: model.usage, now: now) {
+                    days(f, week: week)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("This week").font(.caption).foregroundStyle(.white.opacity(0.75))
+                    Text("—").font(.system(size: 15, weight: .semibold))
+                    Text("shows after a Claude Code reply").font(.caption2).foregroundStyle(.white.opacity(0.7))
+                }
+            }
+        }
+        .help(plan.updatedAt.map { "Plan usage updated \(Fmt.since($0))" } ?? "")
+    }
+
+    private func weekGauge(_ w: LimitWindow) -> some View {
+        let elapsed = w.elapsedFraction * 100
+        let diff = w.usedPercent - elapsed
+        let pace = abs(diff) < 5 ? "on pace" : diff > 0 ? "ahead of pace" : "under pace"
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("This week").font(.caption).foregroundStyle(.white.opacity(0.75))
+                Spacer(minLength: 8)
+                Text("\(Int(w.usedPercent.rounded()))%").font(.system(size: 15, weight: .semibold).monospacedDigit())
+            }
+            UsageBarPace(used: w.usedPercent / 100, marker: w.elapsedFraction, tint: .usageTint(w.usedPercent), title: "This week")
+                .frame(width: 170, height: 6)
+            Text("\(pace) · \(Int(elapsed))% of week gone").font(.caption2).foregroundStyle(.white.opacity(0.7))
+        }
+        .frame(width: 170)
+        .help("Blue: \(Int(w.usedPercent))% of your weekly limit used. Tick: \(Int(elapsed))% of the 7-day window has passed. "
+              + "Fill left of the tick = under pace (you'd finish the week below 100%); past it = ahead of pace.")
     }
 
     private func countdown(_ w: LimitWindow) -> some View {
@@ -303,11 +352,20 @@ struct UsageBarView: View {
         }
         .frame(height: 40, alignment: .bottom)
     }
+}
 
-    // MARK: Account
+// MARK: Account
+
+private struct UsageBarAccount: View {
+    let now: Date
+    @Environment(AppModel.self) private var model
 
     /// Plan badge and name; list price and login expiry on a small line. Email and details in the tooltip.
-    private func account(_ i: ClaudeAccount.Info, now: Date) -> some View {
+    var body: some View {
+        if let i = model.account.info { account(i) }
+    }
+
+    private func account(_ i: ClaudeAccount.Info) -> some View {
         let acc = model.account
         let expiresSoon = i.loginExpiresAt.map { $0.timeIntervalSince(now) < 3 * 86400 } ?? false
         var detail: [String] = []
@@ -346,20 +404,30 @@ struct UsageBarView: View {
         lines.append("Right-click › Account for billing, usage limits, sign out and switching account.")
         return lines.joined(separator: "\n")
     }
+}
 
-    // MARK: Claude worked / waited, CPU, RAM and disk
+// MARK: Claude worked / waited, CPU, RAM and disk
 
-    private func activity(_ st: UsageStats) -> some View {
+private struct UsageBarActivity: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let _ = model.usage.version
+        let st = model.usage.stats(project: nil)
         HStack(alignment: .center, spacing: 14) {
             UsageBarMetric(title: "Claude worked", value: Fmt.duration(st.workedToday), detail: "today, all sessions")
             UsageBarMetric(title: "Waited for you", value: Fmt.duration(st.waitedToday), detail: "between turns")
         }
         .help("From every Claude Code session's transcript today: time spent on turns, and time between a reply and your next prompt in the same session.")
     }
+}
 
-    /// Which computers the figures cover. Plan % comes from your account (every computer, claude.ai too);
-    /// everything else comes from the Claude Code transcripts on this Mac.
-    private var computers: some View {
+/// Which computers the figures cover. Plan % comes from your account (every computer, claude.ai too);
+/// everything else comes from the Claude Code transcripts on this Mac.
+private struct UsageBarComputers: View {
+    private static let computerName = DashboardExport.computerName
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text("Computers").font(.caption).foregroundStyle(.white.opacity(0.75))
             Label { Text(Self.computerName).font(.system(size: 13, weight: .semibold)) } icon: {
@@ -370,13 +438,16 @@ struct UsageBarView: View {
         .help("Tokens, sessions, projects and worked / waited come from the Claude Code transcripts on \(Self.computerName) only. "
               + "Plan usage (%) comes from your Claude account, so it includes every computer and claude.ai.")
     }
+}
 
-    private static let computerName = DashboardExport.computerName
+/// CPU, RAM and the startup disk as three small rings (% inside), with the cores, memory and disk size under them.
+/// The only section that reads `model.system`, which changes every 3 s.
+private struct UsageBarSystem: View {
+    @Environment(AppModel.self) private var model
 
-    /// CPU, RAM and the startup disk as three small rings (% inside), with the cores, memory and disk size under them.
-    private var system: some View {
+    var body: some View {
         let sys = model.system
-        return HStack(spacing: 8) {
+        HStack(spacing: 8) {
             UsageBarRing(fraction: sys.cpuFraction, label: "CPU · \(sys.cores) cores")
                 .help(String(format: "CPU: %.0f%% busy, load %.1f on %d cores.", sys.cpuFraction * 100, sys.load1, sys.cores))
             UsageBarRing(fraction: sys.memoryFraction, label: "RAM · \(Fmt.bytes(sys.physicalMemory))")
@@ -389,12 +460,18 @@ struct UsageBarView: View {
             }
         }
     }
+}
 
-    // MARK: Tokens
+// MARK: Tokens
 
-    private func tokens(_ st: UsageStats) -> some View {
+private struct UsageBarTokens: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let _ = model.usage.version
+        let st = model.usage.stats(project: nil)
         let active = st.sessions.filter { $0.last > Date().addingTimeInterval(-86400) }.count
-        return HStack(alignment: .center, spacing: 14) {
+        HStack(alignment: .center, spacing: 14) {
             UsageBarMetric(title: "Today", value: Fmt.tokens(st.today.tokens), detail: "\(st.today.messages) calls")
             UsageBarMetric(title: "5 h", value: Fmt.tokens(st.last5h.tokens), detail: "\(st.last5h.messages) calls")
             UsageBarMetric(title: "7 days", value: Fmt.tokens(st.last7d.tokens), detail: "\(st.last7d.messages) calls")
@@ -403,17 +480,22 @@ struct UsageBarView: View {
             UsageBarMetric(title: "Sessions", value: "\(st.sessions.count)", detail: "\(active) active 24h")
             UsageBarMetric(title: "Compactions", value: "\(st.compactions7d)", detail: "7 days")
             UsageBarMetric(title: "API errors", value: "\(st.errors7d)", detail: "\(st.errorsToday.count) today",
-                   alert: st.errors7d > 0)
+                           alert: st.errors7d > 0)
         }
     }
+}
 
-    // MARK: Top models and projects
+// MARK: Top models and projects
 
-    /// The top model and project of the last 7 days (a rolling window, not the plan's week), with their share of
-    /// those tokens, and the next two on a small line.
-    private func top(_ st: UsageStats) -> some View {
+/// The top model and project of the last 7 days (a rolling window, not the plan's week), with their share of
+/// those tokens, and the next two on a small line.
+private struct UsageBarTop: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let _ = model.usage.version
         let shares = model.usage.topShares(since: Date().addingTimeInterval(-7 * 86400))
-        return HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             UsageBarShareList(title: "Model, last 7 days", items: shares.models, total: shares.total)
             UsageBarShareList(title: "Project, last 7 days", items: shares.projects, total: shares.total)
         }
@@ -422,7 +504,4 @@ struct UsageBarView: View {
               + shares.models.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ") + "; "
               + shares.projects.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ") + ".")
     }
-
-    private func tint(_ percent: Double) -> Color { UsageLevel(percent: percent).color }
-
 }

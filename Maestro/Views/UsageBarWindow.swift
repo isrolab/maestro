@@ -184,7 +184,7 @@ final class UsageBarMenu: NSObject {
             accountMenu.addItem(who)
             accountMenu.addItem(.separator())
         }
-        for (title, url) in [("Billing and Subscription…", AccountLinks.billing), ("Usage Limits on claude.ai…", AccountLinks.usage)] {
+        for (title, url) in [("Billing and Subscription…", ClaudeLinks.billing), ("Usage Limits on claude.ai…", ClaudeLinks.usage)] {
             let item = NSMenuItem(title: title, action: #selector(openLink(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = url

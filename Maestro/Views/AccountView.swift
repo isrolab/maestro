@@ -1,14 +1,6 @@
 import SwiftUI
 import SwiftTerm
 
-/// Links to the account pages on claude.ai.
-enum AccountLinks {
-    static let billing = URL(string: "https://claude.ai/settings/billing")!
-    static let usage = URL(string: "https://claude.ai/settings/usage")!
-    static let profile = URL(string: "https://claude.ai/settings/profile")!
-    static let pricing = URL(string: "https://claude.com/pricing")!
-}
-
 /// Full account details and actions (Settings › Account).
 struct AccountSection: View {
     @Environment(AppModel.self) private var model
@@ -72,12 +64,13 @@ struct AccountSection: View {
                     .buttonStyle(.borderless)
                     .disabled(account.isLoading)
                     .help("Read the account again")
+                    .accessibilityLabel("Read the account again")
                 Menu("claude.ai") {
-                    Button("Billing and Subscription") { NSWorkspace.shared.open(AccountLinks.billing) }
-                    Button("Usage Limits") { NSWorkspace.shared.open(AccountLinks.usage) }
-                    Button("Profile") { NSWorkspace.shared.open(AccountLinks.profile) }
+                    Button("Billing and Subscription") { NSWorkspace.shared.open(ClaudeLinks.billing) }
+                    Button("Usage Limits") { NSWorkspace.shared.open(ClaudeLinks.usage) }
+                    Button("Profile") { NSWorkspace.shared.open(ClaudeLinks.profile) }
                     Divider()
-                    Button("Plans and Prices") { NSWorkspace.shared.open(AccountLinks.pricing) }
+                    Button("Plans and Prices") { NSWorkspace.shared.open(ClaudeLinks.pricing) }
                 }
                 .fixedSize()
                 .help("Open your account pages on claude.ai: change or cancel the plan, invoices, limits, profile")
@@ -108,6 +101,7 @@ struct AccountSection: View {
                     } label: { Image(systemName: "doc.on.doc") }
                         .buttonStyle(.borderless)
                         .help("Copy")
+                        .accessibilityLabel("Copy \(label)")
                 }
             }
         }

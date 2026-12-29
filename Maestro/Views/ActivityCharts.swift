@@ -1,22 +1,6 @@
 import Charts
 import SwiftUI
 
-struct StatTile: View {
-    let title: String
-    let value: String
-    let detail: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.weight(.semibold).monospacedDigit())
-            Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-    }
-}
-
 struct DayTooltip: View {
     let day: Date
     let points: [DailyPoint]
@@ -39,41 +23,6 @@ struct DayTooltip: View {
         .frame(minWidth: 150)
     }
 }
-
-/// Categorical colors (validated reference palette), light and dark variants.
-enum Palette {
-    private static let slots: [(light: UInt32, dark: UInt32)] = [
-        (0x257de0, 0x338ced), (0xf47230, 0xe76624), (0x00b894, 0x00a888), (0xf2a600, 0xd28e05),
-        (0xee7fac, 0xe24d8b), (0x008a17, 0x0aac23), (0x6a4ce2, 0x9887ef), (0xec4647, 0xeb6263),
-    ]
-    static func adaptive(_ slot: Int) -> Color {
-        let sl = slots[slot]
-        return Color(nsColor: NSColor(name: nil) { appearance in
-            let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            return NSColor(hex: dark ? sl.dark : sl.light)
-        })
-    }
-    /// Timeline states, matching the status dots: working green, waiting for you orange.
-    static let working = adaptive(5)
-    static let waiting = adaptive(1)
-
-    static func color(for family: ModelFamily) -> Color {
-        let idx = ModelFamily.allCases.firstIndex(of: family) ?? 0
-        let slot = family == .other ? slots[6] : slots[idx]
-        return Color(nsColor: NSColor(name: nil) { appearance in
-            let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            return NSColor(hex: dark ? slot.dark : slot.light)
-        })
-    }
-}
-
-extension NSColor {
-    convenience init(hex: UInt32) {
-        self.init(srgbRed: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255,
-                  blue: CGFloat(hex & 0xff) / 255, alpha: 1)
-    }
-}
-
 
 /// Tokens by weekday and hour over the last 4 weeks; red marks where a plan limit was hit.
 struct HeatmapView: View {
@@ -104,7 +53,7 @@ struct HeatmapView: View {
                                 // Square-root scale so quieter hours stay visible.
                                 let level = c.tokens == 0 ? 0 : 0.12 + 0.88 * (Double(c.tokens) / maxT).squareRoot()
                                 RoundedRectangle(cornerRadius: 2)
-                                    .fill(c.tokens == 0 ? Color.secondary.opacity(0.08) : Palette.adaptive(0).opacity(level))
+                                    .fill(c.tokens == 0 ? Color.secondary.opacity(0.08) : Palette.chart.opacity(level))
                                     .overlay {
                                         if c.limitHits > 0 {
                                             RoundedRectangle(cornerRadius: 2).strokeBorder(Color.red, lineWidth: 1.5)
@@ -112,6 +61,10 @@ struct HeatmapView: View {
                                     }
                                     .aspectRatio(1, contentMode: .fit)
                                     .onHover { inside in hover = inside ? c : (hover?.id == c.id ? nil : hover) }
+                                    .accessibilityElement()
+                                    .accessibilityLabel("\(HeatCell.weekdayNames[w]) \(h):00")
+                                    .accessibilityValue("\(Fmt.tokens(c.tokens)) tokens"
+                                                        + (c.limitHits > 0 ? ", plan limit hit \(c.limitHits) times" : ""))
                             }
                         }
                     }
@@ -127,7 +80,7 @@ struct HeatmapView: View {
                     HStack(spacing: 3) {
                         Text("Less").font(.caption2).foregroundStyle(.tertiary)
                         ForEach([0.15, 0.4, 0.7, 1.0], id: \.self) { o in
-                            RoundedRectangle(cornerRadius: 2).fill(Palette.adaptive(0).opacity(o)).frame(width: 9, height: 9)
+                            RoundedRectangle(cornerRadius: 2).fill(Palette.chart.opacity(o)).frame(width: 9, height: 9)
                         }
                         Text("More tokens").font(.caption2).foregroundStyle(.tertiary)
                     }
@@ -306,7 +259,7 @@ struct HourlyTokensChart: View {
             Text("Tokens per hour, today").font(.headline)
             Chart(stats.hourly) { p in
                 BarMark(x: .value("Hour", p.hour, unit: .hour), y: .value("Tokens", p.tokens))
-                    .foregroundStyle(Palette.color(for: .opus))
+                    .foregroundStyle(Palette.chart)
                     .cornerRadius(2)
             }
             .chartYAxis { AxisMarks { v in AxisGridLine().foregroundStyle(.quaternary); AxisValueLabel { if let d = v.as(Int.self) { Text(Fmt.tokens(d)) } } } }
@@ -333,7 +286,7 @@ struct BarList: View {
                     Text(item.name).font(.caption).lineLimit(1).frame(width: 110, alignment: .leading)
                     GeometryReader { g in
                         RoundedRectangle(cornerRadius: 2)
-                            .fill(Palette.color(for: .opus).opacity(0.85))
+                            .fill(Palette.chart.opacity(0.85))
                             .frame(width: max(2, g.size.width * item.value / max(maxV, 0.0001)))
                     }
                     .frame(height: 8)

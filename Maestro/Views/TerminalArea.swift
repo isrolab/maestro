@@ -198,6 +198,7 @@ private struct PaneHeader: View {
             Button {
                 model.update(windowID) { $0.zoomed.toggle(); $0.selectedInstanceID = instance.id }
             } label: { Image(systemName: zoomed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
+                .accessibilityLabel(zoomed ? "Back to all panes" : "Zoom this pane")
                 .buttonStyle(.borderless)
                 .help(zoomed ? "Back to all panes" : "Zoom this pane")
             InstanceMenu(instance: instance, renaming: $renaming, confirmClose: $confirmClose)
@@ -212,13 +213,14 @@ private struct PaneHeader: View {
     }
 }
 
-/// How full the context window is; orange then red as automatic compaction gets close.
+/// How full the context window is; orange then red (`UsageLevel`: 75%, 90%) as automatic compaction gets close.
 struct ContextGauge: View {
     let percent: Double
     let compactions: Int
 
     var body: some View {
-        let color: Color = percent >= 85 ? .red : percent >= 70 ? .orange : .secondary
+        let level = UsageLevel(percent: percent)
+        let color = level.color(normal: .secondary)
         HStack(spacing: 3) {
             ZStack {
                 Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 2.5)
@@ -233,8 +235,11 @@ struct ContextGauge: View {
             }
         }
         .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Context window")
+        .accessibilityValue("\(Int(percent))% full" + (compactions > 0 ? ", compacted \(compactions) time\(compactions == 1 ? "" : "s")" : ""))
         .help("Context window \(Int(percent))% full"
-              + (percent >= 70 ? " — Claude Code compacts the conversation automatically when it's nearly full; /compact now lets you choose what to keep" : "")
+              + (level != .normal ? " — Claude Code compacts the conversation automatically when it's nearly full; /compact now lets you choose what to keep" : "")
               + (compactions > 0 ? "\nCompacted \(compactions) time\(compactions == 1 ? "" : "s") in this session" : ""))
     }
 }
@@ -297,6 +302,7 @@ struct InstanceMenu: View {
             Divider()
             Button("Close Instance…", role: .destructive) { confirmClose = true }
         } label: { Image(systemName: "ellipsis.circle") }
+            .accessibilityLabel("Instance actions")
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()

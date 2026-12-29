@@ -8,6 +8,8 @@ struct UsageBarPace: View {
     var marker: Double
     var tint: Color
     var showMarker = true
+    /// What it measures, for VoiceOver ("This week").
+    var title = "Usage"
 
     var body: some View {
         GeometryReader { g in
@@ -21,6 +23,10 @@ struct UsageBarPace: View {
                 }
             }
         }
+        .accessibilityElement()
+        .accessibilityLabel(title)
+        .accessibilityValue("\(Int((min(1, used) * 100).rounded()))%"
+                            + (showMarker ? ", \(Int((min(1, marker) * 100).rounded()))% of the time gone" : ""))
     }
 }
 
@@ -72,13 +78,13 @@ struct UsageBarShareList: View {
     }
 }
 
-/// A small ring gauge with the % inside and a label under it.
+/// A small ring gauge with the % inside and a label under it: green, orange from 75%, red from 90% (`UsageLevel`).
 struct UsageBarRing: View {
     var fraction: Double
     var label: String
 
     var body: some View {
-        let tint: Color = fraction > 0.9 ? .red : fraction > 0.7 ? .orange : .green
+        let tint = UsageLevel(fraction: fraction).color(normal: .green)
         VStack(spacing: 1) {
             ZStack {
                 Circle().stroke(.white.opacity(0.18), lineWidth: 3.5)
@@ -92,6 +98,9 @@ struct UsageBarRing: View {
             Text(label).font(.system(size: 9)).foregroundStyle(.white.opacity(0.75))
         }
         .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue("\(Int((fraction * 100).rounded()))% used")
     }
 }
 

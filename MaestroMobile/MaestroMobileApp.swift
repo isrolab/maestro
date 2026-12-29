@@ -92,8 +92,8 @@ struct MobileSettingsView: View {
                         LabeledContent("Plan", value: a.plan)
                         if !a.name.isEmpty { LabeledContent("Name", value: a.name) }
                         LabeledContent("Email", value: a.email)
-                        Link("Billing and Subscription", destination: URL(string: "https://claude.ai/settings/billing")!)
-                        Link("Usage Limits on claude.ai", destination: URL(string: "https://claude.ai/settings/usage")!)
+                        Link("Billing and Subscription", destination: ClaudeLinks.billing)
+                        Link("Usage Limits on claude.ai", destination: ClaudeLinks.usage)
                     }
                 }
                 Section {
