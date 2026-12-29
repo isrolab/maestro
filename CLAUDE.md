@@ -9,7 +9,13 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Debug test host doesn't count), copies it to `Maestro.app.new` with ditto and swaps it in (rollback on failure).
 - CI: `.github/workflows/tests.yml` on `macos-26` (newest non-beta Xcode): test.sh, build.sh, build-ios.sh on every
   push to main and every pull request. No `gh` on the dev Mac: read runs with
-  `curl https://api.github.com/repos/isrolab/maestro/actions/runs` (public repo).
+  `curl https://api.github.com/repos/isrolab/maestro/actions/runs` (public repo). Job logs need a login (403), so on
+  failure the workflow turns the failing lines of build/test.log and build/xcodebuild.log into `::error::`
+  annotations, readable at `…/check-runs/<job id>/annotations`. Anonymous API use is limited to 60 requests an
+  hour: poll every minute or two, not every 30 s. macOS runners can queue for a long time.
+- History: rewritten on 2026-12-29 (git filter-branch, then a force-push with lease) to remove Apple team IDs, a
+  work project name and another project's name from all commits; the final tree was unchanged. Never put such
+  personal or workplace details in the repo: it is public.
 - Hardened runtime: Release only (`ENABLE_HARDENED_RUNTIME: YES`; Debug keeps it off because the test host loads the
   separately signed test bundle). SwiftTerm is linked statically, so library validation has nothing to refuse.
   `codesign -dv` shows `flags=0x10002(adhoc,runtime)`.
@@ -205,6 +211,11 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   How: `--project <dir> --panel git` / `--role dashboard --instances 1`, a seeded `instances.json`, and the user
   looking (snapshots don't capture the sidebar list; `screencapture` needs Screen Recording permission).
 - Debug run with simulated events: shared-file warnings, waiting timers, permission prompt rows, git line counts.
+- Second audit round (2026-12-29, installed Release with hardened runtime): launches, support scripts rewritten and
+  valid, no `.bad` files, no errors in the `com.isrolab.maestro` log; the user opened an instance: terminal and
+  `claude` start normally and hooks arrive (Stop). 127 tests pass locally and in a clean clone with TZ=UTC. Not yet
+  seen in real use: the `MaestroClaudeExited` marker after claude quits, "claude not found", the login-environment
+  read with a custom CLAUDE_CONFIG_DIR, the coordinated iCloud write, git with odd file names in the panel.
 - "Claude stopped" / "works again" (2026-12-28, installed app, the user watching): a throwaway transcript
   `~/.claude/projects/-maestro-outage-test/test.jsonl` with an `oauth_org_not_allowed` error record, then 30 s later
   a reply record (non-synthetic model, zero usage): red bar section and notification, then green and notification.
