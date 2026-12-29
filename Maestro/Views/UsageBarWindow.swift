@@ -146,7 +146,8 @@ final class UsageBarController {
         }
         let f = panel.frame
         guard abs(f.width - size.width) > 0.5 || abs(f.height - size.height) > 0.5 else { return }
-        var x = f.minX
+        // A column on the right half of the screen keeps its right edge (it is usually parked against it).
+        var x = Self.vertical && screen.map({ f.midX > $0.midX }) == true ? f.maxX - size.width : f.minX
         if let screen { x = min(max(x, screen.minX), max(screen.minX, screen.maxX - size.width)) }
         var y = f.maxY - size.height
         if let screen { y = max(screen.minY, min(y, screen.maxY - size.height)) }
@@ -223,6 +224,7 @@ final class UsageBarMenu: NSObject {
             item.target = self
             item.representedObject = s.key
             item.state = (d.object(forKey: s.key) as? Bool ?? true) ? .on : .off
+            if s.key == "usageBarShowComputers", vertical { item.isEnabled = false }    // no room in the slim column
             if s.key == "usageBarShowDays" { item.isEnabled = d.object(forKey: "usageBarShowWeek") as? Bool ?? true }
             menu.addItem(item)
         }

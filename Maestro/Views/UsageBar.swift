@@ -35,7 +35,7 @@ struct UsageBarView: View {
         // the countdowns tick every second on their own.
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
             if docked { dockedRows(now: ctx.date) }
-            else if vertical { columns(two: twoColumns, now: ctx.date).environment(\.usageBarVertical, true) }
+            else if vertical { columns(two: twoColumns, now: ctx.date) }
             else { rows(two: twoRows, now: ctx.date) }
         }
         .modifier(UsageBarFrame(docked: docked, opacity: opacity))
@@ -74,12 +74,14 @@ struct UsageBarView: View {
         .fixedSize()
     }
 
-    /// The rows' sections stacked instead, in one column or two.
+    /// The same sections in their slim form (UsageBarSlim.swift), in one column or two.
     private func columns(two: Bool, now: Date) -> some View {
-        let first = row1, second = row2
-        return HStack(alignment: .top, spacing: 14) {
+        // The computer's name has no room here.
+        let first = row1, second = row2.filter { $0 != .computers }
+        return HStack(alignment: .top, spacing: 10) {
             if first.isEmpty && second.isEmpty {
-                Text("Usage bar: right-click to choose what to show").font(.caption).frame(width: UsageBarColumn.width)
+                Text("Right-click to choose what to show").font(.caption).multilineTextAlignment(.center)
+                    .frame(width: UsageBarSlim.width)
             } else if two && !first.isEmpty && !second.isEmpty {
                 column(first, now: now)
                 Rectangle().fill(.white.opacity(0.18)).frame(width: 1)
@@ -88,18 +90,18 @@ struct UsageBarView: View {
                 column(first + second, now: now)
             }
         }
-        .padding(14)
+        .padding(10)
         .fixedSize()
     }
 
     private func column(_ list: [UsageBarSection], now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 8) {
             ForEach(Array(list.enumerated()), id: \.element) { i, section in
                 if i > 0 { Rectangle().fill(.white.opacity(0.18)).frame(height: 1) }
-                section.view(now: now)
+                UsageBarSlim(section: section, now: now)
             }
         }
-        .frame(width: UsageBarColumn.width, alignment: .leading)
+        .frame(width: UsageBarSlim.width)
     }
 
     /// Plan usage and Claude's time on the first row; tokens, top lists, machine and computers on the second.
@@ -198,7 +200,7 @@ enum UsageBarSection: Hashable {
     }
 }
 
-private extension Color {
+extension Color {
     static func usageTint(_ percent: Double) -> Color { UsageLevel(percent: percent).color }
 }
 
@@ -206,7 +208,6 @@ private extension Color {
 
 private struct UsageBarOutage: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.usageBarVertical) private var vertical
 
     var body: some View {
         if let o = model.outage {
@@ -218,7 +219,7 @@ private struct UsageBarOutage: View {
                     Text("since \(o.since.formatted(date: .omitted, time: .shortened)) · " + Fmt.since(o.lastFailure))
                         .font(.caption2).foregroundStyle(.white.opacity(0.7))
                 }
-                .fixedSize(horizontal: !vertical, vertical: true)
+                .fixedSize()
             }
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(RoundedRectangle(cornerRadius: 8).fill(.red.opacity(0.35)))
@@ -231,7 +232,6 @@ private struct UsageBarOutage: View {
 
 private struct UsageBarRecovered: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.usageBarVertical) private var vertical
 
     var body: some View {
         if let r = model.outageRecovered {
@@ -242,7 +242,7 @@ private struct UsageBarRecovered: View {
                     Text("stopped \(Fmt.duration(r.at.timeIntervalSince(r.since))): \(r.headline.lowercased())")
                         .font(.caption2).foregroundStyle(.white.opacity(0.7))
                 }
-                .fixedSize(horizontal: !vertical, vertical: true)
+                .fixedSize()
             }
             .help("Claude stopped at \(r.since.formatted(date: .omitted, time: .shortened)) (\(r.headline.lowercased())) "
                   + "and answered again at \(r.at.formatted(date: .omitted, time: .shortened)).")
@@ -257,31 +257,16 @@ private struct UsageBarRecovered: View {
 private struct UsageBarSession: View {
     let now: Date
     @Environment(AppModel.self) private var model
-    @Environment(\.usageBarVertical) private var vertical
-
-    /// The current 5-hour session window, worked out from your activity (`UsageStats.windowStart`): it starts at
-    /// the first message after a gap of 5 hours or more, or 5 hours after the previous window started when you
-    /// work without such a gap. Used when the plan reports no 5-hour limit.
-    struct SessionEstimate { var start: Date; var end: Date; var tokens: Int; var calls: Int }
 
     var body: some View {
         let plan = model.plan
         let _ = model.usage.version
-        let est = estimatedSession()
-        UsageBarStack(spacing: 16) {
+        let est = SessionEstimate(model.usage, now: now)
+        HStack(alignment: .center, spacing: 16) {
             sessionGauge(plan.session, estimate: est)
             sessionCountdown(plan.session, estimate: est)
         }
         .help(plan.updatedAt.map { "Plan usage updated \(Fmt.since($0))" } ?? "")
-    }
-
-    private func estimatedSession() -> SessionEstimate? {
-        let st = model.usage.stats(project: nil)
-        guard let start = st.windowStart else { return nil }
-        let end = start.addingTimeInterval(5 * 3600)
-        guard end > now else { return nil }
-        let t = model.usage.totals(since: start)
-        return SessionEstimate(start: start, end: end, tokens: t.tokens, calls: t.messages)
     }
 
     /// The 5-hour session: the plan's limit when Claude Code reports one (% used), else the current window
@@ -293,11 +278,10 @@ private struct UsageBarSession: View {
         let note: String
         let help: String
         if let live {
-            let elapsed = live.elapsedFraction * 100, diff = live.usedPercent - elapsed
-            let pace = abs(diff) < 5 ? "on pace" : diff > 0 ? "ahead of pace" : "under pace"
+            let elapsed = live.elapsedFraction * 100
             value = "\(Int(live.usedPercent.rounded()))%"
             fill = live.usedPercent / 100; marker = live.elapsedFraction
-            note = "\(pace) · \(Int(elapsed))% of 5 h gone"
+            note = "\(live.pace) · \(Int(elapsed))% of 5 h gone"
             help = "5-hour session limit: \(Int(live.usedPercent))% used. Tick: how much of the 5 hours has passed."
         } else if let e {
             let gone = min(1, max(0, Date().timeIntervalSince(e.start) / (5 * 3600)))
@@ -320,10 +304,10 @@ private struct UsageBarSession: View {
             }
             UsageBarPace(used: fill, marker: marker, tint: live != nil ? Color.usageTint(live!.usedPercent) : Color.teal,
                          showMarker: live != nil, title: "This session")
-                .frame(width: UsageBarColumn.gauge(vertical), height: 6)
+                .frame(width: 170, height: 6)
             Text(note).font(.caption2).foregroundStyle(.white.opacity(0.7)).fixedSize()
         }
-        .frame(width: UsageBarColumn.gauge(vertical), alignment: .leading)
+        .frame(width: 170, alignment: .leading)
         .help(help)
     }
 
@@ -352,12 +336,11 @@ private struct UsageBarWeek: View {
     let now: Date
     @Environment(AppModel.self) private var model
     @AppStorage("usageBarShowDays") private var showDays = true
-    @Environment(\.usageBarVertical) private var vertical
 
     var body: some View {
         let plan = model.plan
         let _ = model.usage.version
-        UsageBarStack(spacing: 16) {
+        HStack(alignment: .center, spacing: 16) {
             if let week = plan.week, !week.hasReset {
                 weekGauge(week)
                 countdown(week)
@@ -377,8 +360,6 @@ private struct UsageBarWeek: View {
 
     private func weekGauge(_ w: LimitWindow) -> some View {
         let elapsed = w.elapsedFraction * 100
-        let diff = w.usedPercent - elapsed
-        let pace = abs(diff) < 5 ? "on pace" : diff > 0 ? "ahead of pace" : "under pace"
         return VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
                 Text("This week").font(.caption).foregroundStyle(.white.opacity(0.75))
@@ -386,10 +367,10 @@ private struct UsageBarWeek: View {
                 Text("\(Int(w.usedPercent.rounded()))%").font(.system(size: 15, weight: .semibold).monospacedDigit())
             }
             UsageBarPace(used: w.usedPercent / 100, marker: w.elapsedFraction, tint: .usageTint(w.usedPercent), title: "This week")
-                .frame(width: UsageBarColumn.gauge(vertical), height: 6)
-            Text("\(pace) · \(Int(elapsed))% of week gone").font(.caption2).foregroundStyle(.white.opacity(0.7))
+                .frame(width: 170, height: 6)
+            Text("\(w.pace) · \(Int(elapsed))% of week gone").font(.caption2).foregroundStyle(.white.opacity(0.7))
         }
-        .frame(width: UsageBarColumn.gauge(vertical))
+        .frame(width: 170)
         .help("Blue: \(Int(w.usedPercent))% of your weekly limit used. Tick: \(Int(elapsed))% of the 7-day window has passed. "
               + "Fill left of the tick = under pace (you'd finish the week below 100%); past it = ahead of pace.")
     }
@@ -411,9 +392,7 @@ private struct UsageBarWeek: View {
     private func days(_ f: WeekForecast, week: LimitWindow) -> some View {
         let cal = Calendar.current
         let known = Dictionary(f.days.map { (cal.startOfDay(for: $0.day), $0) }, uniquingKeysWith: { a, _ in a })
-        var all: [Date] = []
-        var day = cal.startOfDay(for: week.start)
-        while day <= week.resetsAt { all.append(day); day = cal.date(byAdding: .day, value: 1, to: day)! }
+        let all = week.calendarDays
         let maxP = max(5, f.days.compactMap(\.percent).max() ?? 0)
         let today = cal.startOfDay(for: Date())
         return HStack(alignment: .bottom, spacing: 3) {
@@ -453,7 +432,6 @@ private struct UsageBarWeek: View {
 private struct UsageBarAccount: View {
     let now: Date
     @Environment(AppModel.self) private var model
-    @Environment(\.usageBarVertical) private var vertical
 
     /// Plan badge and name; list price and login expiry on a small line. Email and details in the tooltip.
     var body: some View {
@@ -483,7 +461,7 @@ private struct UsageBarAccount: View {
             Text(detail.joined(separator: " · ")).font(.caption2)
                 .foregroundStyle(expiresSoon ? Color.orange : Color.white.opacity(0.7))
         }
-        .fixedSize(horizontal: !vertical, vertical: true)
+        .fixedSize()
         .help(accountHelp(i))
     }
 
@@ -566,7 +544,7 @@ private struct UsageBarTokens: View {
         let _ = model.usage.version
         let st = model.usage.stats(project: nil)
         let active = st.sessions.filter { $0.last > Date().addingTimeInterval(-86400) }.count
-        UsageBarMetricGrid {
+        HStack(alignment: .center, spacing: 14) {
             UsageBarMetric(title: "Today", value: Fmt.tokens(st.today.tokens), detail: "\(st.today.messages) calls")
             UsageBarMetric(title: "5 h", value: Fmt.tokens(st.last5h.tokens), detail: "\(st.last5h.messages) calls")
             UsageBarMetric(title: "7 days", value: Fmt.tokens(st.last7d.tokens), detail: "\(st.last7d.messages) calls")
@@ -584,13 +562,13 @@ private struct UsageBarTokens: View {
 
 /// The top model and project of the last 7 days (a rolling window, not the plan's week), with their share of
 /// those tokens, and the next two on a small line.
-private struct UsageBarTop: View {
+struct UsageBarTop: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let _ = model.usage.version
         let shares = model.usage.topShares(since: Date().addingTimeInterval(-7 * 86400))
-        UsageBarStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             UsageBarShareList(title: "Model, last 7 days", items: shares.models, total: shares.total)
             UsageBarShareList(title: "Project, last 7 days", items: shares.projects, total: shares.total)
         }
@@ -598,7 +576,7 @@ private struct UsageBarTop: View {
     }
 
     /// Built in steps: one long `+` chain took the type checker too long on slower machines (CI).
-    private static func help(_ shares: TopShares) -> String {
+    static func help(_ shares: TopShares) -> String {
         func list(_ items: [NamedValue]) -> String {
             items.prefix(3).map { "\($0.name) \(Fmt.tokens(Int($0.value)))" }.joined(separator: ", ")
         }

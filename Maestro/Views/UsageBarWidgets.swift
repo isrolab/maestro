@@ -2,43 +2,42 @@ import SwiftUI
 
 // Small pieces of the usage bar (UsageBar.swift).
 
-extension EnvironmentValues {
-    /// The sections are laid out in the vertical floating bar.
-    @Entry var usageBarVertical = false
-}
+/// The current 5-hour session window, worked out from your activity (`UsageStats.windowStart`): it starts at
+/// the first message after a gap of 5 hours or more, or 5 hours after the previous window started when you
+/// work without such a gap. Used when the plan reports no 5-hour limit.
+struct SessionEstimate {
+    var start: Date, end: Date, tokens: Int, calls: Int
 
-enum UsageBarColumn {
-    /// Room for the week's 8 days, the widest part that can't wrap.
-    static let width: CGFloat = 232
-    static func gauge(_ vertical: Bool) -> CGFloat { vertical ? width : 170 }
-}
-
-/// Side by side in the horizontal bar, one under the other in the vertical one.
-struct UsageBarStack<Content: View>: View {
-    var alignment: VerticalAlignment = .center
-    let spacing: CGFloat
-    @ViewBuilder let content: Content
-    @Environment(\.usageBarVertical) private var vertical
-
-    var body: some View {
-        let layout = vertical ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                              : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
-        layout { content }
+    @MainActor init?(_ usage: UsageStore, now: Date) {
+        guard let start = usage.stats(project: nil).windowStart else { return nil }
+        let end = start.addingTimeInterval(5 * 3600)
+        guard end > now else { return nil }
+        let t = usage.totals(since: start)
+        self.start = start; self.end = end; tokens = t.tokens; calls = t.messages
     }
 }
 
-/// Figures in a line, or two per line in the vertical bar.
-struct UsageBarMetricGrid<Content: View>: View {
-    @ViewBuilder let content: Content
-    @Environment(\.usageBarVertical) private var vertical
-
-    var body: some View {
-        if vertical {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 2), alignment: .leading, spacing: 8) { content }
-        } else {
-            HStack(alignment: .center, spacing: 14) { content }
-        }
+extension LimitWindow {
+    /// Every day of the window, from the day it started to the day it resets (8 days for a week, e.g. Fri … Fri).
+    var calendarDays: [Date] {
+        var all: [Date] = []
+        var day = Calendar.current.startOfDay(for: start)
+        while day <= resetsAt { all.append(day); day = Calendar.current.date(byAdding: .day, value: 1, to: day)! }
+        return all
     }
+
+    /// "under pace": the share used compared with the share of the window gone.
+    var pace: String {
+        let diff = usedPercent - elapsedFraction * 100
+        return abs(diff) < 5 ? "on pace" : diff > 0 ? "ahead of pace" : "under pace"
+    }
+}
+
+/// "45%", or "<1%".
+func usageShare(_ v: Double, of total: Int) -> String {
+    guard total > 0 else { return "—" }
+    let p = v / Double(total) * 100
+    return p > 0 && p < 1 ? "<1%" : "\(Int(p.rounded()))%"
 }
 
 /// Filled bar with a tick where the window's elapsed time is.
@@ -91,13 +90,6 @@ struct UsageBarShareList: View {
     var title: String
     var items: [NamedValue]
     var total: Int
-    @Environment(\.usageBarVertical) private var vertical
-
-    private func share(_ v: Double) -> String {
-        guard total > 0 else { return "—" }
-        let p = v / Double(total) * 100
-        return p > 0 && p < 1 ? "<1%" : "\(Int(p.rounded()))%"
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -105,16 +97,16 @@ struct UsageBarShareList: View {
             if let first = items.first {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(first.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(share(first.value)).font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
+                    Text(usageShare(first.value, of: total)).font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
                 }
-                Text(items.dropFirst().prefix(2).map { "\($0.name) \(share($0.value))" }.joined(separator: " · "))
+                Text(items.dropFirst().prefix(2).map { "\($0.name) \(usageShare($0.value, of: total))" }.joined(separator: " · "))
                     .font(.caption2).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
             } else {
                 Text("—").font(.system(size: 13, weight: .semibold))
                 Text("no tokens yet").font(.caption2).foregroundStyle(.white.opacity(0.7))
             }
         }
-        .fixedSize(horizontal: !vertical, vertical: true)
+        .fixedSize()
     }
 }
 
@@ -122,6 +114,7 @@ struct UsageBarShareList: View {
 struct UsageBarRing: View {
     var fraction: Double
     var label: String
+    var size: CGFloat = 32
 
     var body: some View {
         let tint = UsageLevel(fraction: fraction).color(normal: .green)
@@ -132,9 +125,9 @@ struct UsageBarRing: View {
                     .stroke(tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text("\(Int((fraction * 100).rounded()))%")
-                    .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+                    .font(.system(size: size * 0.3, weight: .semibold).monospacedDigit())
             }
-            .frame(width: 32, height: 32)
+            .frame(width: size, height: size)
             Text(label).font(.system(size: 9)).foregroundStyle(.white.opacity(0.75))
         }
         .fixedSize()

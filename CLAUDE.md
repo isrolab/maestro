@@ -126,9 +126,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   moved (2026-12-29, exact mechanism not found). `safeAreaInset` and a titlebar accessory both hid content.
   Layouts can be tried in a throwaway test: NSHostingController with `sceneBridgingOptions`, a window with alpha 0,
   `cacheDisplay`.
-  Vertical floating bar (`usageBarVertical`, Settings › General): `UsageBarView.columns` sets the `usageBarVertical`
-  environment value, and sections reflow with `UsageBarStack` / `UsageBarMetricGrid` to `UsageBarColumn.width` (a new
-  section must fit it). The docked bar never sets it. `place` keeps one autosaved frame per orientation (the autosave
+  Vertical floating bar (`usageBarVertical`, Settings › General): `Views/UsageBarSlim.swift`, design B of three shown to
+  the user (2026-12-29, a wide column wasted space): 92 pt of content, main figure of each section, details in
+  tooltips, no Computers. A new section needs a slim form there too. The docked bar is always horizontal. `place` keeps one autosaved frame per orientation (the autosave
   name is cleared before moving, or the move overwrites the other's). `usageBarTwoColumns` mirrors `usageBarTwoRows`.
   `fit` switches to two rows when one row is wider than the screen, unless the user picked a layout
   (`usageBarRowsChosen`), and keeps the bar's left edge on screen.

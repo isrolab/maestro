@@ -3,8 +3,9 @@
 ## Unreleased
 
 ### Added
-- Vertical floating usage bar: Settings › General › Usage bar › Horizontal / Vertical. A narrow column with the same
-  sections (right-click: Two Columns; automatic when taller than the screen). Each shape remembers where you drag it.
+- Vertical floating usage bar: Settings › General › Usage bar › Horizontal / Vertical. A slim centred
+  strip (112 pt wide) with each section's main figure, the rest in the tooltips (right-click: Two Columns; automatic
+  when taller than the screen). Each shape remembers where you drag it.
 - Close Project (File menu, ⇧⌘W, and the toolbar's folder menu): stops the window's terminals, after asking when some
   still run, and goes back to "Choose a project folder". The window stays that way at the next launch.
 - Usage bar: a third ring for the startup disk (% used and its size; hover for used and available, purgeable space
