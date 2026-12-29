@@ -18,9 +18,9 @@ enum Palette {
 
     /// One-series charts (tokens per hour, bar lists, the heatmap).
     static let chart = adaptive(0)
-    /// Timeline states, matching the status dots: working green, waiting for you orange.
+    /// Timeline states: working green, waiting for you blue (the user's choice: orange looked like an alarm all day).
     static let working = adaptive(5)
-    static let waiting = adaptive(1)
+    static let waiting = adaptive(0)
 
     /// A model family's colour in the charts by model; "Other" takes the violet slot.
     static func color(for family: ModelFamily) -> Color {

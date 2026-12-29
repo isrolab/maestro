@@ -78,20 +78,20 @@ is repeated in the main window: the window is for the work, the bar for the figu
 
 **Activity**: everything about the work in one scrolling panel ("This project", or "All projects" until you close the panel).
 - Shared files: files two instances changed within 10 minutes (right-click to go to an instance).
-- Running instances: status (and how long each has been waiting for you), tokens, context %, CPU, RAM; click to go.
-- Weekly forecast: projected % at the reset at your current pace, or when you'd reach 100%, and the pace per hour
-  and per day. Readings are kept in `plan-history.json` (within a week usage only goes up, so a lower figure from
-  an idle session is ignored).
-- Timeline of today per instance (working / waiting for you).
-- Lines changed today: written by Claude (whole sessions active today); in "This project" also committed today and
-  not committed yet (only the project folder, even in a repository's subfolder), with a warning when 100+ lines
-  stay uncommitted over an hour.
 - Tokens per day over 30 days by model family (hover for details or switch to a table), tokens per hour today, and
   a heat map of when you work (weekday × hour, 4 weeks) with the hours where you hit a plan limit. Tokens come from
   `~/.claude/projects/**/*.jsonl` (read incrementally, about 10 s the first time).
 - Turn length (your message → Claude's final answer), from the transcripts, so it covers all your sessions:
   today's average, median and longest; in "All projects", a 7-day table per project (turns, average, longest).
 - Tool calls by type and files edited (7 days); today's API errors, one by one.
+- Running instances: status (and how long each has been waiting for you), tokens, context %, CPU, RAM; click to go.
+- Weekly forecast: projected % at the reset at your current pace, or when you'd reach 100%, and the pace per hour
+  and per day. Readings are kept in `plan-history.json` (within a week usage only goes up, so a lower figure from
+  an idle session is ignored).
+- Timeline of today per instance (green working, blue waiting for you).
+- Lines changed today: written by Claude (whole sessions active today); in "This project" also committed today and
+  not committed yet (only the project folder, even in a repository's subfolder), with a warning when 100+ lines
+  stay uncommitted over an hour.
 - Permission prompts of the last 7 days per rule (and per instance when several asked), with "Always allow…":
   adds the rule to the project's `.claude/settings.local.json` after asking. For `cd dir && cmd` the rule is for
   `cmd`; commands with `;`, `|`, `||`, `&`, redirections or substitutions, and interpreters or wrappers (`python3`,

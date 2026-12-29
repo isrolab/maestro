@@ -311,20 +311,20 @@
 <h2><span class="num">7</span>Activity panel</h2>
 <p>The left-hand panel. Everything about the work, in one scrolling list: who works and who waits, what they changed, how the tokens are spread over the days and hours, and the sessions. <b>This project</b> (its folder and subfolders) or <b>All projects</b>, at the top (it always opens on This project), with how many transcripts were read. The figures the usage bar already shows (plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk, the account) are not repeated here: the window is for the work, the bar for the figures.</p>
 <div class="side narrow">
-  <figure><img src="img/activity.jpg" alt=""><figcaption>Activity: running instances, forecast, timeline, lines changed, then the charts.</figcaption></figure>
+  <figure><img src="img/activity.jpg" alt=""><figcaption>Activity's sections (an older picture: the charts now come first, and waiting is blue).</figcaption></figure>
   <div>
     <table>
       <tr><th>Section</th><th>What it shows</th></tr>
       <tr><td>Same file changed by several instances</td><td class="wrap">Only when it happens: the shared files of the last 10 minutes and who changed them. Right-click: go to an instance.</td></tr>
-      <tr><td>Running instances</td><td class="wrap">Each instance's status ("Waiting 4m", orange after 10 minutes), tokens, context %, CPU and RAM. Click a row to go there.</td></tr>
-      <tr><td>Weekly forecast</td><td class="wrap">Where your week will be at the reset if you keep the same pace ("about 52% at the reset — fine"), or when you'd reach 100%; the pace per hour and per day.</td></tr>
-      <tr><td>Timeline of today</td><td class="wrap">One line per instance: green working, orange waiting for you. Gaps: starting, closed, or Maestro not running.</td></tr>
-      <tr><td>Lines changed today</td><td class="wrap">Written by Claude; committed today; not committed yet (with a warning at 100+ lines for over an hour). Only the project's folder counts, even inside a bigger repository.</td></tr>
       <tr><td>Tokens per day</td><td class="wrap">30 days, coloured by model; hover a day for the details, or switch to a table.</td></tr>
       <tr><td>Tokens per hour, When you work</td><td class="wrap">Today hour by hour; a heat map of the last 4 weeks (weekday × hour), red where you hit a plan limit.</td></tr>
       <tr><td>Turn length</td><td class="wrap">From your message to Claude's final answer: today's average, median, longest; a 7-day table per project in All projects.</td></tr>
       <tr><td>Tool calls</td><td class="wrap">By type over 7 days, and how many files were edited.</td></tr>
       <tr><td>API errors today</td><td class="wrap">Only when there are some: each error (limit reached, overloaded…), when and where.</td></tr>
+      <tr><td>Running instances</td><td class="wrap">Each instance's status ("Waiting 4m", orange after 10 minutes), tokens, context %, CPU and RAM. Click a row to go there.</td></tr>
+      <tr><td>Weekly forecast</td><td class="wrap">Where your week will be at the reset if you keep the same pace ("about 52% at the reset — fine"), or when you'd reach 100%; the pace per hour and per day.</td></tr>
+      <tr><td>Timeline of today</td><td class="wrap">One line per instance: green working, blue waiting for you. Gaps: starting, closed, or Maestro not running.</td></tr>
+      <tr><td>Lines changed today</td><td class="wrap">Written by Claude; committed today; not committed yet (with a warning at 100+ lines for over an hour). Only the project's folder counts, even inside a bigger repository.</td></tr>
       <tr><td>Permission prompts</td><td class="wrap">Per rule over 7 days, with <b>Always allow…</b> (see 3.2).</td></tr>
       <tr><td>Sessions</td><td class="wrap">The 15 latest Claude Code sessions: title, model, tool calls, tokens; for sessions that ran in Maestro also files, commits and lines (hover for the files). Right-click: Resume in a New Instance, Copy Session ID.</td></tr>
     </table>
@@ -334,7 +334,7 @@
 <!-- ============================== 8 ============================== -->
 <h2><span class="num">8</span>Dashboard and tabs</h2>
 <figure><img src="img/dashboard.jpg" alt=""><figcaption>A dashboard window: Code and Activity side by side.</figcaption></figure>
-<p>A dashboard window shows no terminals: it is for a side screen, where you keep an eye on everything while you work in the terminals on the main screen. Its instances are listed under "Not in a window" in the other windows, so you can bring them back.</p>
+<p>A dashboard window shows no terminals: it is for a side screen, where you keep an eye on everything while you work in the terminals on the main screen. Its instances are counted in the toolbar ("2 hidden"): click there to bring them back.</p>
 <table>
   <tr><th>Command</th><th>What it does</th></tr>
   <tr><td>File › New Dashboard Window <kbd>⌥⌘N</kbd></td><td class="wrap">Opens a dashboard on the same project.</td></tr>

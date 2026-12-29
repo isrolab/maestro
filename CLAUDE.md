@@ -308,7 +308,7 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
 - Text sizes in the window: `Font.panelHeading` / `panelText` / `panelDetail` / `panelFigure` (`Views/ChartStyle.swift`: 11
   semibold, 10, 9, 13 semibold), the top bar's sizes (the user's rule, 2026-12-29). No `.headline`, `.callout`, `.caption`
   in the panels or pane headers; terminals default to 10 pt too (`AppModel.defaultFontSize`); `.caption2` is medium weight, so it looks heavy.
-- Charts: Swift Charts; colours from `Palette` in `Views/ChartStyle.swift` (working = green slot, waiting = orange, heatmap = blue).
+- Charts: Swift Charts; colours from `Palette` in `Views/ChartStyle.swift` (working = green slot, waiting = blue in the timeline, heatmap = blue; status dots and alerts keep orange).
 - Shared with the iOS app (`Shared/`): `Fmt` (tokens, durations, countdowns, "5m ago"), `UsageLevel` (75% / 90%
   thresholds and colours of a plan limit), `readJSONObject(_:)` (file or data → `[String: Any]?`),
   `Data.writeAtomically(to:permissions:)`, `DashboardSnapshot` (instances carry `statusKey` = InstanceStatus raw value;
