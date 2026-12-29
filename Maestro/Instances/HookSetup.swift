@@ -1,21 +1,36 @@
 import Foundation
 
-enum AppPaths {
-    static let support: URL = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Maestro", isDirectory: true)
-    }()
-    static let events = support.appendingPathComponent("events", isDirectory: true)
-    static let hookScript = support.appendingPathComponent("maestro-hook.sh")
-    static let hookSettings = support.appendingPathComponent("maestro-settings.json")
-    static let statusLineScript = support.appendingPathComponent("maestro-statusline.sh")
+/// The files Maestro keeps in a support folder (~/Library/Application Support/Maestro; a temporary one in tests).
+struct SupportPaths: Sendable {
+    let root: URL
+    var events: URL { root.appendingPathComponent("events", isDirectory: true) }
+    var hookScript: URL { root.appendingPathComponent("maestro-hook.sh") }
+    var hookSettings: URL { root.appendingPathComponent("maestro-settings.json") }
+    var statusLineScript: URL { root.appendingPathComponent("maestro-statusline.sh") }
     /// Your own status line command, if you have one, so it keeps working in Maestro instances.
-    static let userStatusLine = support.appendingPathComponent("user-statusline.sh")
+    var userStatusLine: URL { root.appendingPathComponent("user-statusline.sh") }
     /// Latest status line input from Claude Code sessions outside Maestro.
-    static let globalStatus = support.appendingPathComponent("global-status.json")
-    static let originalStatusLine = support.appendingPathComponent("original-statusline.json")
+    var globalStatus: URL { root.appendingPathComponent("global-status.json") }
+    var originalStatusLine: URL { root.appendingPathComponent("original-statusline.json") }
     /// Latest status line input of every session, one file per session id (lines changed, context, plan).
-    static let sessionStatus = support.appendingPathComponent("sessions", isDirectory: true)
+    var sessionStatus: URL { root.appendingPathComponent("sessions", isDirectory: true) }
+
+    static let standard: SupportPaths = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return SupportPaths(root: base.appendingPathComponent("Maestro", isDirectory: true))
+    }()
+}
+
+enum AppPaths {
+    static var support: URL { SupportPaths.standard.root }
+    static var events: URL { SupportPaths.standard.events }
+    static var hookScript: URL { SupportPaths.standard.hookScript }
+    static var hookSettings: URL { SupportPaths.standard.hookSettings }
+    static var statusLineScript: URL { SupportPaths.standard.statusLineScript }
+    static var userStatusLine: URL { SupportPaths.standard.userStatusLine }
+    static var globalStatus: URL { SupportPaths.standard.globalStatus }
+    static var originalStatusLine: URL { SupportPaths.standard.originalStatusLine }
+    static var sessionStatus: URL { SupportPaths.standard.sessionStatus }
     static let activity = support.appendingPathComponent("activity.json")
     static let planHistory = support.appendingPathComponent("plan-history.json")
     static let savedInstances = support.appendingPathComponent("instances.json")
@@ -27,7 +42,7 @@ enum AppPaths {
         }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude", isDirectory: true)
     }()
-    static let claudeProjects = claudeHome.appendingPathComponent("projects", isDirectory: true)
+    static var claudeProjects: URL { claudeHome.appendingPathComponent("projects", isDirectory: true) }
 }
 
 /// Writes the hook script and the settings file passed to every instance with
@@ -39,16 +54,32 @@ enum HookSetup {
 
     /// Writes the scripts and settings. `clearEvents` only at launch: running instances keep reading their
     /// events file from an offset, so clearing it later (e.g. when "Track all sessions" changes) breaks them.
-    static func install(clearEvents: Bool = false) {
+    /// `claudeHome`: where your own status line is read from.
+    static func install(clearEvents: Bool = false, paths: SupportPaths = .standard, claudeHome: URL = AppPaths.claudeHome) {
         let fm = FileManager.default
-        try? fm.createDirectory(at: AppPaths.events, withIntermediateDirectories: true)
-        try? fm.createDirectory(at: AppPaths.sessionStatus, withIntermediateDirectories: true)
+        for dir in [paths.events, paths.sessionStatus] {
+            do { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+            catch { Log.files.error("Can't create \(dir.path, privacy: .public): \(error.localizedDescription, privacy: .public)") }
+        }
         // Clear events left by a previous run.
-        if clearEvents, let old = try? fm.contentsOfDirectory(at: AppPaths.events, includingPropertiesForKeys: nil) {
+        if clearEvents, let old = try? fm.contentsOfDirectory(at: paths.events, includingPropertiesForKeys: nil) {
             old.forEach { try? fm.removeItem(at: $0) }
         }
+        writeScript(hookScript(), to: paths.hookScript)
+        writeScript(statusLineScript(paths: paths), to: paths.statusLineScript)
+        installUserStatusLine(paths: paths, claudeHome: claudeHome)
+        do { try settingsJSON(paths: paths).writeAtomically(to: paths.hookSettings) }
+        catch { Log.files.error("Can't write the hook settings: \(error.localizedDescription, privacy: .public)") }
+    }
 
-        let script = """
+    private static func writeScript(_ text: String, to url: URL) {
+        do { try Data(text.utf8).writeAtomically(to: url, permissions: 0o755, keepExisting: false) }
+        catch { Log.files.error("Can't write \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)") }
+    }
+
+    /// The hook every instance runs: appends the event (stdin) as one line to $MAESTRO_EVENTS.
+    static func hookScript() -> String {
+        """
         #!/bin/sh
         # Maestro: report a Claude Code hook event to the app. Never blocks Claude.
         [ -n "$MAESTRO_EVENTS" ] || { cat >/dev/null; exit 0; }
@@ -60,77 +91,87 @@ enum HookSetup {
         # Parallel hooks of one instance append to the same file: one at a time, so lines never interleave.
         lock="$MAESTRO_EVENTS.lock"
         i=0
-        while ! mkdir "$lock" 2>/dev/null; do
-          i=$((i + 1)); [ "$i" -gt 100 ] && break    # a stale lock (killed hook): go on after ~2 s
+        got=0
+        while :; do
+          if mkdir "$lock" 2>/dev/null; then got=1; break; fi
+          i=$((i + 1))
+          if [ "$i" -gt 100 ]; then
+            # ~2 s. A lock older than 10 s was left by a killed hook (hooks time out after 5 s): take it over.
+            # A younger one belongs to a hook still writing: write anyway, but leave its lock to it.
+            if [ -n "$(find "$lock" -maxdepth 0 -mtime +10s 2>/dev/null)" ] && rmdir "$lock" 2>/dev/null \\
+               && mkdir "$lock" 2>/dev/null; then got=1; fi
+            break
+          fi
           sleep 0.02
         done
         printf '%s\\n' "$line" >> "$MAESTRO_EVENTS" 2>/dev/null
-        rmdir "$lock" 2>/dev/null
+        [ "$got" = 1 ] && rmdir "$lock" 2>/dev/null
         exit 0
 
         """
-        try? script.write(to: AppPaths.hookScript, atomically: true, encoding: .utf8)
-        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: AppPaths.hookScript.path)
+    }
 
-        // Status line: Claude Code passes it your plan usage (rate_limits). Save the latest payload
-        // next to the instance's events, then show your own status line if you have one.
-        let statusScript = """
+    /// Status line: Claude Code passes it your plan usage (rate_limits). Saves the latest payload next to the
+    /// instance's events (or to `globalStatus` for a session outside Maestro) and per session id, then runs your
+    /// own status line if you have one.
+    static func statusLineScript(paths: SupportPaths) -> String {
+        """
         #!/bin/sh
         input=$(cat)
         if [ -n "$MAESTRO_EVENTS" ]; then
           out="$MAESTRO_EVENTS.status"
         else
           # A Claude Code session outside Maestro (when tracking all sessions is on).
-          out=\(shellQuote(AppPaths.globalStatus.path))
+          out=\(shellQuote(paths.globalStatus.path))
         fi
         printf '%s' "$input" > "$out.$$.tmp" 2>/dev/null && mv -f "$out.$$.tmp" "$out"
+        # Only letters, digits and dashes: the id becomes a file name.
         sid=$(printf '%s' "$input" | sed -n 's/.*"session_id" *: *"\\([A-Za-z0-9-]*\\)".*/\\1/p' | head -n 1)
         if [ -n "$sid" ]; then
-          d=\(shellQuote(AppPaths.sessionStatus.path))
+          d=\(shellQuote(paths.sessionStatus.path))
           printf '%s' "$input" > "$d/$sid.json.$$" 2>/dev/null && mv -f "$d/$sid.json.$$" "$d/$sid.json"
         fi
-        U=\(shellQuote(AppPaths.userStatusLine.path))
+        U=\(shellQuote(paths.userStatusLine.path))
         [ -f "$U" ] && printf '%s' "$input" | /bin/sh "$U"
         exit 0
 
         """
-        try? statusScript.write(to: AppPaths.statusLineScript, atomically: true, encoding: .utf8)
-        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: AppPaths.statusLineScript.path)
-        installUserStatusLine()
-
-        var hooks: [String: Any] = [:]
-        for e in events {
-            hooks[e] = [["hooks": [["type": "command", "command": shellQuote(AppPaths.hookScript.path), "timeout": 5]]]]
-        }
-        if let data = try? JSONSerialization.data(withJSONObject: [
-            "hooks": hooks,
-            "statusLine": ["type": "command", "command": shellQuote(AppPaths.statusLineScript.path)],
-        ] as [String: Any], options: [.prettyPrinted, .sortedKeys]) {
-            try? data.write(to: AppPaths.hookSettings, options: .atomic)
-        }
     }
 
-    /// Copies the statusLine command from your ~/.claude settings (if any) so it is chained.
-    private static func installUserStatusLine() {
-        let fm = FileManager.default
+    /// The settings passed with `claude --settings`: every hook event runs the hook script; the status line.
+    static func settingsJSON(paths: SupportPaths) throws -> Data {
+        var hooks: [String: Any] = [:]
+        for e in events {
+            hooks[e] = [["hooks": [["type": "command", "command": shellQuote(paths.hookScript.path), "timeout": 5]]]]
+        }
+        return try JSONSerialization.data(withJSONObject: [
+            "hooks": hooks,
+            "statusLine": ["type": "command", "command": shellQuote(paths.statusLineScript.path)],
+        ] as [String: Any], options: [.prettyPrinted, .sortedKeys])
+    }
+
+    /// Copies the statusLine command from your Claude settings (if any) so it is chained.
+    private static func installUserStatusLine(paths: SupportPaths, claudeHome: URL) {
+        let tracking = GlobalTracking(claudeHome: claudeHome, paths: paths)
         var command: String?
         for name in ["settings.local.json", "settings.json"] {
-            let url = AppPaths.claudeHome.appendingPathComponent(name)
+            let url = claudeHome.appendingPathComponent(name)
             if let obj = readJSONObject(url),
                let sl = obj["statusLine"] as? [String: Any], let c = sl["command"] as? String, !c.isEmpty,
-               !GlobalTracking.isOurs(c) {
+               !tracking.isOurs(c) {
                 command = c
                 break
             }
         }
         // While tracking all sessions, your original status line is saved aside.
-        if command == nil, let original = GlobalTracking.savedOriginal?["command"] as? String, !original.isEmpty {
+        if command == nil, let original = tracking.savedOriginal?["command"] as? String, !original.isEmpty {
             command = original
         }
         if let command {
-            try? (command + "\n").write(to: AppPaths.userStatusLine, atomically: true, encoding: .utf8)
+            do { try Data((command + "\n").utf8).writeAtomically(to: paths.userStatusLine) }
+            catch { Log.files.error("Can't copy your status line: \(error.localizedDescription, privacy: .public)") }
         } else {
-            try? fm.removeItem(at: AppPaths.userStatusLine)
+            try? FileManager.default.removeItem(at: paths.userStatusLine)
         }
     }
 }
