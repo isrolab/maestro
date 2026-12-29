@@ -84,12 +84,9 @@
   tokens per day and per hour; when you work; turn length; tool calls; today's API errors; permission prompts; and
   one Sessions list (all Claude Code sessions, with files, commits and lines for those that ran in Maestro). The
   side-screen Dashboard shows the two side by side. Saved windows and `--panel git|files|usage` keep working.
-- The demo's week resets 45 hours after it is made, so it always shows a week under way.
 - Builds use pinned package versions: SwiftTerm 1.99.6 exactly, with a committed `Package.resolved`
   (`scripts/generate.sh`). Strict concurrency checking is on for every target.
 - `scripts/build.sh --install` waits until Maestro has really quit before replacing it, and stops if it doesn't.
-- `scripts/demo/make-demo.py` only deletes a folder it made itself (never your home or a folder above it);
-  `run-demo.sh` explains its arguments and says where your settings are saved.
 - Settings › iPhone & iPad lists exactly what the shared file contains (account name and email, plan, this Mac's
   name, project folder names, instance names, figures) and what never is, and shows when it was last written or
   why the last write failed.

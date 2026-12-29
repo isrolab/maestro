@@ -54,7 +54,6 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Terminal text in snapshots is unreliable: grid panes often come out blank (always on the first run after an
   install, and when the Mac is loaded, e.g. a simulator booting), while the tabs layout usually has the text. Keep
   every snapshot of a run (copy window-0.png every few seconds) and pick one with text, or use the tabs layout.
-  The demo's week resets 45 h after the demo is made (a fixed weekday showed an empty week right after the reset).
 - Don't mention earlier names of the app anywhere (code, docs, commits).
 - Scripts in the support folder: `maestro-hook.sh`, `maestro-statusline.sh`, `maestro-settings.json`, and
   `user-statusline.sh` (copy of the user's own statusLine command, which ours chains to); env vars `MAESTRO_*`.
@@ -275,10 +274,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   uncovered → gone; vertical bar 112 pt wide against the right edge. Don't filter that list by app name: a third
   app covering Maestro was missed that way.
 - Installed app, 2026-12-29, the user confirming: no blurred band over the terminals' headers since `SlidingPanels`; dragging the
-  panels' edges; the usage row's right-click menu and tooltips.
+  panels' edges; the usage row's right-click menu and tooltips; the ✕ on a terminal and Close All.
 
 ## Not yet verified with real use
-The ✕ and Close All, installed on 2026-12-29 (their rules are unit-tested, the toolbar was rendered in a replica).
 Dragging the window by the usage bar's row, its "+N", and the row in narrower windows (only rendered hidden, with a replica of the buttons, macOS 27).
 "N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
@@ -288,7 +286,7 @@ Permission prompts answered from Maestro ("Always allow…"), the Activity timel
 the pane-header context gauge / lines, layout presets across 3 screens.
 Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with git on a test repo, not in the panel.
 
-## iOS app, account, demo (2026-12-23)
+## iOS app, account (2026-12-23)
 - Target `MaestroMobile` (iOS 17, iPhone + iPad, bundle `com.isrolab.maestro.mobile`) shares `Shared/` with the Mac
   app. The Mac (not sandboxed, no entitlement needed) writes `~/Library/Mobile Documents/com~apple~CloudDocs/Maestro/
   <computer>.json` every 60 s (`DashboardExport`, observable: `lastWrite` / `lastError` and the list of what is
@@ -300,14 +298,9 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   `~/.claude.json` (honour `CLAUDE_CONFIG_DIR`). The user's plan "Ultra" is `max` / `max_20x` there. Sign in/out
   only through `claude auth login|logout`; never touch credentials. List prices are hard-coded (claude.com/pricing).
 - Settings opens with `@Environment(\.openSettings)`; `showSettingsWindow:` does nothing on macOS 14+.
-- Demo/screenshots: `scripts/demo/make-demo.py <home>` (refuses /, your home, any folder above it, and a non-empty
-  folder without the `.maestro-demo` marker it writes, since it deletes and rebuilds the folder) builds a fake home (acme-shop repo, 30 days of transcripts,
-  account Sam Rivera, a fake `claude` that plays 4 roles), `scripts/demo/run-demo.sh <home>` runs the installed app on
-  it (HOME + CFFIXED_USER_HOME + ZDOTDIR; UserDefaults are NOT redirected, so it saves and restores them). Quit the
-  user's Maestro first (the script refuses otherwise) and relaunch it afterwards. Transcript records must be compact
-  JSON: the scanner matches `"type":"assistant"` byte for byte.
-- There is no user guide any more (removed on 2026-12-29 at the user's request; it is in git history before that): the
-  README is the only user-facing doc. Don't recreate it.
+- Made-up transcript records (tests, trying things out) must be compact JSON: the scanner matches `"type":"assistant"` byte for byte.
+- There is no user guide and no demo (`scripts/demo`) any more, removed on 2026-12-29 at the user's request (both are in git
+  history before that): the README is the only user-facing doc. Don't recreate them.
 
 ## Conventions
 - Claude decides when to commit (one commit per feature/fix, then push). Before every commit: document the change

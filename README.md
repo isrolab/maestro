@@ -195,7 +195,6 @@ Maestro/Views      SwiftUI views
 Shared             used by both apps: DashboardSnapshot (the exported file's format), Fmt, UsageLevel, JSON helpers
 MaestroTests       unit tests (Swift Testing), run with scripts/test.sh
 MaestroMobile      iPhone/iPad app
-scripts/demo       demo home (fake project, fake claude) to try or picture the app without your own data
 ```
 
 Project: XcodeGen spec `project.yml` → `Maestro.xcodeproj` (generated, not in git), target and scheme `Maestro`,

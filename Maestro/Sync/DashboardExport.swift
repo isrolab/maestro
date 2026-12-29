@@ -20,7 +20,7 @@ final class DashboardExport {
     static let iCloudDrive = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
     static var folder: URL { iCloudDrive.appendingPathComponent(DashboardSnapshot.folderName, isDirectory: true) }
-    /// This Mac's name (MAESTRO_COMPUTER_NAME overrides it, for the documentation demo).
+    /// This Mac's name (MAESTRO_COMPUTER_NAME overrides it, to try things out).
     /// From the system configuration store (fast; `Host.current().localizedName` can block on the network).
     static let computerName: String = ProcessInfo.processInfo.environment["MAESTRO_COMPUTER_NAME"]
         ?? (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? "Mac"
