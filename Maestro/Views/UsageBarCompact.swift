@@ -7,10 +7,11 @@ struct UsageBarStrip: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            UsageBarCompact()
-                .padding(.horizontal, 24)
+            // In an overlay, the figures can't change the row's size: SwiftUI doesn't lay out the window again each second.
+            Color.clear
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.height - 1)
+                .overlay { UsageBarCompact().padding(.horizontal, 24) }
                 .background(UsageBarMouse())
                 .background(Color(nsColor: .windowBackgroundColor))
             Divider()
@@ -22,6 +23,9 @@ struct UsageBarStrip: View {
 /// a little tighter (`usageBarDense`). A narrower window gets two short lines per section, details in the tooltips: first
 /// the `roomy` form (each day's %, the pace, the next models and projects), then the compact one. Sections that still
 /// don't fit go behind a "+2" button, which shows the whole bar.
+///
+/// `ViewThatFits` updates every form it tries, so it only tries still copies (`usageBarMeasuring`: no countdown, no CPU
+/// figures), hidden. The form it picks is drawn over them, the only one that follows the clock.
 struct UsageBarCompact: View {
     @Environment(AppModel.self) private var model
     @AppStorage("usageBarShowAccount") private var showAccount = true
@@ -37,22 +41,54 @@ struct UsageBarCompact: View {
         let all = sections
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
             ViewThatFits(in: .horizontal) {
-                if !all.isEmpty {
-                    ForEach(Self.scales, id: \.self) { full(all, scale: $0, dense: false, now: ctx.date) }
-                    full(all, scale: 1, dense: true, now: ctx.date)
+                ForEach(Self.forms(sections: all.count), id: \.self) { form in
+                    view(form, of: all, now: ctx.date)
+                        .hidden()
+                        .preference(key: PickedForm.self, value: form)
                 }
-                row(all, hidden: 0, now: ctx.date, roomy: true)
-                ForEach(Array(stride(from: all.count, through: 1, by: -1)), id: \.self) { n in
-                    row(Self.keep(n, of: all), hidden: all.count - n, now: ctx.date)
-                }
-                row(Self.keep(1, of: all), hidden: max(0, all.count - 1), now: ctx.date, days: false)
-                row([], hidden: all.count, now: ctx.date)
+            }
+            .environment(\.usageBarMeasuring, true)
+            .overlayPreferenceValue(PickedForm.self) { form in
+                if let form { view(form, of: all, now: ctx.date) }
             }
         }
     }
 
+    /// One way to show the bar.
+    enum Form: Hashable {
+        /// The floating bar's sections, whole.
+        case full(scale: CGFloat, dense: Bool)
+        /// Two short lines per section, for the `count` that matter most.
+        case short(count: Int, roomy: Bool, days: Bool)
+    }
+
+    /// What `ViewThatFits` tries, in order; the last one when none fits.
+    nonisolated static func forms(sections n: Int) -> [Form] {
+        var all: [Form] = []
+        if n > 0 { all = scales.map { .full(scale: $0, dense: false) } + [.full(scale: 1, dense: true)] }
+        all.append(.short(count: n, roomy: true, days: true))
+        all += stride(from: n, through: 1, by: -1).map { .short(count: $0, roomy: false, days: true) }
+        if n > 0 { all.append(.short(count: 1, roomy: false, days: false)) }
+        all.append(.short(count: 0, roomy: false, days: true))
+        return all
+    }
+
+    /// The form `ViewThatFits` picked: it passes on the preferences of that one only.
+    private struct PickedForm: PreferenceKey {
+        static var defaultValue: Form? { nil }
+        static func reduce(value: inout Form?, nextValue: () -> Form?) { value = value ?? nextValue() }
+    }
+
+    @ViewBuilder private func view(_ form: Form, of all: [UsageBarSection], now: Date) -> some View {
+        switch form {
+        case .full(let scale, let dense): full(all, scale: scale, dense: dense, now: now)
+        case .short(let n, let roomy, let days):
+            row(Self.keep(n, of: all), hidden: all.count - n, now: now, roomy: roomy, days: days)
+        }
+    }
+
     /// Biggest first.
-    static let scales: [CGFloat] = [1.125, 1.1, 1.05, 1]
+    nonisolated static let scales: [CGFloat] = [1.125, 1.1, 1.05, 1]
 
     /// The floating bar's sections, whole.
     private func full(_ shown: [UsageBarSection], scale: CGFloat, dense: Bool, now: Date) -> some View {
@@ -65,11 +101,11 @@ struct UsageBarCompact: View {
         .environment(\.usageBarDense, dense)
         .environment(\.usageBarScale, scale)
         .foregroundStyle(.primary)
-        .overlay(UsageBarMouse())
+        .modifier(UsageBarMouseOverlay())
         .fixedSize()
     }
 
-    private func row(_ shown: [UsageBarSection], hidden: Int, now: Date, roomy: Bool = false, days: Bool = true) -> some View {
+    private func row(_ shown: [UsageBarSection], hidden: Int, now: Date, roomy: Bool, days: Bool) -> some View {
         HStack(spacing: 10) {
             HStack(spacing: roomy ? 14 : 10) {
                 ForEach(Array(shown.enumerated()), id: \.element) { i, section in
@@ -78,7 +114,7 @@ struct UsageBarCompact: View {
                 }
                 if shown.isEmpty && hidden == 0 { Text("Right-click to choose what to show").font(.caption).foregroundStyle(.secondary) }
             }
-            .overlay(UsageBarMouse())
+            .modifier(UsageBarMouseOverlay())
             if hidden > 0 { UsageBarMore(count: hidden) }
         }
         .fixedSize()
@@ -108,6 +144,12 @@ struct UsageBarCompact: View {
         let dropped = Set(leastImportantFirst.filter(all.contains).prefix(max(0, all.count - n)))
         return all.filter { !dropped.contains($0) }
     }
+}
+
+/// The copies that are only measured need no mouse.
+private struct UsageBarMouseOverlay: ViewModifier {
+    @Environment(\.usageBarMeasuring) private var measuring
+    func body(content: Content) -> some View { content.overlay { if !measuring { UsageBarMouse() } } }
 }
 
 /// "+2": the sections the window has no room for.
@@ -228,9 +270,7 @@ private struct UsageBarCompactSection: View {
             }
             .frame(width: roomy ? 160 : 104)
             VStack(alignment: .leading, spacing: 1) {
-                TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                    figure((estimated ? "≈" : "") + Fmt.hoursCountdown(end.timeIntervalSince(ctx.date)))
-                }
+                UsageBarClock { figure((estimated ? "≈" : "") + Fmt.hoursCountdown(end.timeIntervalSince($0))) }
                 small((estimated ? "ends " : "resets ") + end.formatted(estimated ? .dateTime.hour().minute()
                                                                        : .dateTime.weekday(.abbreviated).hour().minute()))
             }
@@ -361,14 +401,21 @@ private struct UsageBarCompactSection: View {
 /// On its own: `model.system` changes every 3 s and shouldn't redraw the other sections.
 private struct UsageBarCompactSystem: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.usageBarMeasuring) private var measuring
 
     var body: some View {
         let sys = model.system
         HStack(spacing: 7) {
-            ring(sys.cpuFraction, "CPU", help: "\(sys.cores) cores, load \(String(format: "%.1f", sys.load1))")
-            ring(sys.memoryFraction, "RAM", help: "\(Fmt.bytes(sys.usedMemory)) used of \(Fmt.bytes(sys.physicalMemory))")
-            if sys.diskTotal > 0 {
-                ring(sys.diskFraction, "Disk", help: "\(Fmt.diskBytes(sys.diskFree)) available of \(Fmt.diskBytes(sys.diskTotal))")
+            if measuring {      // the same width whatever the figures
+                ring(0, "CPU", help: "")
+                ring(0, "RAM", help: "")
+                if sys.hasDisk { ring(0, "Disk", help: "") }
+            } else {
+                ring(sys.cpuFraction, "CPU", help: "\(sys.cores) cores, load \(String(format: "%.1f", sys.load1))")
+                ring(sys.memoryFraction, "RAM", help: "\(Fmt.bytes(sys.usedMemory)) used of \(Fmt.bytes(sys.physicalMemory))")
+                if sys.hasDisk {
+                    ring(sys.diskFraction, "Disk", help: "\(Fmt.diskBytes(sys.diskFree)) available of \(Fmt.diskBytes(sys.diskTotal))")
+                }
             }
         }
     }

@@ -40,6 +40,17 @@ func usageShare(_ v: Double, of total: Int) -> String {
     return p > 0 && p < 1 ? "<1%" : "\(Int(p.rounded()))%"
 }
 
+/// Something that changes every second (a countdown); still in the copies that are only measured, whose size it doesn't
+/// change: the digits are all as wide.
+struct UsageBarClock<Content: View>: View {
+    @ViewBuilder let content: (Date) -> Content
+    @Environment(\.usageBarMeasuring) private var measuring
+
+    var body: some View {
+        if measuring { content(.now) } else { TimelineView(.periodic(from: .now, by: 1)) { content($0.date) } }
+    }
+}
+
 /// Filled bar with a tick where the window's elapsed time is.
 struct UsageBarPace: View {
     var used: Double

@@ -122,6 +122,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Maestro uses much less CPU while you do nothing in it: every second, the usage bar in its windows drew again each size it could have,
+  and the window was laid out again. Only the size on screen follows the clock now (measured on the bar alone: 14–36% of a core before, about 2% after).
 - iPhone and iPad: the figures of a Mac that is asleep no longer count in "Today", "Last 5 h" or any other period that is over, and its
   terminals are grey with what they were doing when last seen.
 - Switch Account: the plan usage of the previous account goes away. It could stay for days when the new account's week resets earlier.

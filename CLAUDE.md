@@ -129,6 +129,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   that fits (at most 1.125: 1.25 was too big for the user) (`usageBarScale`; sizes in those sections go through `.barFont` and `* scale`), then tight (`usageBarDense`,
   about 1,165 pt with the user's sections), roomy, compact, then fewer sections (`leastImportantFirst`) with "+N". Shared
   sections use `.foreground`, never `.white` (light mode).
+  CPU (2026-12-30): `ViewThatFits` updates all the forms it tries, so it tries hidden still copies (`usageBarMeasuring`), and the form picked (a
+  preference: only its own passes) is drawn live over them. Anything in a section that changes by itself must stand still when measuring, at the
+  same width: `UsageBarClock` for a countdown, 0% rings. The row's content is in an overlay so that it can't make the whole window lay
+  out again. Hidden window, CPU sampled every 3 s: 14% → 2% of a core at 1,875 pt, 36% → 1.4% at 1,250 pt.
   Toolbar: an item gets the width it asks for and the buttons go into the » menu when that is too much; `.principal`
   and the window title each take ~100 pt more. So the project's name is in the folder button (`NoToolbarTitle`), and
   two `ToolbarFiller`s, empty `.navigation` items, keep `ViewSwitcher` in the window's middle and the other buttons on the right; `ToolbarSpace` computes their exact widths

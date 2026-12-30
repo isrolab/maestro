@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import SwiftUI
 import Testing
 @testable import Maestro
 
@@ -37,6 +38,27 @@ struct UsageBarCompactTests {
         #expect(UsageBarCompact.keep(1, of: all) == [.outage])
         #expect(UsageBarCompact.keep(0, of: all) == [])
         #expect(UsageBarCompact.keep(1, of: [.session, .week, .tokens]) == [.week])
+    }
+
+    @Test func theBiggestFormIsTriedFirst() {
+        let forms = UsageBarCompact.forms(sections: 3)
+        #expect(forms == [.full(scale: 1.125, dense: false), .full(scale: 1.1, dense: false), .full(scale: 1.05, dense: false),
+                          .full(scale: 1, dense: false), .full(scale: 1, dense: true),
+                          .short(count: 3, roomy: true, days: true), .short(count: 3, roomy: false, days: true),
+                          .short(count: 2, roomy: false, days: true), .short(count: 1, roomy: false, days: true),
+                          .short(count: 1, roomy: false, days: false), .short(count: 0, roomy: false, days: true)])
+        #expect(Set(forms).count == forms.count)        // ForEach identifies them by value
+        #expect(UsageBarCompact.forms(sections: 0).first == .short(count: 0, roomy: true, days: true))   // "Right-click to choose…"
+    }
+
+    /// The form shown is picked by measuring copies that stand still: they must be as wide as the live one.
+    @MainActor @Test func stillCopiesAreAsWideAsTheLiveBar() {
+        func size(_ view: some View, measuring: Bool = false) -> CGSize {
+            NSHostingController(rootView: view.environment(\.usageBarMeasuring, measuring)).sizeThatFits(in: CGSize(width: 1000, height: 1000))
+        }
+        let clock = UsageBarClock { now in Text(Fmt.hoursCountdown(Date(timeIntervalSince1970: 4e9).timeIntervalSince(now))).barFont(20, .semibold, mono: true).fixedSize() }
+        #expect(size(clock).width > 20 && size(clock) == size(clock, measuring: true))
+        #expect(size(UsageBarRing(fraction: 0, label: "CPU")) == size(UsageBarRing(fraction: 1, label: "CPU")))
     }
 
     @MainActor @Test func theTightBarRoundsAndShrinks() {

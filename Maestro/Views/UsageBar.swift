@@ -176,6 +176,8 @@ extension EnvironmentValues {
     @Entry var usageBarDense = false
     /// How much bigger than the floating bar the full sections are drawn (the row in Maestro's windows).
     @Entry var usageBarScale: CGFloat = 1
+    /// A hidden copy, there only for its size (UsageBarCompact): nothing in it follows the clock or the CPU.
+    @Entry var usageBarMeasuring = false
 }
 
 // The sections use `.foreground`: white in the floating bar, the window's text colour in its row.
@@ -294,8 +296,8 @@ private struct UsageBarSession: View {
         let end = live?.resetsAt ?? e?.end
         return VStack(alignment: .leading, spacing: 1) {
             Text("Session reset in").barFont(10).foregroundStyle(.foreground.opacity(0.75))
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                Text(end.map { (live == nil ? "≈" : "") + Fmt.hoursCountdown($0.timeIntervalSince(ctx.date)) } ?? "—")
+            UsageBarClock { now in
+                Text(end.map { (live == nil ? "≈" : "") + Fmt.hoursCountdown($0.timeIntervalSince(now)) } ?? "—")
                     .barFont(dense ? 17 : 20, .semibold, mono: true)
             }
             Text(live != nil ? live!.resetsAt.formatted(.dateTime.weekday(.abbreviated).hour().minute())
@@ -359,8 +361,8 @@ private struct UsageBarWeek: View {
     private func countdown(_ w: LimitWindow) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text("Weekly reset in").barFont(10).foregroundStyle(.foreground.opacity(0.75))
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                Text(Fmt.hoursCountdown(w.resetsAt.timeIntervalSince(ctx.date)))
+            UsageBarClock { now in
+                Text(Fmt.hoursCountdown(w.resetsAt.timeIntervalSince(now)))
                     .barFont(dense ? 17 : 20, .semibold, mono: true)
             }
             Text(w.resetsAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
@@ -501,20 +503,36 @@ private struct UsageBarSystem: View {
     @Environment(AppModel.self) private var model
     @Environment(\.usageBarDense) private var dense
     @Environment(\.usageBarScale) private var scale
+    @Environment(\.usageBarMeasuring) private var measuring
 
     var body: some View {
         let sys = model.system
         HStack(spacing: dense ? 6 : 8 * scale) {
-            UsageBarRing(fraction: sys.cpuFraction, label: "CPU · \(sys.cores) cores")
-                .help(String(format: "CPU: %.0f%% busy, load %.1f on %d cores.", sys.cpuFraction * 100, sys.load1, sys.cores))
-            UsageBarRing(fraction: sys.memoryFraction, label: "RAM · \(Fmt.bytes(sys.physicalMemory))")
-                .help("RAM: \(Fmt.bytes(sys.usedMemory)) used of \(Fmt.bytes(sys.physicalMemory)), "
-                      + "\(Fmt.bytes(sys.physicalMemory - min(sys.usedMemory, sys.physicalMemory))) free.")
-            if sys.diskTotal > 0 {
-                UsageBarRing(fraction: sys.diskFraction, label: "Disk · \(Fmt.diskBytes(sys.diskTotal, whole: dense))")
-                    .help("Startup disk: \(Fmt.diskBytes(sys.diskTotal - min(sys.diskFree, sys.diskTotal))) used of "
-                          + "\(Fmt.diskBytes(sys.diskTotal)), \(Fmt.diskBytes(sys.diskFree)) available (purgeable space counts as available, as in Finder).")
-            }
+            if measuring { still(sys) } else { live(sys) }
+        }
+    }
+
+    /// Only what gives the section its width: the labels, whatever the figures.
+    @ViewBuilder private func still(_ sys: SystemMonitor) -> some View {
+        UsageBarRing(fraction: 0, label: cpuLabel(sys))
+        UsageBarRing(fraction: 0, label: ramLabel(sys))
+        if sys.hasDisk { UsageBarRing(fraction: 0, label: diskLabel(sys)) }
+    }
+
+    private func cpuLabel(_ sys: SystemMonitor) -> String { "CPU · \(sys.cores) cores" }
+    private func ramLabel(_ sys: SystemMonitor) -> String { "RAM · \(Fmt.bytes(sys.physicalMemory))" }
+    private func diskLabel(_ sys: SystemMonitor) -> String { "Disk · \(Fmt.diskBytes(sys.diskTotal, whole: dense))" }
+
+    @ViewBuilder private func live(_ sys: SystemMonitor) -> some View {
+        UsageBarRing(fraction: sys.cpuFraction, label: cpuLabel(sys))
+            .help(String(format: "CPU: %.0f%% busy, load %.1f on %d cores.", sys.cpuFraction * 100, sys.load1, sys.cores))
+        UsageBarRing(fraction: sys.memoryFraction, label: ramLabel(sys))
+            .help("RAM: \(Fmt.bytes(sys.usedMemory)) used of \(Fmt.bytes(sys.physicalMemory)), "
+                  + "\(Fmt.bytes(sys.physicalMemory - min(sys.usedMemory, sys.physicalMemory))) free.")
+        if sys.hasDisk {
+            UsageBarRing(fraction: sys.diskFraction, label: diskLabel(sys))
+                .help("Startup disk: \(Fmt.diskBytes(sys.diskTotal - min(sys.diskFree, sys.diskTotal))) used of "
+                      + "\(Fmt.diskBytes(sys.diskTotal)), \(Fmt.diskBytes(sys.diskFree)) available (purgeable space counts as available, as in Finder).")
         }
     }
 }

@@ -16,6 +16,7 @@ final class SystemMonitor {
 
     /// The startup disk (the volume of /): size, and what is free counting purgeable space, as Finder does.
     private(set) var diskTotal: UInt64 = 0
+    var hasDisk: Bool { diskTotal > 0 }
     private(set) var diskFree: UInt64 = 0
     @ObservationIgnored private var diskSampled = Date.distantPast
     var diskFraction: Double { diskTotal == 0 ? 0 : Double(diskTotal - min(diskFree, diskTotal)) / Double(diskTotal) }
@@ -107,7 +108,7 @@ final class SystemMonitor {
         Task.detached(priority: .utility) {
             guard let (total, free) = Self.readDisk() else { return }
             await MainActor.run {
-                self.diskTotal = total
+                if self.diskTotal != total { self.diskTotal = total }
                 self.diskFree = free
             }
         }
