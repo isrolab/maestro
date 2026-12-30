@@ -219,6 +219,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   wins. Colour, fade and 1.5 s rhythm measured on the recording; there the light slides left to right on both edges at once, here it runs
   clockwise (a tall terminal's sides would flash). Core Animation on four thin strips, no mask and no SwiftUI animation: the app itself
   must not redraw while Claude works. `cacheDisplay` doesn't show it moving: set the strips' transforms and `layer.render(in:)`.
+- One pane shows one terminal: `InstancePane` has `.id(instance.id)` in tabs and zoom, and `TerminalHost.attach` removes any other
+  terminal from its container. Without both, going A → B → A left B on top while A had the keyboard (fixed 2026-12-30, tested).
 - `GridShape` (Views/StartButtons.swift) is the one rule for the grid's rows: the panes, the start buttons' and Arrange's previews.
 - The grid is `PaneGrid` (dividers: `ResizeHandle`, shared with `SlidingPanels`), not HSplitView / VSplitView: they kept old sizes when a pane was added (a tiny new row,
   2026-12-30) and can't be reset. Dragged sizes: `WindowConfig.gridSizes`, used only while they fit the rows' shape, else even. Adding, closing or

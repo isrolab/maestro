@@ -17,6 +17,20 @@ import Testing
         #expect(!dimmed(a, focused: b, in: []))                  // zoomed or in a tab: alone on screen
     }
 
+    /// Going from one tab to another and back used to leave the other terminal on top of the one with the focus.
+    @Test func aPaneShowsOnlyItsOwnTerminal() {
+        let pane = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 200)), a = NSView(), b = NSView()
+        for t in [a, b, a] {
+            TerminalHost.attach(t, to: pane)
+            #expect(pane.subviews.count == 1 && pane.subviews.first === t)
+            #expect(t.frame == pane.bounds)
+        }
+        // Moving to another pane leaves the first one empty.
+        let other = NSView()
+        TerminalHost.attach(a, to: other)
+        #expect(pane.subviews.isEmpty && a.superview === other)
+    }
+
     /// `TerminalFocus` relies on it.
     @Test func aWindowReportsItsFirstResponder() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)

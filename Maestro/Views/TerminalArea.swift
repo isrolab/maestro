@@ -27,6 +27,7 @@ struct TerminalArea: View {
             }
         } else if config.zoomed, let sel = list.first(where: { $0.id == config.selectedInstanceID }) {
             InstancePane(instance: sel, windowID: windowID, zoomed: true)
+                .id(sel.id)      // another terminal is another pane: its own header state and terminal host
         } else if config.layout == .tabs {
             TabsLayout(windowID: windowID, list: list, selected: config.selectedInstanceID)
         } else {
@@ -70,6 +71,7 @@ private struct TabsLayout: View {
             }
             Divider()
             InstancePane(instance: current, windowID: windowID, zoomed: false)
+                .id(current.id)
         }
     }
 }
@@ -386,14 +388,15 @@ struct TerminalHost: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSView {
         let v = NSView()
-        attach(to: v)
+        Self.attach(instance.terminal, to: v)
         return v
     }
 
-    func updateNSView(_ v: NSView, context: Context) { attach(to: v) }
+    func updateNSView(_ v: NSView, context: Context) { Self.attach(instance.terminal, to: v) }
 
-    private func attach(to container: NSView) {
-        let t = instance.terminal
+    /// A container shows one terminal: another one left under or over it would hide the one you type in.
+    static func attach(_ t: NSView, to container: NSView) {
+        for other in container.subviews where other !== t { other.removeFromSuperview() }
         guard t.superview !== container else { return }
         t.removeFromSuperview()
         t.frame = container.bounds
