@@ -35,9 +35,9 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 **Claude instances (no limit)**
 - **New Terminal**, the **+** in the toolbar (⌘T), starts a new `claude` in the window's project folder, a real terminal (SwiftTerm) through your login shell, so PATH, keys and behaviour match Terminal. When `claude` quits, the pane becomes a plain shell; `exit` closes it.
 - An empty window offers 1, 2, 4 or 6 terminals; each button draws the layout you will get (e.g. 2 × 2).
-- Grid or tabs; double-click a pane header to zoom it. In the grid, drag the lines between terminals to resize them. With
-  another number of terminals they share the room equally again; the sizes you dragged come back with the arrangement
-  they were made for, until you drag again or use Arrange.
+- Grid or tabs; double-click a pane header to zoom it. In the grid, drag the lines between terminals to resize them. A
+  terminal added, closed or moved to another window always evens out the sizes; they stay as you set them when Maestro reopens or a
+  terminal restarts.
 - **Arrange** (the grid icon next to the + in the toolbar) draws the layouts possible for the terminals you have (2 × 2, 4 side by
   side, 3 + 1, stacked…, up to 6 columns): click one to switch to it with even sizes, or the current one just to even them out
   (also Layout › Even Out Terminal Sizes, ⌥⌘E).

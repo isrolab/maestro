@@ -48,7 +48,9 @@ struct WindowConfig: Codable, Hashable {
     }
 
     /// Without this, a zoomed pane that closes would leave the window zooming into the next pane clicked.
+    /// The terminals left share the room equally.
     mutating func instanceClosed(_ id: UUID) {
+        gridSizes = nil
         guard selectedInstanceID == id else { return }
         selectedInstanceID = nil
         zoomed = false
@@ -315,6 +317,7 @@ final class AppModel {
         update(window) {
             $0.layout = closed.layout
             $0.columns = closed.columns
+            $0.gridSizes = nil
         }
         let opened = closed.instances.map { old in
             // A new id: the closed process may still be writing its last events under the old one.
@@ -333,7 +336,8 @@ final class AppModel {
     @discardableResult
     private func resume(_ s: SavedInstance, in window: UUID) -> ClaudeInstance? {
         UsageStore.transcriptExists(sessionID: s.sessionID)
-            ? newInstance(in: window, resume: s) : newInstance(in: window, cwd: s.cwd, name: s.name)
+            ? newInstance(in: window, resume: s, keepingSizes: true)
+            : newInstance(in: window, cwd: s.cwd, name: s.name, keepingSizes: true)
     }
 
     /// Back to "Choose a project folder" in this window, after closing the terminals it shows (asks first when some
@@ -403,8 +407,9 @@ final class AppModel {
     @discardableResult
     /// `launchArgs`: extra `claude` arguments for this instance only, after the ones from Settings (see `--claude-args`).
     /// `name`: keep an existing instance's name when it starts a new conversation (no transcript to resume yet).
+    /// `keepingSizes`: for terminals coming back (relaunch, restart, saved layout); a new one evens out the sizes.
     func newInstance(in window: UUID, cwd: String? = nil, name: String? = nil, resume: SavedInstance? = nil,
-                     launchArgs: String = "") -> ClaudeInstance? {
+                     launchArgs: String = "", keepingSizes: Bool = false) -> ClaudeInstance? {
         guard let dir = cwd ?? resume?.cwd ?? config(window).projectPath else {
             chooseProject(for: window)
             guard config(window).projectPath != nil else { return nil }
@@ -429,7 +434,10 @@ final class AppModel {
             self.close(inst)
         }
         instances.append(inst)
-        update(window) { $0.selectedInstanceID = inst.id }
+        update(window) {
+            $0.selectedInstanceID = inst.id
+            if !keepingSizes { $0.gridSizes = nil }
+        }
         saveInstances()
         return inst
     }
@@ -484,10 +492,14 @@ final class AppModel {
     }
 
     func move(_ inst: ClaudeInstance, to window: UUID) {
+        if let old = inst.windowID, old != window { update(old) { $0.gridSizes = nil } }
         inst.windowID = window
         // A window without a project shows no terminals: take the instance's folder.
         if config(window).projectPath == nil { setProject(inst.cwd, for: window) }
-        update(window) { $0.selectedInstanceID = inst.id }
+        update(window) {
+            $0.selectedInstanceID = inst.id
+            $0.gridSizes = nil
+        }
         saveInstances()
     }
 
@@ -499,8 +511,8 @@ final class AppModel {
         instances.remove(at: idx)
         guard let w = inst.windowID else { saveInstances(); return }
         // A conversation can only be resumed once Claude has saved it (after the first message).
-        if UsageStore.transcriptExists(sessionID: saved.sessionID) { newInstance(in: w, resume: saved) }
-        else { newInstance(in: w, cwd: saved.cwd, name: saved.name) }
+        if UsageStore.transcriptExists(sessionID: saved.sessionID) { newInstance(in: w, resume: saved, keepingSizes: true) }
+        else { newInstance(in: w, cwd: saved.cwd, name: saved.name, keepingSizes: true) }
     }
 
     func focus(_ inst: ClaudeInstance) {

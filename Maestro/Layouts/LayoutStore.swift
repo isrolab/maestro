@@ -62,7 +62,7 @@ final class LayoutStore {
             pendingFrames[id] = frame
             openWindow(id)
             if spawnInstances, lw.config.projectPath != nil {
-                for _ in 0..<lw.instanceCount { model.newInstance(in: id) }
+                for _ in 0..<lw.instanceCount { model.newInstance(in: id, keepingSizes: true) }
             }
         }
     }

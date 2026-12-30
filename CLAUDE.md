@@ -207,8 +207,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   window's `firstResponder` so that it follows a click at once (SwiftTerm's `becomeFirstResponder` isn't open).
 - `GridShape` (Views/StartButtons.swift) is the one rule for the grid's rows: the panes, the start buttons' and Arrange's previews.
 - The grid is `PaneGrid` (dividers: `ResizeHandle`, shared with `SlidingPanels`), not HSplitView / VSplitView: they kept old sizes when a pane was added (a tiny new row,
-  2026-12-30) and can't be reset. Dragged sizes: `WindowConfig.gridSizes`, used only while they fit the rows' shape, else even; not cleared when the
-  shape changes, so they return with it (instances resume one by one at launch: clearing would lose them).
+  2026-12-30) and can't be reset. Dragged sizes: `WindowConfig.gridSizes`, used only while they fit the rows' shape, else even. Adding, closing or
+  moving a terminal clears them (the user's rule, 2026-12-30); `newInstance(keepingSizes: true)` for those coming back one by one
+  (launch, restart, saved layout).
   `ArrangeButton` (toolbar popover) and Layout › Even Out Terminal Sizes call `WindowConfig.arrange`. Simulated mouse events
   don't drive SwiftUI drags in a hidden window (`SlidingPanels`' edges neither): only `hitTest` can be checked there.
   Resize cursor: `ResizeCursor`, which `MaestroTerminalView.pointerCursor` asks first; SwiftTerm sets its cursor over its whole area
@@ -291,12 +292,12 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 - Installed app, 2026-12-29, the user confirming: no blurred band over the terminals' headers since `SlidingPanels`; dragging the
   panels' edges; the usage row's right-click menu and tooltips; the ✕ on a terminal and Close All.
 - Installed app, 2026-12-30, in the user's screenshots: title bars with tokens, context gauge, CPU and RAM, in one and two rows; the
-  Arrange button in the toolbar; "Running instances" first in Activity. The user: dragging the grid's lines works.
+  Arrange button in the toolbar; "Running instances" first in Activity. The user confirming: dragging the
+  grid's lines, the resize cursor on vertical lines and panel edges, title bars aligned when a panel closes, the dimmed terminals and
+  their strength, Arrange's popover and ⌥⌘E, sizes kept after a relaunch.
 
 ## Not yet verified with real use
-Dimmed terminals beside the focused one (drawn in a mock-up, rule and focus notification unit-tested).
-Arrange's popover, ⌥⌘E, sizes kept after a relaunch; the resize cursor on
-vertical lines and panel edges, title bars aligned when a panel closes (installed; the user said "nice" without naming them).
+Sizes evened out when a terminal is closed or moved, kept by a restart or a saved layout.
 Dragging the window by the usage bar's row, its "+N", and the row in narrower windows (only rendered hidden, with a replica of the buttons, macOS 27).
 "N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).
 Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).

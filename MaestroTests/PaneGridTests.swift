@@ -21,6 +21,13 @@ struct PaneGridTests {
         #expect(c.layout == .grid && c.columns == 3 && c.gridSizes == nil && !c.zoomed)
     }
 
+    @Test func closingATerminalEvensOutTheOthers() {
+        var c = WindowConfig()
+        c.gridSizes = GridSizes(rows: [1], columns: [[0.8, 0.2]])
+        c.instanceClosed(UUID())        // not the selected one
+        #expect(c.gridSizes == nil)
+    }
+
     @Test func sizesAreSavedAndOldSettingsLoad() throws {
         var c = WindowConfig()
         c.gridSizes = GridSizes(rows: [0.3, 0.7], columns: [[1], [1]])
