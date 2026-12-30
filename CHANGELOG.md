@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Each terminal's title bar shows its CPU and RAM too, so it has every figure of "Running instances"; tokens and
+  context are there from the start ("0 tok", "—"). In a narrow pane the figures go on a second line: they used to push the status dot and the ✕ out
+  of view.
 - A ✕ in each terminal's title bar closes it (asking first when there is a conversation or work under way), and Close All in
   the toolbar and the Instances menu closes every terminal in the window; the project stays open.
 - Opening a closed project brings back the terminals it had: same layout, names and conversations (a terminal where

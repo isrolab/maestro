@@ -36,7 +36,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - **New Terminal**, the **+** in the toolbar (⌘T), starts a new `claude` in the window's project folder, a real terminal (SwiftTerm) through your login shell, so PATH, keys and behaviour match Terminal. When `claude` quits, the pane becomes a plain shell; `exit` closes it.
 - An empty window offers 1, 2, 4 or 6 terminals; each button draws the layout you will get (e.g. 2 × 2).
 - Grid (auto or 1–6 columns, draggable dividers) or tabs; double-click a pane header to zoom it.
-- Each pane shows its status, how long it has been waiting for you, the session title, lines added/removed, tokens, and a context gauge (orange from 75%, red from 90%, ⟲ = times compacted).
+- Each pane shows its status, how long it has been waiting for you, the session title, lines added/removed, and the figures of Activity's "Running instances": tokens, a context gauge (orange from 75%, red from 90%, ⟲ = times compacted), CPU and RAM (with the programs it runs). In a narrow pane the figures go on a second line.
 - **Shared files**: when two instances change the same file within 10 minutes (they share the folder), both panes show "⚠ shared file", the file is marked in the Code panel and listed near the top of the Activity panel, and you get a notification.
 - **Session summary**: when a session ends (closed, /clear, exit) you get a notification with its duration, tokens, files, commits and lines; the Activity panel's Sessions list shows it (files, commits, lines).
 - When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there). ⌘J goes to the next instance waiting for you. ⌘1…⌘9 focus panes.

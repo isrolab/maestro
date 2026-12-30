@@ -127,75 +127,21 @@ private struct PaneHeader: View {
     @State private var showConflicts = false
 
     var body: some View {
-        let usage = model.usage.totals(sessions: instance.sessionIDs)
-        HStack(spacing: 8) {
+        PaneHeaderLayout {
             StatusDot(instance: instance)
-            // In a narrow pane the title, then the name, get truncated; the figures on the right never wrap.
             Text(instance.name).font(.panelHeading).lineLimit(1).layoutPriority(1)
-                .frame(minWidth: 70, alignment: .leading)
+                .frame(minWidth: 40, alignment: .leading)
+        } title: {
             if let title = model.usage.title(session: instance.currentSessionID) {
                 Text(title).font(.panelText).foregroundStyle(.secondary).lineLimit(1)
+                    .frame(minWidth: 0, alignment: .leading)
             }
-            Spacer(minLength: 4)
-            let shared = model.conflicts(for: instance)
-            if !shared.isEmpty {
-                Button { showConflicts.toggle() } label: {
-                    ViewThatFits(in: .horizontal) {
-                        Label("\(shared.count) shared file\(shared.count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
-                            .lineLimit(1).fixedSize()
-                        Label("\(shared.count)", systemImage: "exclamationmark.triangle.fill")
-                            .lineLimit(1).fixedSize()
-                    }
-                    .font(.panelText).foregroundStyle(.orange)
-                }
-                .buttonStyle(.borderless)
-                .help("Another instance changed the same file in the last 10 minutes")
-                .popover(isPresented: $showConflicts) { ConflictList(conflicts: shared, instance: instance) }
-            }
-            if let failure = instance.failure {
-                Label("Stopped: \(failure)", systemImage: "exclamationmark.octagon.fill")
-                    .font(.panelText).foregroundStyle(.red).lineLimit(1).fixedSize()
-                    .help(instance.lastMessage ?? failure)
-            } else if instance.needsAttention, let msg = instance.lastMessage {
-                Text(msg).font(.panelText).foregroundStyle(.orange).lineLimit(1)
-                    .help(msg)
-            } else if instance.status == .waiting || instance.status == .idle {
-                TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                    let t = ctx.date.timeIntervalSince(instance.statusSince)
-                    Text("Waiting for you · \(Fmt.duration(t))").font(.panelText.monospacedDigit())
-                        .foregroundStyle(t > 600 ? .orange : .secondary)
-                        .lineLimit(1).fixedSize()
-                }
-            } else {
-                Text(instance.status.label).font(.panelText).foregroundStyle(.secondary).lineLimit(1).fixedSize()
-            }
-            let lines = model.live.byID[instance.currentSessionID]
-            if let lines, lines.linesAdded + lines.linesRemoved > 0 {
-                Text("+\(lines.linesAdded) −\(lines.linesRemoved)").font(.panelText.monospacedDigit()).foregroundStyle(.secondary)
-                    .lineLimit(1).fixedSize()
-                    .help("Lines added and removed by Claude in this session")
-            }
-            if usage.messages > 0 {
-                Text("\(Fmt.tokens(usage.tokens)) tok").font(.panelText.monospacedDigit()).foregroundStyle(.secondary)
-                    .lineLimit(1).fixedSize()
-                    .help("Tokens used by this instance's sessions")
-            }
-            if let ctx = instance.contextPercent {
-                ContextGauge(percent: ctx, compactions: model.usage.compactions(sessions: [instance.currentSessionID]))
-            }
-            Button {
-                model.update(windowID) { $0.zoomed.toggle(); $0.selectedInstanceID = instance.id }
-            } label: { Image(systemName: zoomed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
-                .accessibilityLabel(zoomed ? "Back to all panes" : "Zoom this pane")
-                .buttonStyle(.borderless)
-                .help(zoomed ? "Back to all panes" : "Zoom this pane")
-            InstanceMenu(instance: instance, renaming: $renaming, confirmClose: $confirmClose)
-            Button {
-                if model.asksBeforeClosing(instance) { confirmClose = true } else { model.close(instance) }
-            } label: { Image(systemName: "xmark") }
-                .accessibilityLabel("Close \(instance.name)")
-                .buttonStyle(.borderless)
-                .help("Close this instance (asks first when there is a conversation or work under way)")
+        } status: {
+            status
+        } figures: {
+            InstanceFigures(instance: instance)
+        } buttons: {
+            buttons
         }
         .padding(.horizontal, 8).padding(.vertical, 4)
         .background(instance.needsAttention ? Color.orange.opacity(0.15) : Color(nsColor: .windowBackgroundColor))
@@ -205,25 +151,96 @@ private struct PaneHeader: View {
         .renameAlert(isPresented: $renaming, instance: instance)
         .closeConfirmation(isPresented: $confirmClose, instance: instance)
     }
+
+    @ViewBuilder private var status: some View {
+        let shared = model.conflicts(for: instance)
+        if !shared.isEmpty {
+            Button { showConflicts.toggle() } label: {
+                ViewThatFits(in: .horizontal) {
+                    Label("\(shared.count) shared file\(shared.count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
+                        .lineLimit(1).fixedSize()
+                    Label("\(shared.count)", systemImage: "exclamationmark.triangle.fill")
+                        .lineLimit(1).fixedSize()
+                }
+                .font(.panelText).foregroundStyle(.orange)
+            }
+            .buttonStyle(.borderless)
+            .help("Another instance changed the same file in the last 10 minutes")
+            .popover(isPresented: $showConflicts) { ConflictList(conflicts: shared, instance: instance) }
+        }
+        if let failure = instance.failure {
+            Label("Stopped: \(failure)", systemImage: "exclamationmark.octagon.fill")
+                .font(.panelText).foregroundStyle(.red).lineLimit(1)
+                .help(instance.lastMessage ?? failure)
+        } else if instance.needsAttention, let msg = instance.lastMessage {
+            Text(msg).font(.panelText).foregroundStyle(.orange).lineLimit(1)
+                .help(msg)
+        } else if instance.status == .waiting || instance.status == .idle {
+            TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                let t = ctx.date.timeIntervalSince(instance.statusSince)
+                ViewThatFits(in: .horizontal) {
+                    Text("Waiting for you · \(Fmt.duration(t))").fixedSize()
+                    Text("Waiting \(Fmt.duration(t))").fixedSize()
+                }
+                .font(.panelText.monospacedDigit()).lineLimit(1)
+                .foregroundStyle(t > 600 ? .orange : .secondary)
+            }
+        } else {
+            Text(instance.status.label).font(.panelText).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button {
+            model.update(windowID) { $0.zoomed.toggle(); $0.selectedInstanceID = instance.id }
+        } label: { Image(systemName: zoomed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
+            .accessibilityLabel(zoomed ? "Back to all panes" : "Zoom this pane")
+            .buttonStyle(.borderless)
+            .help(zoomed ? "Back to all panes" : "Zoom this pane")
+        InstanceMenu(instance: instance, renaming: $renaming, confirmClose: $confirmClose)
+        Button {
+            if model.asksBeforeClosing(instance) { confirmClose = true } else { model.close(instance) }
+        } label: { Image(systemName: "xmark") }
+            .accessibilityLabel("Close \(instance.name)")
+            .buttonStyle(.borderless)
+            .help("Close this instance (asks first when there is a conversation or work under way)")
+    }
+}
+
+/// `PaneFigures` of an instance; a view of its own, so that a new CPU reading doesn't redraw the whole header.
+private struct InstanceFigures: View {
+    let instance: ClaudeInstance
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let lines = model.live.byID[instance.currentSessionID]
+        PaneFigures(tokens: model.usage.totals(sessions: instance.sessionIDs).tokens,
+                    context: instance.contextPercent,
+                    compactions: model.usage.compactions(sessions: [instance.currentSessionID]),
+                    cpu: instance.cpuPercent, memory: instance.memoryBytes,
+                    linesAdded: lines?.linesAdded ?? 0, linesRemoved: lines?.linesRemoved ?? 0)
+    }
 }
 
 /// How full the context window is; orange then red (`UsageLevel`: 75%, 90%) as automatic compaction gets close.
 struct ContextGauge: View {
-    let percent: Double
+    /// nil until Claude Code has reported it.
+    let percent: Double?
     let compactions: Int
 
     var body: some View {
-        let level = UsageLevel(percent: percent)
+        let level = UsageLevel(percent: percent ?? 0)
+        let full = percent.map { "\(Int($0))%" }
         let color = level.color(normal: .secondary)
         HStack(spacing: 3) {
             ZStack {
                 Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 2.5)
-                Circle().trim(from: 0, to: min(percent, 100) / 100)
+                Circle().trim(from: 0, to: min(percent ?? 0, 100) / 100)
                     .stroke(color == .secondary ? Color.accentColor : color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
             .frame(width: 12, height: 12)
-            Text("\(Int(percent))%").font(.panelText.monospacedDigit()).foregroundStyle(color)
+            Text(full ?? "—").font(.panelText.monospacedDigit()).foregroundStyle(color)
             if compactions > 0 {
                 Text("⟲\(compactions)").font(.panelText.monospacedDigit()).foregroundStyle(.secondary)
             }
@@ -231,8 +248,8 @@ struct ContextGauge: View {
         .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Context window")
-        .accessibilityValue("\(Int(percent))% full" + (compactions > 0 ? ", compacted \(compactions) time\(compactions == 1 ? "" : "s")" : ""))
-        .help("Context window \(Int(percent))% full"
+        .accessibilityValue((full.map { "\($0) full" } ?? "not known yet") + (compactions > 0 ? ", compacted \(compactions) time\(compactions == 1 ? "" : "s")" : ""))
+        .help((full.map { "Context window \($0) full" } ?? "Context window: not known until Claude's first answer")
               + (level != .normal ? " — Claude Code compacts the conversation automatically when it's nearly full; /compact now lets you choose what to keep" : "")
               + (compactions > 0 ? "\nCompacted \(compactions) time\(compactions == 1 ? "" : "s") in this session" : ""))
     }
