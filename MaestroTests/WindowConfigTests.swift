@@ -48,8 +48,8 @@ struct UsageBarCompactTests {
     }
 
     @MainActor @Test func theToolbarLeavesRoomForTheButtons() {
-        func space(_ width: CGFloat, _ title: String = "shop", notices: Int = 0) -> ToolbarSpace {
-            ToolbarSpace(window: width, title: title, notices: notices)
+        func space(_ width: CGFloat, _ name: String? = "shop", notices: Int = 0, role: WindowRole = .terminals) -> ToolbarSpace {
+            ToolbarSpace(window: width, config: WindowConfig(role: role, projectPath: name.map { "/tmp/" + $0 }), notices: notices)
         }
         func free(_ s: ToolbarSpace) -> CGFloat { s.before + s.after }
         #expect(free(space(500)) == 2 * ToolbarSpace.narrowest)
@@ -57,9 +57,13 @@ struct UsageBarCompactTests {
         #expect(free(space(1800)) > 900)
         #expect(free(space(1800, notices: 1)) == free(space(1800)) - 120)
         #expect(free(space(1800, "a-much-longer-name")) < free(space(1800)))
-        // The switch stays in the middle whatever the title and the notices, as long as there is room.
+        // The switch stays in the middle whatever the folder and the notices, as long as there is room.
         #expect(space(1800).before == space(1800, notices: 2).before)
         #expect(space(1800, "a-much-longer-name").before < space(1800).before)
+        // Changing view moves no button, with or without a project.
+        #expect(space(1800, role: .dashboard) == space(1800))
+        #expect(space(1800, nil, role: .dashboard) == space(1800, nil))
+        #expect(space(1800, nil) == space(1800, "Project"))
         #expect(space(900, notices: 1).after == ToolbarSpace.narrowest)
     }
 }

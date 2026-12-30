@@ -100,7 +100,7 @@ struct WorkspaceWindow: View {
                     Button("Close Project") { model.closeProject(in: windowID) }
                 }
             } label: {
-                Label(config.projectPath.map { ($0 as NSString).lastPathComponent } ?? "Project", systemImage: "folder")
+                Label(config.folderName, systemImage: "folder")
                     .labelStyle(.titleAndIcon)
                     .fontWeight(.semibold)
             }
@@ -108,7 +108,7 @@ struct WorkspaceWindow: View {
         }
         let hidden = model.unplacedInstances
         let busy = model.system.warning
-        let space = ToolbarSpace(window: windowWidth, title: model.windowTitle(windowID),
+        let space = ToolbarSpace(window: windowWidth, config: config,
                                  notices: (model.instances.contains(where: \.needsAttention) ? 1 : 0)
                                      + (hidden.isEmpty ? 0 : 1) + (busy != nil ? 1 : 0),
                                  labels: toolbarLabels.shown)

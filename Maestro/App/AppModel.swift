@@ -39,6 +39,9 @@ struct WindowConfig: Codable, Hashable {
     var zoomed = false
     var gridSizes: GridSizes?       // panes resized by hand; optional: settings saved before 2026-12-30 don't have it
 
+    /// What the toolbar's folder button says, the same in both views (the window's title isn't). `ToolbarSpace` counts on it.
+    var folderName: String { projectPath.map { ($0 as NSString).lastPathComponent } ?? "Project" }
+
     /// The grid with this many columns, every pane the same size.
     mutating func arrange(columns: Int) {
         layout = .grid

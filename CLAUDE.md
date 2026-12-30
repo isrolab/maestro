@@ -129,7 +129,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Toolbar: an item gets the width it asks for and the buttons go into the » menu when that is too much; `.principal`
   and the window title each take ~100 pt more. So the project's name is in the folder button (`NoToolbarTitle`), and
   two `ToolbarFiller`s, empty `.navigation` items, keep `ViewSwitcher` in the window's middle and the other buttons on the right; `ToolbarSpace` computes their exact widths
-  (an item is never narrower than 36 pt, even empty; names without icons when tight; all buttons fit down to 800 pt):
+  (from `WindowConfig.folderName`, the button's text, never the window's title: " — Dashboard" in it moved every button; an item is never narrower than 36 pt, even empty; names without icons when tight; all buttons fit down to 800 pt):
   **changing the toolbar's buttons means changing its numbers** (measure in a replica: frames of the
   `ToolbarItemViewer` views, and `visibleItems` must count every item, with Icon and Text too; `labelsWidth` is for Icon and Text, seen by
   `ToolbarLabels`). macOS 26+ joins neighbouring plain buttons in one capsule: a `ControlGroup` separates them

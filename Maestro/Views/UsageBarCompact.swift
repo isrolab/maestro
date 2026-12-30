@@ -395,9 +395,9 @@ struct ToolbarSpace: Equatable {
 
     /// The toolbar gives an item the width it asks for, and moves the buttons into its » menu when that is too much:
     /// so the fillers ask for what the rest leaves. `notices`: the buttons that come and go (waiting, hidden, Mac busy). `labels`: the toolbar shows names too.
-    init(window: CGFloat, title: String, notices: Int, labels: Bool = false) {
-        let titleWidth = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
-        let leading: CGFloat = 198 + titleWidth     // window and sidebar buttons, folder, title
+    init(window: CGFloat, config: WindowConfig, notices: Int, labels: Bool = false) {
+        let nameWidth = (config.folderName as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
+        let leading: CGFloat = 198 + nameWidth     // window and sidebar buttons, folder, its name
         let buttons: CGFloat = 282 + CGFloat(notices) * 120 + (labels ? Self.labelsWidth : 0)
         func free(icons: Bool) -> CGFloat { (window - leading - buttons - ViewSwitcher.width(icons: icons) - 16).rounded(.down) }
         switchIcons = free(icons: true) >= 2 * Self.narrowest
