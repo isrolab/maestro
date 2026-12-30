@@ -128,7 +128,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   sections use `.foreground`, never `.white` (light mode).
   Toolbar: an item gets the width it asks for and the buttons go into the » menu when that is too much; `.principal`
   and the window title each take ~100 pt more. So the project's name is in the folder button (`NoToolbarTitle`), and
-  `ToolbarFiller`, an empty `.navigation` item, keeps the other buttons on the right; `freeWidth` computes its exact width:
+  two `ToolbarFiller`s, empty `.navigation` items, keep `ViewSwitcher` in the window's middle and the other buttons on the right; `ToolbarSpace` computes their exact widths
+  (an item is never narrower than 36 pt, even empty; names without icons when tight; all buttons fit down to 800 pt):
   **changing the toolbar's buttons means changing its numbers** (measure in a replica: frames of the
   `ToolbarItemViewer` views, and `visibleItems` must count every item, with Icon and Text too; `labelsWidth` is for Icon and Text, seen by
   `ToolbarLabels`). macOS 26+ joins neighbouring plain buttons in one capsule: a `ControlGroup` separates them
@@ -159,7 +160,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `ActivityCharts.swift`) on the left in `SlidingPanels` (`WindowConfig.showActivity`, nil = hidden; `configsAtLaunch` clears it: closed at every launch, the user's request), `CodePanel` on the right
   (`showInspector`): on top the read-only files explorer (its own pane, `codeShowExplorer`; the user's
   request), then git: header, Changes with editor tags / live dots / ⚠, commit box, Changing now,
-  Commits; sections fold with `Section(isExpanded:)`, state in `code*` defaults. Activity's scope is `@State`: always opens on All projects, the first tab. Running
+  Commits; sections fold with `Section(isExpanded:)`, state in `code*` defaults. Activity's scope is `@State`: always opens on All projects, the first tab, but on This project in the dashboard (`opensOnAllProjects`). Running
   instances come first, above everything (the user's request, 2026-12-29). A new `WindowConfig` field must be
   optional, or saved `windowConfigs` and layouts don't decode. `--panel` opens only the one it names and accepts old names.
   `SlidingPanels` is plain SwiftUI: NavigationSplitView's sidebar pushes the toolbar aside, and `.inspector`'s split view
@@ -194,6 +195,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Before that, `ClosedProjects` (closed-projects.json) keeps them with the layout; `openProject` (the UI's way to open a
   project; `setProject` only changes the folder) reopens them in an empty window, once, when "Resume terminals…"
   (`restoreInstances`) is on. Terminals closed one by one are not remembered.
+- Views (the user's choices, 2026-12-30): `ViewSwitcher` names Terminals and Dashboard in the middle of the toolbar (two bare icons weren't
+  understood). The dashboard has the panels on their usual sides (Activity left, Code right). A toolbar button with no use in a view is
+  disabled, never removed.
 - Closing terminals: ✕ in `PaneHeader` asks only when `asksBeforeClosing` (an untouched instance closes at once); Close All
   (`closeAllInstances(in:)`, toolbar and Instances menu) always asks, covers the terminals its window shows
   (`shownInstances`; not other windows or hidden ones) and keeps the project. Neither is remembered in `ClosedProjects`. `close` calls
@@ -297,6 +301,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   their strength, Arrange's popover and ⌥⌘E, sizes kept after a relaunch.
 
 ## Not yet verified with real use
+The Terminals | Dashboard switch and the dashboard's new sides, default scope and greyed-out buttons (toolbar rendered in a replica only).
 Sizes evened out when a terminal is closed or moved, kept by a restart or a saved layout.
 Dragging the window by the usage bar's row, its "+N", and the row in narrower windows (only rendered hidden, with a replica of the buttons, macOS 27).
 "N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).

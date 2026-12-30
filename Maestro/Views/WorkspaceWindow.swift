@@ -108,11 +108,15 @@ struct WorkspaceWindow: View {
         }
         let hidden = model.unplacedInstances
         let busy = model.system.warning
-        let freeWidth = ToolbarFiller.freeWidth(window: windowWidth, title: model.windowTitle(windowID), role: config.role,
-                                                       notices: (model.instances.contains(where: \.needsAttention) ? 1 : 0)
-                                                           + (hidden.isEmpty ? 0 : 1) + (busy != nil ? 1 : 0),
-                                                       labels: toolbarLabels.shown)
-        ToolbarFiller(width: freeWidth)
+        let space = ToolbarSpace(window: windowWidth, title: model.windowTitle(windowID),
+                                 notices: (model.instances.contains(where: \.needsAttention) ? 1 : 0)
+                                     + (hidden.isEmpty ? 0 : 1) + (busy != nil ? 1 : 0),
+                                 labels: toolbarLabels.shown)
+        ToolbarFiller(width: space.before)
+        ToolbarItem(placement: .navigation) {
+            ViewSwitcher(role: config.role, icons: space.switchIcons) { r in model.update(windowID) { $0.role = r } }
+        }
+        ToolbarFiller(width: space.after)
         ToolbarItemGroup(placement: .primaryAction) {
             let waiting = model.instances.filter(\.needsAttention).count
             if waiting > 0 {
@@ -144,14 +148,8 @@ struct WorkspaceWindow: View {
                 .tint(.orange)
                 .help(busy + ": think twice before adding terminals. Click for each one's CPU and RAM in the Activity panel")
             }
-            Picker("Window", selection: Binding(get: { config.role }, set: { r in model.update(windowID) { $0.role = r } })) {
-                Label("Terminals", systemImage: "terminal").tag(WindowRole.terminals)
-                Label("Dashboard", systemImage: "rectangle.3.group").tag(WindowRole.dashboard)
-            }
-            .pickerStyle(.segmented)
-            .help("Terminals: Claude instances side by side. Dashboard: the Code and Activity panels across the whole window (good for a side screen)")
-
-            if config.role == .terminals {
+            // The dashboard has no use for the buttons from here on: disabled there, never removed (the user's rule).
+            Group {
                 Picker("Layout", selection: Binding(get: { config.layout }, set: { l in model.update(windowID) { $0.layout = l } })) {
                     Label("Grid", systemImage: "square.grid.2x2").tag(PaneLayout.grid)
                     Label("Tabs", systemImage: "rectangle.stack").tag(PaneLayout.tabs)
@@ -169,18 +167,17 @@ struct WorkspaceWindow: View {
                 .disabled(model.shownInstances(in: windowID).isEmpty)
                 .help("Close All Instances: stop every terminal in this window, after asking. The project stays open")
             }
+            .disabled(config.role == .dashboard)
         }
-        if config.role == .terminals {
-            ToolbarItem(placement: .primaryAction) {
-                // The group gives it a capsule of its own; ToolbarSpacer didn't separate it from New Terminal.
-                ControlGroup {
-                    Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
-                        Label("Code", systemImage: "sidebar.right")
-                    }
-                    .disabled(config.projectPath == nil)
-                    .accessibilityLabel(config.showInspector ? "Hide the Code panel" : "Show the Code panel")
-                    .help("Show or hide the Code panel: branch, changes with diffs, commit, files changing now, commits, all files")
+        ToolbarItem(placement: .primaryAction) {
+            // The group gives it a capsule of its own; ToolbarSpacer didn't separate it from New Terminal.
+            ControlGroup {
+                Button { model.update(windowID) { $0.showInspector.toggle() } } label: {
+                    Label("Code", systemImage: "sidebar.right")
                 }
+                .disabled(panelsProject == nil)
+                .accessibilityLabel(config.showInspector ? "Hide the Code panel" : "Show the Code panel")
+                .help("Show or hide the Code panel: branch, changes with diffs, commit, files changing now, commits, all files")
             }
         }
     }
@@ -199,13 +196,13 @@ struct WindowAccessor: NSViewRepresentable {
     }
 }
 
-/// Both panels side by side across the whole window, for a side screen.
+/// Both panels side by side across the whole window, for a side screen: on the same sides as around the terminals.
 struct DashboardView: View {
     let project: ProjectContext
     var body: some View {
         HSplitView {
+            ActivityPanel(project: project, opensOnAllProjects: false).frame(minWidth: 420)
             CodePanel(project: project).frame(minWidth: 360)
-            ActivityPanel(project: project).frame(minWidth: 420)
         }
     }
 }

@@ -48,6 +48,9 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- Terminals | Dashboard is a switch with names and icons in the middle of the toolbar, instead of two small icons among the buttons.
+- Dashboard: Activity on the left and Code on the right, the same sides as around the terminals; Activity opens on
+  "This project" there; the toolbar's buttons stay in place, greyed out, instead of disappearing.
 - The terminal with the focus has no blue border any more: the others beside it are dimmed instead, at once when
   you click, except one that needs you (it keeps its orange border).
 - The usage figures are part of Maestro's windows: a row of their own under the toolbar, across the whole window, with

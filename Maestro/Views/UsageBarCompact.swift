@@ -378,22 +378,39 @@ private struct UsageBarCompactSystem: View {
     }
 }
 
-/// An empty toolbar item as wide as what is free between the folder button and the others: it keeps the buttons at the
-/// window's right edge (`ToolbarSpacer` didn't). Dragging it moves the window.
-struct ToolbarFiller: ToolbarContent {
-    let width: CGFloat
+/// The free room of a window's toolbar, shared out so that the view switch is in the middle of the window and the buttons
+/// at its right edge.
+struct ToolbarSpace: Equatable {
+    /// Room before and after the switch.
+    let before: CGFloat
+    let after: CGFloat
+    /// Room for the switch's icons beside its names.
+    let switchIcons: Bool
+
+    /// The toolbar never makes an item narrower, not even an empty one.
+    static let narrowest: CGFloat = 36
 
     /// How much wider the names make the buttons.
     static let labelsWidth: CGFloat = 115
 
     /// The toolbar gives an item the width it asks for, and moves the buttons into its » menu when that is too much:
-    /// so this one asks for what the rest leaves. `notices`: the buttons that come and go (waiting, hidden, Mac busy). `labels`: the toolbar shows names too.
-    static func freeWidth(window: CGFloat, title: String, role: WindowRole, notices: Int, labels: Bool = false) -> CGFloat {
+    /// so the fillers ask for what the rest leaves. `notices`: the buttons that come and go (waiting, hidden, Mac busy). `labels`: the toolbar shows names too.
+    init(window: CGFloat, title: String, notices: Int, labels: Bool = false) {
         let titleWidth = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
-        let leading: CGFloat = 150 + 72 + titleWidth     // window and sidebar buttons, folder, title
-        let buttons: CGFloat = (role == .terminals ? 352 : 106) + CGFloat(notices) * 120 + (labels ? labelsWidth : 0)
-        return max(0, (window - leading - buttons - 8).rounded(.down))
+        let leading: CGFloat = 198 + titleWidth     // window and sidebar buttons, folder, title
+        let buttons: CGFloat = 282 + CGFloat(notices) * 120 + (labels ? Self.labelsWidth : 0)
+        func free(icons: Bool) -> CGFloat { (window - leading - buttons - ViewSwitcher.width(icons: icons) - 16).rounded(.down) }
+        switchIcons = free(icons: true) >= 2 * Self.narrowest
+        let free = max(2 * Self.narrowest, free(icons: switchIcons))
+        let centred = ((window - ViewSwitcher.width(icons: switchIcons)) / 2 - leading - 5).rounded(.down)
+        before = min(max(Self.narrowest, centred), free - Self.narrowest)
+        after = free - before
     }
+}
+
+/// An empty toolbar item: `ToolbarSpacer` didn't keep the buttons at the window's right edge. Dragging it moves the window.
+struct ToolbarFiller: ToolbarContent {
+    let width: CGFloat
 
     var body: some ToolbarContent {
         if #available(macOS 26, *) {
@@ -406,7 +423,7 @@ struct ToolbarFiller: ToolbarContent {
     private var item: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             Color.clear
-                .frame(width: max(width, 1), height: 44)
+                .frame(width: width, height: 44)
                 .background(UsageBarMouse(hasMenu: false))
         }
     }

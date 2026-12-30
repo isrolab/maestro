@@ -47,15 +47,20 @@ struct UsageBarCompactTests {
         #expect(UsageBarPace.gaugeWidth("under pace · 61% of week gone", dense: true) < 150)
     }
 
-    @MainActor @Test func theBarLeavesRoomForTheButtons() {
-        func free(_ width: CGFloat, _ title: String = "shop", notices: Int = 0, role: WindowRole = .terminals) -> CGFloat {
-            ToolbarFiller.freeWidth(window: width, title: title, role: role, notices: notices)
+    @MainActor @Test func theToolbarLeavesRoomForTheButtons() {
+        func space(_ width: CGFloat, _ title: String = "shop", notices: Int = 0) -> ToolbarSpace {
+            ToolbarSpace(window: width, title: title, notices: notices)
         }
-        #expect(free(500) == 0)
-        #expect(free(1800) > 1000)
-        #expect(free(1800, notices: 1) == free(1800) - 120)
-        #expect(free(1800, "a-much-longer-name") < free(1800))
-        #expect(free(1800, role: .dashboard) > free(1800))
+        func free(_ s: ToolbarSpace) -> CGFloat { s.before + s.after }
+        #expect(free(space(500)) == 2 * ToolbarSpace.narrowest)
+        #expect(!space(500).switchIcons && space(1200).switchIcons)
+        #expect(free(space(1800)) > 900)
+        #expect(free(space(1800, notices: 1)) == free(space(1800)) - 120)
+        #expect(free(space(1800, "a-much-longer-name")) < free(space(1800)))
+        // The switch stays in the middle whatever the title and the notices, as long as there is room.
+        #expect(space(1800).before == space(1800, notices: 2).before)
+        #expect(space(1800, "a-much-longer-name").before < space(1800).before)
+        #expect(space(900, notices: 1).after == ToolbarSpace.narrowest)
     }
 }
 
