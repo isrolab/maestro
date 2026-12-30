@@ -202,6 +202,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   table (`PaneFigures`): a figure added to one goes in the other. One row from 700 pt, else two, the same for all panes side by side
   (`paneRowNarrowest`, set by `PaneGrid`; else their terminals don't line up); only the panes' widths may
   change the height (a header that grows resizes the terminal, and Claude redraws). It must fit the grid's 260 pt minimum with the ✕ (tested).
+- Focus (the user's choice, 2026-12-30, option B of three; no blue border): `InstancePane.isDimmed` dims the grid's other panes, never one that
+  needs attention (it keeps its orange border), none when the focus is in another window. `TerminalFocus` watches the
+  window's `firstResponder` so that it follows a click at once (SwiftTerm's `becomeFirstResponder` isn't open).
 - `GridShape` (Views/StartButtons.swift) is the one rule for the grid's rows: the panes, the start buttons' and Arrange's previews.
 - The grid is `PaneGrid` (dividers: `ResizeHandle`, shared with `SlidingPanels`), not HSplitView / VSplitView: they kept old sizes when a pane was added (a tiny new row,
   2026-12-30) and can't be reset. Dragged sizes: `WindowConfig.gridSizes`, used only while they fit the rows' shape, else even.
@@ -288,6 +291,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   panels' edges; the usage row's right-click menu and tooltips; the ✕ on a terminal and Close All.
 
 ## Not yet verified with real use
+Dimmed terminals beside the focused one (drawn in a mock-up, rule and focus notification unit-tested).
 Arrange's popover, ⌥⌘E, sizes kept after a relaunch (dragging the grid's lines works, the user, 2026-12-30); the resize cursor on
 vertical lines and panel edges, title bars aligned when a panel closes.
 Terminals' title bars in one row with CPU and RAM (two rows: seen in the user's screenshot, 2026-12-30).

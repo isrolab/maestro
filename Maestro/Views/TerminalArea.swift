@@ -32,7 +32,7 @@ struct TerminalArea: View {
         } else {
             PaneGrid(items: list, shape: GridShape.rows(list.count, columns: config.columns), sizes: config.gridSizes,
                      resized: { sizes in model.update(windowID) { $0.gridSizes = sizes } }) { inst in
-                InstancePane(instance: inst, windowID: windowID, zoomed: false)
+                InstancePane(instance: inst, windowID: windowID, zoomed: false, inGridWith: list.map(\.id))
             }
         }
     }
@@ -78,22 +78,36 @@ struct InstancePane: View {
     let instance: ClaudeInstance
     let windowID: UUID
     let zoomed: Bool
+    /// The terminals side by side with this one, itself included; empty when it is alone (zoomed, tabs).
+    var inGridWith: [UUID] = []
     @Environment(AppModel.self) private var model
 
+    /// The terminal you type in is the one that isn't dimmed. None is when the focus is in another window, and one that
+    /// needs you never is.
+    nonisolated static func isDimmed(_ id: UUID, focused: UUID?, inGridWith all: [UUID], needsAttention: Bool) -> Bool {
+        guard let focused, focused != id, !needsAttention else { return false }
+        return all.contains(focused)
+    }
+
     var body: some View {
-        let isFocused = model.focusedInstanceID == instance.id
+        let dimmed = Self.isDimmed(instance.id, focused: model.focusedInstanceID, inGridWith: inGridWith,
+                                   needsAttention: instance.needsAttention)
         VStack(alignment: .leading, spacing: 0) {
             PaneHeader(instance: instance, windowID: windowID, zoomed: zoomed)
             TerminalHost(instance: instance)
                 .padding(.leading, 4)
                 .background(Color(nsColor: instance.terminal.nativeBackgroundColor))
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: 2)
-                .strokeBorder(instance.needsAttention ? Color.orange : (isFocused ? Color.accentColor.opacity(0.7) : .clear),
-                              lineWidth: instance.needsAttention ? 2 : 1)
+        .overlay {
+            Color.black.opacity(dimmed ? 0.45 : 0)
+                .animation(.easeOut(duration: 0.12), value: dimmed)
                 .allowsHitTesting(false)
-        )
+        }
+        .overlay {
+            if instance.needsAttention {
+                RoundedRectangle(cornerRadius: 2).strokeBorder(Color.orange, lineWidth: 2).allowsHitTesting(false)
+            }
+        }
     }
 }
 

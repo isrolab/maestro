@@ -48,6 +48,7 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- The terminal with the focus has no blue border any more: the others beside it are dimmed instead, except one that needs you.
 - The usage figures are part of Maestro's windows: a row of their own under the toolbar, across the whole window, with
   bigger text than the floating bar's and room around it, and everything the floating bar says. A narrower window gets
   smaller text, then short forms, then "+N" for what doesn't fit. The bar floats above every other app only when no

@@ -9,6 +9,7 @@ struct WorkspaceWindow: View {
     @AppStorage("usageBarVisible") private var showUsageBar = true
     @State private var windowWidth: CGFloat = 0
     @State private var toolbarLabels = ToolbarLabels()
+    @State private var terminalFocus = TerminalFocus()
 
     private var config: WindowConfig { model.config(windowID) }
     /// Both panels need a project; a dashboard shows them across the window.
@@ -43,6 +44,7 @@ struct WorkspaceWindow: View {
         }
         .background(WindowAccessor { window in
             toolbarLabels.watch(window.toolbar)
+            terminalFocus.watch(window) { model.focusedInstanceID = $0 }
             guard model.nsWindows[windowID] !== window else { return }
             // SwiftUI can hand the same window a different (restored) id after the first render.
             if let old = model.nsWindows.first(where: { $0.value === window && $0.key != windowID })?.key {
