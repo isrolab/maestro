@@ -81,6 +81,68 @@ struct PlanUsageTests {
         #expect(!plan.ingest(statusJSON: ["model": "x"], at: t.addingTimeInterval(20)))
     }
 
+    /// Account A: 90%, resets in 5 days. Account B: 3%, resets in 2 days, which looks like an older window.
+    @Test func switchingAccountDropsTheOldFigures() {
+        let (plan, d) = makePlan()
+        defer { d.removePersistentDomain(forName: suite) }
+        let a = now.addingTimeInterval(5 * 86400), b = now.addingTimeInterval(2 * 86400)
+        plan.signedIn(as: "a")
+        plan.ingest(statusJSON: payload(week: 88, resets: a, session: 50), at: now)
+        plan.signedIn(as: "a")                                  // the same account: nothing changes
+        plan.signedIn(as: "")                                   // signed out, or not known
+        #expect(plan.week?.usedPercent == 88 && plan.session?.usedPercent == 50)
+        plan.ingest(statusJSON: payload(week: 90, resets: a), at: now.addingTimeInterval(5))
+        plan.signedIn(as: "b")
+        #expect(plan.week == nil && plan.session == nil && plan.updatedAt == nil)
+        // A's idle sessions keep sending what they last got.
+        plan.ingest(statusJSON: payload(week: 90, resets: a), at: now.addingTimeInterval(10))
+        #expect(plan.week == nil)
+        plan.ingest(statusJSON: payload(week: 3, resets: b), at: now.addingTimeInterval(20))
+        plan.ingest(statusJSON: payload(week: 85, resets: a), at: now.addingTimeInterval(30))
+        #expect(plan.week?.usedPercent == 3)
+        // After a relaunch too.
+        let again = PlanUsage(defaults: d, history: PlanHistory(url: nil))
+        again.ingest(statusJSON: payload(week: 90, resets: a), at: now.addingTimeInterval(40))
+        #expect(again.week?.usedPercent == 3)
+        // Back to A: its figures count again.
+        again.signedIn(as: "a")
+        again.ingest(statusJSON: payload(week: 90, resets: a), at: now.addingTimeInterval(50))
+        #expect(again.week?.usedPercent == 90)
+    }
+
+    /// The account is checked every 10 minutes: the new one's figures may come first.
+    @Test func newAccountsFiguresReadBeforeTheCheckAreNotRefused() {
+        let (plan, d) = makePlan()
+        defer { d.removePersistentDomain(forName: suite) }
+        let a = now.addingTimeInterval(2 * 86400), b = now.addingTimeInterval(5 * 86400)
+        plan.signedIn(as: "a")
+        plan.ingest(statusJSON: payload(week: 90, resets: a), at: now)
+        plan.signedIn(as: "a")
+        plan.ingest(statusJSON: payload(week: 3, resets: b), at: now.addingTimeInterval(10))
+        plan.signedIn(as: "b")
+        plan.ingest(statusJSON: payload(week: 90, resets: a), at: now.addingTimeInterval(20))
+        #expect(plan.week == nil)
+        plan.ingest(statusJSON: payload(week: 3, resets: b), at: now.addingTimeInterval(30))
+        #expect(plan.week?.usedPercent == 3)
+    }
+
+    /// Figures saved before the account was kept with them belong to the account found first.
+    @Test func theFirstAccountKeepsTheSavedFigures() {
+        let (plan, d) = makePlan()
+        defer { d.removePersistentDomain(forName: suite) }
+        plan.ingest(statusJSON: payload(week: 40, resets: now.addingTimeInterval(86400)), at: now)
+        plan.signedIn(as: "a")
+        #expect(plan.week?.usedPercent == 40)
+    }
+
+    @Test func accountIdentity() {
+        var i = ClaudeAccount.Info()
+        i.email = "Me@example.com"; i.organization = "Shop"
+        #expect(i.identity.isEmpty)
+        i.loggedIn = true
+        #expect(i.identity == "me@example.com|Shop")
+    }
+
     @Test func historyReadingsStartAtZeroAndNeverGoDown() {
         let h = PlanHistory(url: nil)
         let reset = now.addingTimeInterval(2 * 86400)

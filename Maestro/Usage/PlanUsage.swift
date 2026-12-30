@@ -26,7 +26,18 @@ final class PlanUsage {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var forecastCache: (key: String, value: WeekForecast?)?
 
-    private struct Stored: Codable { var session: LimitWindow?; var week: LimitWindow?; var updatedAt: Date? }
+    /// The account the figures belong to (nil until Claude Code has said which).
+    @ObservationIgnored private var accountID: String?
+    /// The figures when the account was last checked: certainly this account's.
+    @ObservationIgnored private var confirmed = Windows()
+    /// The previous account's windows: its idle sessions keep sending them after the switch.
+    @ObservationIgnored private var refused = Windows()
+
+    private struct Windows: Codable { var session: LimitWindow?; var week: LimitWindow? }
+    private struct Stored: Codable {
+        var session: LimitWindow?; var week: LimitWindow?; var updatedAt: Date?
+        var accountID: String?; var refused: Windows?     // since 2026-12-30
+    }
 
     /// `defaults` and `history` are replaced in tests, so they never touch the app's own data.
     init(defaults: UserDefaults = .standard, history: PlanHistory = PlanHistory()) {
@@ -35,9 +46,46 @@ final class PlanUsage {
         if let data = defaults.data(forKey: "planUsage"),
            let s = try? JSONDecoder().decode(Stored.self, from: data) {
             session = s.session; week = s.week; updatedAt = s.updatedAt
+            accountID = s.accountID; refused = s.refused ?? Windows()
+            confirmed = Windows(session: session, week: week)
         }
     }
 
+    private func save() {
+        let s = Stored(session: session, week: week, updatedAt: updatedAt, accountID: accountID, refused: refused)
+        if let data = try? JSONEncoder().encode(s) { defaults.set(data, forKey: "planUsage") }
+    }
+
+    /// Claude Code is signed in with this account (called at each account check). Another one than before: the figures
+    /// go, since `newer` would keep them over the new account's when its week resets earlier.
+    func signedIn(as id: String) {
+        guard !id.isEmpty else { return }
+        if let old = accountID, old != id {
+            // The current figures may already be the new account's (the check comes up to 10 minutes after the switch):
+            // only a window seen at an earlier check is the old account's.
+            refused = Windows(session: Self.latest(of: confirmed.session, now: session), week: Self.latest(of: confirmed.week, now: week))
+            session = nil; week = nil; updatedAt = nil
+            forecastCache = nil
+        }
+        accountID = id
+        confirmed = Windows(session: session, week: week)
+        save()
+    }
+
+    private static func latest(of old: LimitWindow?, now: LimitWindow?) -> LimitWindow? {
+        guard let old, let now, isSameWindow(old, now) else { return old }
+        return now
+    }
+
+    private static func isSameWindow(_ a: LimitWindow, _ b: LimitWindow) -> Bool {
+        abs(a.resetsAt.timeIntervalSince(b.resetsAt)) < 120
+    }
+
+    /// A figure of the previous account: its window, and no higher than what it had reached.
+    private static func isRefused(_ w: LimitWindow, by old: LimitWindow?) -> Bool {
+        guard let old else { return false }
+        return isSameWindow(w, old) && w.usedPercent <= old.usedPercent
+    }
 
     /// Reads one status line payload. Returns true if it carried rate-limit data.
     @discardableResult
@@ -53,13 +101,13 @@ final class PlanUsage {
         let s = window("five_hour", length: 5 * 3600)
         let w = window("seven_day", length: 7 * 86400)
         guard s != nil || w != nil else { return false }
+        // One of the two is enough: the whole payload comes from the same account.
+        if w.map({ Self.isRefused($0, by: refused.week) }) ?? s.map({ Self.isRefused($0, by: refused.session) }) ?? false { return true }
         session = Self.newer(s, than: session)
         week = Self.newer(w, than: week)
         updatedAt = time
         if let week { history.add(week: week, at: time) }
-        if let data = try? JSONEncoder().encode(Stored(session: session, week: week, updatedAt: updatedAt)) {
-            defaults.set(data, forKey: "planUsage")
-        }
+        save()
         return true
     }
 

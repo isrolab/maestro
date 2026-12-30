@@ -26,7 +26,14 @@ final class ClaudeAccount {
         var accountCreated: Date?
         var subscriptionCreated: Date?
         var extraUsage: Bool?
+
+        /// Which account it is; empty when signed out or not known. The organisation too: one email can have a personal
+        /// plan and a team's.
+        var identity: String { loggedIn && !email.isEmpty ? "\(email.lowercased())|\(organization)" : "" }
     }
+
+    /// Called with each answer of Claude Code.
+    @ObservationIgnored var onInfo: ((Info) -> Void)?
 
     private(set) var info: Info?
     private(set) var isLoading = false
@@ -88,6 +95,7 @@ final class ClaudeAccount {
                 }
                 account.error = nil
                 account.info = info
+                account.onInfo?(info)
             }
         }
     }

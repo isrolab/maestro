@@ -146,6 +146,7 @@ final class AppModel {
         }
         LaunchOptions.startSnapshots(model: self)
         UsageBarController.shared.restore()
+        account.onInfo = { [weak self] in self?.plan.signedIn(as: $0.identity) }
         // Where Claude Code's folder is (CLAUDE_CONFIG_DIR may be set in .zshrc only) and where `claude` is.
         let before = AppPaths.claudeHome
         Task {

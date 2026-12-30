@@ -188,6 +188,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   The week forecast is cached the same way: `PlanUsage.weekForecast(usage:now:)` (bar, iPhone export).
 - `PlanUsage.newer` also refuses a window whose `resets_at` is more than 120 s earlier than the current one (an
   idle session still sending last week's window after the reset).
+- `PlanUsage.signedIn(as:)` (from `ClaudeAccount.onInfo`: email + organisation): another account clears the figures, and refuses the
+  previous one's windows, which its idle sessions keep sending; only windows seen at an earlier check count as the previous one's.
 - Lines changed / commits today: `WorkToday` (Maestro/Git), loaded by `GitModel` with its poll (at most every 15 s,
   only while an Activity panel shows it) and shared by every panel of the project.
 - Code panel layout and live files (the user's requests, 2026-12-30): files left, git right from `CodePanel.sideBySideFrom` (480 pt), stacked
