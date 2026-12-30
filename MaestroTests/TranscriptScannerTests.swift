@@ -166,4 +166,19 @@ struct TranscriptScannerTests {
         #expect(shares.projects.map(\.name) == ["acme"])
         #expect(shares.projects.first?.count == 2 * perRecord)
     }
+
+    @Test @MainActor func topSharesAreAddedUpOnceAMinute() async throws {
+        try write([Self.assistant(id: "a", at: t(2), model: "claude-haiku-4-5"),
+                   Self.assistant(id: "b", at: t(1), model: "claude-haiku-4-5-20251001")])
+        let store = UsageStore(scanner: TranscriptScanner(root: dir))
+        await store.scanNow(now: now)
+        let minute = Date(timeIntervalSince1970: (t(24).timeIntervalSince1970 / 60).rounded(.down) * 60)
+        let shares = store.topShares(since: minute)
+        #expect(shares.models.map(\.name) == ["Haiku 4.5"])        // a dated id is the same model
+        // The start moves with the clock: the same sums serve the whole minute.
+        for second in 1..<60 { _ = store.topShares(since: minute.addingTimeInterval(Double(second))) }
+        #expect(store.topSharesCache.count == 1)
+        _ = store.topShares(since: minute.addingTimeInterval(60))
+        #expect(store.topSharesCache.count <= 2)
+    }
 }

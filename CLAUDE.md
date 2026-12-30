@@ -181,6 +181,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   `snapshot` is replaced only then too (`snapshot.lastScan` = when that data was read; `UsageStore.lastScan` = the
   latest scan, not observed). Transcripts are read in 8 MB chunks (`TranscriptScanner.defaultChunkSize`; root folder and chunk size
   are injectable for tests: `TranscriptScanner(root:chunkSize:)`, `scan(now:)`).
+  `topShares` too, by the start's minute: keyed by the second, it was added up again for each size `ViewThatFits` tries (2026-12-30, seen with `sample`).
   The week forecast is cached the same way: `PlanUsage.weekForecast(usage:now:)` (bar, iPhone export).
 - `PlanUsage.newer` also refuses a window whose `resets_at` is more than 120 s earlier than the current one (an
   idle session still sending last week's window after the reset).

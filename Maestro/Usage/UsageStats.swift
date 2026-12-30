@@ -120,25 +120,31 @@ func inProject(_ path: String, _ project: String?) -> Bool {
 
 extension UsageStore {
     /// Tokens by model and by project since `since` (all projects), sorted, with the period's total.
-    /// Cached per transcript version, start and minute.
+    /// Cached like `stats`, by the start's minute: the usage bar asks at every size it tries (`ViewThatFits`), with a start
+    /// that moves with the clock, and adding up a week of records each time took a quarter of the main thread.
     func topShares(since: Date) -> TopShares {
-        let key = "\(version)|\(Int(since.timeIntervalSince1970))|\(Int(Date().timeIntervalSince1970 / 60))"
-        if let c = topSharesCache, c.key == key { return c.value }
+        let stamp = "\(version)|\(Int(Date().timeIntervalSince1970 / 60))"
+        let key = "\(stamp)|\(Int(since.timeIntervalSince1970 / 60))"
+        if let c = topSharesCache[key] { return c }
         var roots = ProjectRoots(snapshot)
-        var models: [String: Int] = [:], projects: [String: Int] = [:]
+        var ids: [String: Int] = [:], projects: [String: Int] = [:]
         var total = 0
         for r in snapshot.records[firstIndex(since: since)...] {
             total += r.tokens
-            models[ModelNames.display(r.model), default: 0] += r.tokens
+            ids[r.model, default: 0] += r.tokens
             projects[roots.root(r.project), default: 0] += r.tokens
         }
+        // The names once per model, not per record; several ids can have the same name (dated ones).
+        var models: [String: Int] = [:]
+        for (id, tokens) in ids { models[ModelNames.display(id), default: 0] += tokens }
         var t = TopShares(total: total)
         t.models = models.map { NamedValue(name: $0.key, value: Double($0.value), count: $0.value) }
             .sorted { $0.value > $1.value }
         t.projects = projects.map { NamedValue(name: ($0.key as NSString).lastPathComponent, value: Double($0.value),
                                                count: $0.value, key: $0.key) }
             .sorted { $0.value > $1.value }
-        topSharesCache = (key, t)
+        topSharesCache = topSharesCache.filter { $0.key.hasPrefix(stamp + "|") }
+        topSharesCache[key] = t
         return t
     }
 

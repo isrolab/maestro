@@ -119,6 +119,7 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Less CPU while Claude works: the usage bar added up the last 7 days again for each size it tries and each second.
 - The resize cursor shows on the vertical lines between terminals and at the panels' edges too: the terminal beside the line
   put its own cursor back.
 - Terminals side by side stay aligned: a wide one and a narrow one take the same title bar (one line, or two).

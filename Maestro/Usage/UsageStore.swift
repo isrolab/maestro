@@ -112,7 +112,7 @@ final class UsageStore {
     @ObservationIgnored private(set) var lastScan: Date?
     @ObservationIgnored private let scanner: TranscriptScanner
     @ObservationIgnored var statsCache: [String: UsageStats] = [:]
-    @ObservationIgnored var topSharesCache: (key: String, value: TopShares)?
+    @ObservationIgnored var topSharesCache: [String: TopShares] = [:]
     @ObservationIgnored private var timer: Timer?
 
     /// `scanner`: a scanner of another folder in tests.
