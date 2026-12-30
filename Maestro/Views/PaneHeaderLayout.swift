@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The rows of a terminal's title bar: one when the pane is wide, two (the figures below) when it is narrow.
-/// Only the pane's width decides, never the texts: a row that came and went with them would resize the terminal,
+/// Panes side by side take the same form, the one that fits the narrowest: their terminals then start at the same height,
+/// and so do Claude's prompts at the bottom. Only the widths decide, never the texts: a row that came and went with them would resize the terminal,
 /// and Claude Code would redraw its whole screen each time.
 struct PaneHeaderLayout<Name: View, Title: View, Status: View, Figures: View, Buttons: View>: View {
     @ViewBuilder let name: Name
@@ -10,11 +11,12 @@ struct PaneHeaderLayout<Name: View, Title: View, Status: View, Figures: View, Bu
     @ViewBuilder let status: Status
     @ViewBuilder let figures: Figures
     @ViewBuilder let buttons: Buttons
+    @Environment(\.paneRowNarrowest) private var narrowest
 
     var body: some View {
         // ViewThatFits compares ideal widths, so each form is taken from its own width up.
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
+            if narrowest >= PaneHeaderWidth.oneRow + 2 * PaneHeaderWidth.margin { HStack(spacing: 8) {
                 name.layoutPriority(1.5)
                 title
                 Spacer(minLength: 4)
@@ -22,7 +24,7 @@ struct PaneHeaderLayout<Name: View, Title: View, Status: View, Figures: View, Bu
                 figures.layoutPriority(2)
                 buttons.layoutPriority(3)
             }
-            .frame(minWidth: PaneHeaderWidth.oneRow, idealWidth: PaneHeaderWidth.oneRow, maxWidth: .infinity)
+            .frame(minWidth: PaneHeaderWidth.oneRow, idealWidth: PaneHeaderWidth.oneRow, maxWidth: .infinity) }
             twoRows(titled: true)
                 .frame(minWidth: PaneHeaderWidth.titled, idealWidth: PaneHeaderWidth.titled, maxWidth: .infinity)
             twoRows(titled: false)
@@ -49,6 +51,8 @@ enum PaneHeaderWidth {
     static let oneRow: CGFloat = 700
     /// Two rows, with room for the session's title.
     static let titled: CGFloat = 380
+    /// Left and right of the header.
+    static let margin: CGFloat = 8
 }
 
 /// An instance's figures, the same as in Activity's "Running instances": tokens, context, CPU and RAM, plus the lines

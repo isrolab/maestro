@@ -124,7 +124,7 @@ private struct PaneHeader: View {
         } buttons: {
             buttons
         }
-        .padding(.horizontal, 8).padding(.vertical, 4)
+        .padding(.horizontal, PaneHeaderWidth.margin).padding(.vertical, 4)
         .background(instance.needsAttention ? Color.orange.opacity(0.15) : Color(nsColor: .windowBackgroundColor))
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { model.update(windowID) { $0.zoomed.toggle(); $0.selectedInstanceID = instance.id } }

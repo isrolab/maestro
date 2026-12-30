@@ -47,18 +47,10 @@ private struct SlidingPanel: ViewModifier {
     }
 
     private var handle: some View {
-        Rectangle().fill(Color(nsColor: .separatorColor)).frame(width: 1)
-            .overlay {
-                Color.clear.frame(width: 8).contentShape(Rectangle())
-                    .onHover { $0 ? NSCursor.resizeLeftRight.push() : NSCursor.pop() }
-                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                        .onChanged { drag in
-                            let start = widthAtDragStart ?? width
-                            widthAtDragStart = start
-                            let moved = edge == .leading ? drag.translation.width : -drag.translation.width
-                            width = min(max(start + moved, range.lowerBound), range.upperBound)
-                        }
-                        .onEnded { _ in widthAtDragStart = nil })
-            }
+        ResizeHandle(vertical: true, moved: { distance in
+            let start = widthAtDragStart ?? width
+            widthAtDragStart = start
+            width = min(max(start + (edge == .leading ? distance : -distance), range.lowerBound), range.upperBound)
+        }, ended: { widthAtDragStart = nil })
     }
 }

@@ -31,6 +31,32 @@ import Testing
         #expect(a.height == b.height)
     }
 
+    /// Side by side, a wide pane and a narrow one: same height, or their terminals wouldn't line up.
+    @Test(arguments: [[846, 632], [716, 715], [716, 716], [1200, 260]] as [[CGFloat]])
+    func panesInARowHaveTheSameHeader(widths: [CGFloat]) {
+        final class Heights { var all: [Int: CGFloat] = [:] }
+        struct Item: Identifiable { let id: Int }
+        let heights = Heights()
+        let total = widths[0] + widths[1] + 1
+        let sizes = GridSizes(rows: [1], columns: [[(widths[0] + 1) / total, widths[1] / total]])
+        let grid = PaneGrid(items: [Item(id: 0), Item(id: 1)], shape: [2], sizes: sizes, resized: { _ in }) { item in
+            VStack(alignment: .leading, spacing: 0) {
+                PaneHeaderLayout { Text("p") } title: { Text("t") } status: { Text("s") } figures: { small } buttons: { Text("x") }
+                    .padding(.horizontal, PaneHeaderWidth.margin)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.all[item.id] = $0 }
+                Color.clear
+            }
+        }
+        let host = NSHostingView(rootView: grid.frame(width: total, height: 400))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: total, height: 400), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        #expect(heights.all.count == 2)
+        #expect(heights.all[0] == heights.all[1])
+    }
+
     @Test func oneRowOnlyWhenWide() {
         let narrow = size(width: 699, name: "p #1", status: "Idle", short: "Idle", figures: small)
         let wide = size(width: 701, name: "p #1", status: "Idle", short: "Idle", figures: small)

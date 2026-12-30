@@ -211,6 +211,15 @@ final class ClaudeInstance: Identifiable {
 final class MaestroTerminalView: LocalProcessTerminalView {
     weak var owner: ClaudeInstance?
     var isFocused: Bool { window?.isKeyWindow == true && window?.firstResponder === self }
+
+    /// The line next to a terminal shows its resize cursor, even over the terminal's edge.
+    override func pointerCursor(modifiers: NSEvent.ModifierFlags) -> NSCursor {
+        ResizeCursor.current ?? super.pointerCursor(modifiers: modifiers)
+    }
+
+    override func pointerShowsHand(overLink link: String, isExplicit: Bool) -> Bool {
+        ResizeCursor.current == nil && super.pointerShowsHand(overLink: link, isExplicit: isExplicit)
+    }
 }
 
 private final class TerminalDelegate: LocalProcessTerminalViewDelegate {

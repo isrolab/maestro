@@ -199,13 +199,16 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   (`shownInstances`; not other windows or hidden ones) and keeps the project. Neither is remembered in `ClosedProjects`. `close` calls
   `WindowConfig.instanceClosed`: a closed zoomed pane used to leave `zoomed` on, zooming the next pane clicked.
 - Pane headers (`Views/PaneHeaderLayout.swift`, the user's request, 2026-12-30): the same figures as the Running instances
-  table (`PaneFigures`): a figure added to one goes in the other. One row from 700 pt, else two; only the pane's width may
+  table (`PaneFigures`): a figure added to one goes in the other. One row from 700 pt, else two, the same for all panes side by side
+  (`paneRowNarrowest`, set by `PaneGrid`; else their terminals don't line up); only the panes' widths may
   change the height (a header that grows resizes the terminal, and Claude redraws). It must fit the grid's 260 pt minimum with the ✕ (tested).
 - `GridShape` (Views/StartButtons.swift) is the one rule for the grid's rows: the panes, the start buttons' and Arrange's previews.
-- The grid is `PaneGrid` (its own dividers), not HSplitView / VSplitView: they kept old sizes when a pane was added (a tiny new row,
+- The grid is `PaneGrid` (dividers: `ResizeHandle`, shared with `SlidingPanels`), not HSplitView / VSplitView: they kept old sizes when a pane was added (a tiny new row,
   2026-12-30) and can't be reset. Dragged sizes: `WindowConfig.gridSizes`, used only while they fit the rows' shape, else even.
   `ArrangeButton` (toolbar popover) and Layout › Even Out Terminal Sizes call `WindowConfig.arrange`. Simulated mouse events
   don't drive SwiftUI drags in a hidden window (`SlidingPanels`' edges neither): only `hitTest` can be checked there.
+  Resize cursor: `ResizeCursor`, which `MaestroTerminalView.pointerCursor` asks first; SwiftTerm sets its cursor over its whole area
+  at each mouse move, so an `NSCursor.push` over a terminal's edge doesn't last (tested with `cursorUpdate`).
 - Never load a project nobody chose (the user's rule, 2026-12-29): a new window has none (`ProjectChooser`), and
   `configsAtLaunch` drops the saved project of terminal windows with nothing to resume. Instances resumed at launch
   whose window macOS didn't reopen go to an open window without a project (`windowForResuming`).
@@ -285,7 +288,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   panels' edges; the usage row's right-click menu and tooltips; the ✕ on a terminal and Close All.
 
 ## Not yet verified with real use
-Arrange's popover, ⌥⌘E, dragging the grid's lines (`PaneGrid`), sizes kept after a relaunch.
+Arrange's popover, ⌥⌘E, sizes kept after a relaunch (dragging the grid's lines works, the user, 2026-12-30); the resize cursor on
+vertical lines and panel edges, title bars aligned when a panel closes.
 Terminals' title bars in one row with CPU and RAM (two rows: seen in the user's screenshot, 2026-12-30).
 Dragging the window by the usage bar's row, its "+N", and the row in narrower windows (only rendered hidden, with a replica of the buttons, macOS 27).
 "N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).

@@ -34,6 +34,11 @@ extension GridSizes {
     }
 }
 
+extension EnvironmentValues {
+    /// Width of the narrowest pane in this pane's row: they all take the title bar that fits it (`PaneHeaderLayout`).
+    @Entry var paneRowNarrowest: CGFloat = .infinity
+}
+
 /// Panes in rows, with lines between them to drag. Not HSplitView / VSplitView: they keep the sizes of the panes already
 /// there when one is added, so a new row came out tiny, and they can't be told to even things out.
 struct PaneGrid<Item: Identifiable, Pane: View>: View {
@@ -57,18 +62,23 @@ struct PaneGrid<Item: Identifiable, Pane: View>: View {
         GeometryReader { geo in
             let current = current
             let frames = Self.frames(current, in: geo.size)
-            let flat = frames.flatMap { $0 }
+            let flat = frames.flatMap { row in
+                let narrowest = row.map(\.width).min() ?? 0
+                return row.map { (frame: $0, narrowest: narrowest) }
+            }
             ZStack(alignment: .topLeading) {
                 // One flat list: a terminal keeps its view when the arrangement changes, it only moves.
-                ForEach(Array(zip(items, flat)), id: \.0.id) { item, frame in
+                ForEach(Array(zip(items, flat)), id: \.0.id) { item, place in
+                    let frame = place.frame
                     pane(item)
+                        .environment(\.paneRowNarrowest, place.narrowest)
                         .frame(width: frame.width, height: frame.height, alignment: .topLeading)
                         .offset(x: frame.minX, y: frame.minY)
                 }
                 ForEach(frames.indices, id: \.self) { r in
                     ForEach(frames[r].indices.dropLast(), id: \.self) { c in
                         let f = frames[r][c]
-                        PaneDivider(vertical: true, moved: { d in
+                        ResizeHandle(vertical: true, moved: { d in
                             drag { $0.columns[r] = GridSizes.move($0.columns[r], after: c, by: d / geo.size.width,
                                                                   minimum: Self.minimum.width / geo.size.width) }
                         }, ended: endDrag)
@@ -77,7 +87,7 @@ struct PaneGrid<Item: Identifiable, Pane: View>: View {
                     }
                 }
                 ForEach(frames.indices.dropLast(), id: \.self) { r in
-                    PaneDivider(vertical: false, moved: { d in
+                    ResizeHandle(vertical: false, moved: { d in
                         drag { $0.rows = GridSizes.move($0.rows, after: r, by: d / geo.size.height,
                                                         minimum: Self.minimum.height / geo.size.height) }
                     }, ended: endDrag)
@@ -116,23 +126,5 @@ struct PaneGrid<Item: Identifiable, Pane: View>: View {
         return zip(spans(sizes.rows, size.height), sizes.columns).map { row, columns in
             spans(columns, size.width).map { CGRect(x: $0.start, y: row.start, width: $0.length, height: row.length) }
         }
-    }
-}
-
-private struct PaneDivider: View {
-    /// A vertical line, dragged sideways.
-    let vertical: Bool
-    let moved: (CGFloat) -> Void
-    let ended: () -> Void
-
-    var body: some View {
-        Rectangle().fill(Color(nsColor: .separatorColor))
-            .overlay {
-                Color.clear.frame(width: vertical ? 8 : nil, height: vertical ? nil : 8).contentShape(Rectangle())
-                    .onHover { $0 ? (vertical ? NSCursor.resizeLeftRight : .resizeUpDown).push() : NSCursor.pop() }
-                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                        .onChanged { moved(vertical ? $0.translation.width : $0.translation.height) }
-                        .onEnded { _ in ended() })
-            }
     }
 }
