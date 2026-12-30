@@ -315,9 +315,9 @@ private struct PermissionRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        // No rule (the request had no command or file) or a bare tool name, from older versions: nothing to offer,
-        // since it would allow every command or file.
-        let offerable = !rule.isEmpty && rule.contains("(")
+        // Not offered: no rule (the request had no command or file), a bare tool name (every command or file), or a
+        // command with a `*`, which Claude Code would read as "any text".
+        let offerable = PermissionRules.canOffer(rule)
         let allowed = model.activity.allowedRules.contains("\(project)|\(rule)") || AllowedRulesCache.shared.contains(rule, project: project)
         HStack(alignment: .firstTextBaseline) {
             Text("\(count)×").font(.panelText.monospacedDigit()).frame(minWidth: 28, alignment: .trailing)
@@ -327,10 +327,13 @@ private struct PermissionRow: View {
                     .font(.panelDetail).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
             }
             Spacer()
-            if !offerable {
-                EmptyView()
-            } else if allowed {
+            if allowed {
                 Label("Allowed", systemImage: "checkmark").font(.panelDetail).foregroundStyle(.green)
+            } else if !offerable {
+                if rule.hasPrefix("Bash("), rule.contains("*") {
+                    Text("Asks each time").font(.panelDetail).foregroundStyle(.secondary)
+                        .help("This command contains a *, which Claude Code reads as \u{201C}any text\u{201D} in a rule: allowing it would also allow other commands")
+                }
             } else {
                 Button("Always allow…") {
                     if PermissionRules.allowWithConfirmation(rule, project: project) {

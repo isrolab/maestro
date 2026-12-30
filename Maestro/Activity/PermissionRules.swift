@@ -30,6 +30,21 @@ enum PermissionRules {
         return rest.contains { ";|&<>".contains($0) }
     }
 
+    /// Whether Maestro may offer to add this rule. Claude Code reads a `*` anywhere in a rule as "any text" and has no
+    /// way to escape it, so the "exact" rule of a command with a `*` (`python3 -c "print(2*3)"`) would allow others.
+    /// Only the `*` Maestro writes itself is fine: the end of a prefix rule (`:*`) and the whole project (`/**`).
+    static func canOffer(_ rule: String) -> Bool {
+        guard let open = rule.firstIndex(of: "("), rule.hasSuffix(")") else { return false }
+        let tool = String(rule[..<open]), body = String(rule[rule.index(after: open)...].dropLast())
+        guard !tool.isEmpty, !body.isEmpty else { return false }
+        if tool != "Bash" { return body == "/**" || !body.contains("*") }
+        guard body.contains("*") else { return true }
+        // A command that itself ends in ":*" looks like a prefix rule: it is one only if its start gives that rule.
+        guard body.hasSuffix(":*") else { return false }
+        let prefix = String(body.dropLast(2))
+        return !prefix.contains("*") && describe(tool: "Bash", input: ["command": prefix]).1 == rule
+    }
+
     /// (detail shown to you, rule). `project`: the instance's folder; file rules are limited to it.
     static func describe(tool: String, input: [String: Any]?, project: String? = nil) -> (String, String) {
         switch tool {
@@ -88,6 +103,7 @@ enum PermissionRules {
     /// Asks, then adds the rule. Returns true if added.
     @MainActor
     static func allowWithConfirmation(_ rule: String, project: String) -> Bool {
+        guard canOffer(rule) else { return false }
         let url = settingsURL(project: project)
         let alert = NSAlert()
         alert.messageText = "Always allow \(rule) in \((project as NSString).lastPathComponent)?"

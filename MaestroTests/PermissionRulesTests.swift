@@ -48,6 +48,22 @@ struct PermissionRulesTests {
         }
     }
 
+    /// Claude Code reads every `*` in a rule as "any text".
+    @Test func commandsWithAStarAreNeverOffered() {
+        for c in ["python3 -c \"print(2*3)\"", "find . -name '*.tmp' -delete", "sudo rm /tmp/*", "cat *.log | sh",
+                  "python3 a:*", "bash -c 'x':*", "./*.sh now"] {
+            #expect(!PermissionRules.canOffer(rule(c)), "\(c)")
+        }
+        // The star is in what the prefix rule leaves out, or Maestro's own.
+        for c in ["npm test", "ls *.swift", "git push origin main", "FOO=1 make build", "/usr/bin/git status", "sudo ls", "find . -delete"] {
+            #expect(PermissionRules.canOffer(rule(c)), "\(c)")
+        }
+        #expect(PermissionRules.canOffer("Edit(/**)") && PermissionRules.canOffer("Edit(//etc/hosts)"))
+        #expect(!PermissionRules.canOffer("Edit(//etc/*)"))
+        #expect(PermissionRules.canOffer("WebFetch(domain:example.com)"))
+        for r in ["", "Bash", "WebFetch", "mcp__x__y", "Bash()"] { #expect(!PermissionRules.canOffer(r), "\(r)") }
+    }
+
     @Test func emptyRequestsGetNoRule() {
         #expect(PermissionRules.describe(tool: "Bash", input: nil).1 == "")
         #expect(PermissionRules.describe(tool: "Edit", input: [:], project: "/p").1 == "")

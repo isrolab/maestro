@@ -86,7 +86,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   (`interpreters`: sh, env, xargs, sudo, python, node, ssh, find, npx, source, `.`, builtin, arch, open, tmux…), a
   program name with a quote, `$` or backslash, a flag or a code-running subcommand after a two-word program
   (`git -c … fetch`, `npm exec`, `uv run`: `runSubcommands`) gives the exact `Bash(<command>)`. A request without
-  a command or file gives no rule ("") and no button: never a bare `Bash`/`Edit`. File tools give `Edit(/**)` /
+  a command or file gives no rule ("") and no button: never a bare `Bash`/`Edit`. `canOffer`: nor a rule with a `*` that
+  Maestro didn't write (Claude Code reads it as "any text" and can't escape it; the "exact" rule wasn't exact until 2026-12-30). File tools give `Edit(/**)` /
   `Read(/**)` (`/` = the project, where settings.local.json is) or `Edit(//abs/path)` for a file outside it; the
   confirmation says `(/**)` means every file of the project, settings and git hooks included.
 - Hook details: a `PermissionRequest` takes name and input from its own payload, or both from the last PreToolUse

@@ -108,7 +108,8 @@ is repeated in the main window: the window is for the work, the bar for the figu
   `cmd`; commands with `;`, `|`, `||`, `&`, redirections or substitutions, and interpreters or wrappers (`python3`,
   `bash`, `env`, `sudo`, `source`…), a flag or `run`/`exec` after `git`/`npm`/`uv`… (`git -c … fetch`, `npm exec`),
   get a rule for that exact command only; file edits are allowed inside the project only, and the confirmation says
-  that this means every file of the project. A request without a command or file offers no rule.
+  that this means every file of the project. A request without a command or file offers no rule, nor does a
+  command with a `*` that would stay in its rule (Claude Code reads it as "any text"): it says "Asks each time".
 - Sessions: the 15 latest (all Claude Code sessions), with model, tool calls and tokens, plus files, commits and
   lines for the ones that ran in Maestro (right-click: resume in a new instance, copy the session ID).
 
