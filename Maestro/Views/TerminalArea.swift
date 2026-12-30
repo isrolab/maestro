@@ -106,6 +106,8 @@ struct InstancePane: View {
         .overlay {
             if instance.needsAttention {
                 RoundedRectangle(cornerRadius: 2).strokeBorder(Color.orange, lineWidth: 2).allowsHitTesting(false)
+            } else if WorkingRing.isShown(instance.status, needsAttention: instance.needsAttention) {
+                WorkingRing().allowsHitTesting(false)       // over the dimming: seen on every terminal
             }
         }
     }

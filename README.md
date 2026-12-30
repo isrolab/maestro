@@ -44,6 +44,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - Each pane shows its status, how long it has been waiting for you, the session title, lines added/removed, and the figures of Activity's "Running instances": tokens, a context gauge (orange from 75%, red from 90%, ⟲ = times compacted), CPU and RAM (with the programs it runs). In a narrow pane the figures go on a second line (then for all the panes of that row, so that they stay aligned).
 - **Shared files**: when two instances change the same file within 10 minutes (they share the folder), both panes show "⚠ shared file", the file is marked in the Code panel and listed near the top of the Activity panel, and you get a notification.
 - **Session summary**: when a session ends (closed, /clear, exit) you get a notification with its duration, tokens, files, commits and lines; the Activity panel's Sessions list shows it (files, commits, lines).
+- While Claude works, a green light runs around its terminal (a plain green border with macOS's Reduce Motion).
 - Side by side, the terminal you type in stays bright and the others are dimmed (never one that needs you).
 - When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there). ⌘J goes to the next instance waiting for you. ⌘1…⌘9 focus panes.
 - **✕** in a pane's title bar closes that instance. It asks first when there is something to lose (a conversation, work

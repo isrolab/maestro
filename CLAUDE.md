@@ -209,6 +209,10 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 - Focus (the user's choice, 2026-12-30, option B of three; no blue border): `InstancePane.isDimmed` dims the grid's other panes, never one that
   needs attention (it keeps its orange border), none when the focus is in another window. `TerminalFocus` watches the
   window's `firstResponder` so that it follows a click at once (SwiftTerm's `becomeFirstResponder` isn't open).
+- Working (the user's request, 2026-12-30, from a recording of a terminal tab): `WorkingRing`, over the dimming, only while `.working`; orange
+  wins. Colour, fade and 1.5 s rhythm measured on the recording; there the light slides left to right on both edges at once, here it runs
+  clockwise (a tall terminal's sides would flash). Core Animation on four thin strips, no mask and no SwiftUI animation: the app itself
+  must not redraw while Claude works. `cacheDisplay` doesn't show it moving: set the strips' transforms and `layer.render(in:)`.
 - `GridShape` (Views/StartButtons.swift) is the one rule for the grid's rows: the panes, the start buttons' and Arrange's previews.
 - The grid is `PaneGrid` (dividers: `ResizeHandle`, shared with `SlidingPanels`), not HSplitView / VSplitView: they kept old sizes when a pane was added (a tiny new row,
   2026-12-30) and can't be reset. Dragged sizes: `WindowConfig.gridSizes`, used only while they fit the rows' shape, else even. Adding, closing or
@@ -301,6 +305,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   their strength, Arrange's popover and ⌥⌘E, sizes kept after a relaunch.
 
 ## Not yet verified with real use
+The green light around a working terminal (frames rendered hidden; its movement and cost with several terminals not seen).
 The Terminals | Dashboard switch and the dashboard's new sides, default scope and greyed-out buttons (toolbar rendered in a replica only).
 Sizes evened out when a terminal is closed or moved, kept by a restart or a saved layout.
 Dragging the window by the usage bar's row, its "+N", and the row in narrower windows (only rendered hidden, with a replica of the buttons, macOS 27).

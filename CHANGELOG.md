@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- A green light runs around each terminal while Claude works in it.
 - Arrange, in the toolbar instead of the Columns menu: the layouts possible for the open terminals, drawn (2 × 2, 4 side by
   side, 3 + 1, stacked…); a click applies one with even sizes. Layout › Even Out Terminal Sizes (⌥⌘E) keeps the layout.
 - Adding, closing or moving a terminal always gives them all the same room (a new row used to come out tiny); sizes set by dragging the
