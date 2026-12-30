@@ -36,6 +36,40 @@ struct DashboardMergeTests {
         #expect([DashboardSnapshot]().sum(\.today) == .zero)
     }
 
+    /// A Mac asleep since Friday must not count in Monday's "Today".
+    @Test func figuresOfAPeriodThatIsOverDoNotCount() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))
+        let written = try #require(cal.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 23)))
+        var s = snap("A", at: written, today: 100, calls: 2)
+        s.last5h = .init(tokens: 50, calls: 1); s.last7d = .init(tokens: 700, calls: 7); s.last30d = .init(tokens: 3000, calls: 30)
+        s.workedToday = 60; s.waitedToday = 30; s.outputToday = 5; s.cacheHitToday = 0.9; s.errorsToday = 1
+        s.activeSessions24h = 2; s.sessions = 9; s.errors7d = 4; s.compactions7d = 3
+        s.topPeriod = "last 7 days"; s.topModels = [.init(name: "Opus", tokens: 1)]; s.topProjects = [.init(name: "shop", tokens: 1)]
+        func at(hours: Double) -> DashboardSnapshot { s.current(at: written.addingTimeInterval(hours * 3600), calendar: cal) }
+
+        #expect(at(hours: 0.5) == s)
+        let afterMidnight = at(hours: 1.5)
+        #expect(afterMidnight.today == .zero && afterMidnight.workedToday == 0 && afterMidnight.waitedToday == 0)
+        #expect(afterMidnight.outputToday == 0 && afterMidnight.cacheHitToday == 0 && afterMidnight.errorsToday == 0)
+        #expect(afterMidnight.last5h.tokens == 50 && afterMidnight.activeSessions24h == 2)
+        #expect(at(hours: 5).last5h == .zero && at(hours: 5).activeSessions24h == 2)
+        let monday = at(hours: 60)
+        #expect(monday.activeSessions24h == 0 && monday.last7d.tokens == 700 && monday.topModels.count == 1 && monday.errors7d == 4)
+        let nextWeek = at(hours: 7 * 24)
+        #expect(nextWeek.last7d == .zero && nextWeek.errors7d == 0 && nextWeek.compactions7d == 0)
+        #expect(nextWeek.topModels.isEmpty && nextWeek.topProjects.isEmpty && nextWeek.last30d.tokens == 3000)
+        #expect(at(hours: 30 * 24).last30d == .zero && at(hours: 30 * 24).sessions == 0)
+        // An old version's lists cover 30 days.
+        s.topPeriod = nil
+        #expect(at(hours: 8 * 24).topModels.count == 1 && at(hours: 30 * 24).topModels.isEmpty)
+    }
+
+    @Test func aFileIsLiveForThreeMinutes() {
+        let s = snap("A", at: t0)
+        #expect(s.isLive(at: t0.addingTimeInterval(170)) && !s.isLive(at: t0.addingTimeInterval(180)))
+    }
+
     @Test func topListsAreMergedByName() {
         var a = snap("A", at: t0)
         a.topModels = [.init(name: "Opus", tokens: 10), .init(name: "Haiku", tokens: 1)]

@@ -1,5 +1,36 @@
 import Foundation
 
+extension DashboardSnapshot {
+    /// The file as it counts at `now`: a Mac asleep since Friday has nothing for "Today" on Monday. Figures whose whole
+    /// period is over become zero; the rest stay as they were written.
+    func current(at now: Date, calendar: Calendar = .current) -> DashboardSnapshot {
+        var s = self
+        let age = now.timeIntervalSince(generatedAt)
+        if !calendar.isDate(generatedAt, inSameDayAs: now) {
+            s.today = .zero
+            s.workedToday = 0; s.waitedToday = 0
+            s.outputToday = 0; s.cacheHitToday = 0
+            s.errorsToday = 0
+        }
+        if age >= 5 * 3600 { s.last5h = .zero }
+        if age >= 86400 { s.activeSessions24h = 0 }
+        if age >= 7 * 86400 {
+            s.last7d = .zero
+            s.compactions7d = 0; s.errors7d = 0
+            if topPeriod != nil { s.topModels = []; s.topProjects = [] }      // nil: 30 days
+        }
+        if age >= 30 * 86400 {
+            s.last30d = .zero
+            s.sessions = 0
+            s.topModels = []; s.topProjects = []
+        }
+        return s
+    }
+
+    /// Written within the last 3 minutes (a Mac writes every minute): the Mac is awake and Maestro runs.
+    func isLive(at now: Date) -> Bool { now.timeIntervalSince(generatedAt) < 180 }
+}
+
 /// The figures of several computers' files merged into one dashboard (iPhone / iPad app). Pure, so the Mac's tests
 /// cover it.
 extension Array where Element == DashboardSnapshot {

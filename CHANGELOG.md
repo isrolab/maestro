@@ -122,6 +122,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- iPhone and iPad: the figures of a Mac that is asleep no longer count in "Today", "Last 5 h" or any other period that is over, and its
+  terminals are grey with what they were doing when last seen.
 - Switch Account: the plan usage of the previous account goes away. It could stay for days when the new account's week resets earlier.
 - A project whose folder is missing (deleted, or on a disk that isn't connected) says so instead of starting Claude in another folder,
   and its terminals are kept until the folder is back; they used to be forgotten.

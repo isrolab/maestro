@@ -143,10 +143,7 @@ final class DashboardStore {
     var topPeriod: String { snapshots.topPeriod }
     var tokensPerDay: [DashboardSnapshot.DayTokens] { snapshots.tokensPerDay }
 
-    func sum(_ key: KeyPath<DashboardSnapshot, DashboardSnapshot.Tokens>) -> DashboardSnapshot.Tokens { snapshots.sum(key) }
-    func sum<T: AdditiveArithmetic>(_ key: KeyPath<DashboardSnapshot, T>) -> T { snapshots.sum(key) }
-    func merged(_ key: KeyPath<DashboardSnapshot, [DashboardSnapshot.Named]>, top n: Int = 5) -> [DashboardSnapshot.Named] {
-        snapshots.merged(key, top: n)
-    }
+    /// The files as they count at `now` (a sleeping Mac's "today" may be over): what to add up.
+    func current(at now: Date) -> [DashboardSnapshot] { snapshots.map { $0.current(at: now) } }
     func sessionEstimate(now: Date = Date()) -> DashboardSnapshot.SessionEstimate? { snapshots.sessionEstimate(now: now) }
 }

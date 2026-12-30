@@ -362,5 +362,6 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
 - Shared with the iOS app (`Shared/`): `Fmt` (tokens, durations, countdowns, "5m ago"), `UsageLevel` (75% / 90%
   thresholds and colours of a plan limit), `readJSONObject(_:)` (file or data → `[String: Any]?`),
   `Data.writeAtomically(to:permissions:)`, `DashboardSnapshot` (instances carry `statusKey` = InstanceStatus raw value;
-  iOS colours by it), `DashboardMerge` (several Macs added up, tested on the Mac), `ClaudeLinks` (claude.ai URLs).
+  iOS colours by it), `DashboardMerge` (several Macs added up, after `current(at:)` drops
+  the figures whose period is over; tested on the Mac), `ClaudeLinks` (claude.ai URLs).
   Don't duplicate them per app.

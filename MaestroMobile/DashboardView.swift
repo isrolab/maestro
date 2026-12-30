@@ -23,10 +23,11 @@ struct DashboardView: View {
                             LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
                                 SessionCard(now: now)
                                 WeekCard(now: now)
-                                ActivityCard()
-                                TokensCard()
-                                TopCard(title: "Models, \(store.topPeriod)", items: store.merged(\.topModels))
-                                TopCard(title: "Projects, \(store.topPeriod)", items: store.merged(\.topProjects))
+                                let current = store.current(at: now)
+                                ActivityCard(macs: current)
+                                TokensCard(macs: current)
+                                TopCard(title: "Models, \(store.topPeriod)", items: current.merged(\.topModels))
+                                TopCard(title: "Projects, \(store.topPeriod)", items: current.merged(\.topProjects))
                                 DailyChartCard()
                                 ComputersCard(now: now)
                             }
@@ -197,32 +198,32 @@ private struct DayBars: View {
 }
 
 private struct ActivityCard: View {
-    @Environment(DashboardStore.self) private var store
+    let macs: [DashboardSnapshot]
     var body: some View {
         Card(title: "Today", help: "From the transcripts on your Macs: time Claude spent on turns, and time between a reply and your next prompt.") {
             HStack {
-                Metric(title: "Claude worked", value: Fmt.duration(store.sum(\.workedToday)))
-                Metric(title: "Waited for you", value: Fmt.duration(store.sum(\.waitedToday)))
+                Metric(title: "Claude worked", value: Fmt.duration(macs.sum(\.workedToday)))
+                Metric(title: "Waited for you", value: Fmt.duration(macs.sum(\.waitedToday)))
             }
         }
     }
 }
 
 private struct TokensCard: View {
-    @Environment(DashboardStore.self) private var store
+    let macs: [DashboardSnapshot]
     var body: some View {
-        let today = store.sum(\.today), h5 = store.sum(\.last5h), d7 = store.sum(\.last7d), d30 = store.sum(\.last30d)
-        Card(title: "Tokens", help: store.snapshots.count > 1 ? "Added up over \(store.snapshots.count) Macs." : nil) {
+        let today = macs.sum(\.today), h5 = macs.sum(\.last5h), d7 = macs.sum(\.last7d), d30 = macs.sum(\.last30d)
+        Card(title: "Tokens", help: macs.count > 1 ? "Added up over \(macs.count) Macs." : nil) {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 12) {
                 Metric(title: "Today", value: Fmt.tokens(today.tokens), detail: "\(today.calls) calls")
                 Metric(title: "Last 5 h", value: Fmt.tokens(h5.tokens), detail: "\(h5.calls) calls")
                 Metric(title: "7 days", value: Fmt.tokens(d7.tokens), detail: "\(d7.calls) calls")
                 Metric(title: "30 days", value: Fmt.tokens(d30.tokens), detail: "\(d30.calls) calls")
-                Metric(title: "Output today", value: Fmt.tokens(store.sum(\.outputToday)))
-                Metric(title: "Sessions", value: "\(store.sum(\.sessions))", detail: "\(store.sum(\.activeSessions24h)) active in 24 h")
-                Metric(title: "Compactions", value: "\(store.sum(\.compactions7d))", detail: "7 days")
-                Metric(title: "API errors", value: "\(store.sum(\.errors7d))", detail: "\(store.sum(\.errorsToday)) today",
-                       alert: store.sum(\.errors7d) > 0)
+                Metric(title: "Output today", value: Fmt.tokens(macs.sum(\.outputToday)))
+                Metric(title: "Sessions", value: "\(macs.sum(\.sessions))", detail: "\(macs.sum(\.activeSessions24h)) active in 24 h")
+                Metric(title: "Compactions", value: "\(macs.sum(\.compactions7d))", detail: "7 days")
+                Metric(title: "API errors", value: "\(macs.sum(\.errors7d))", detail: "\(macs.sum(\.errorsToday)) today",
+                       alert: macs.sum(\.errors7d) > 0)
             }
         }
     }
@@ -273,30 +274,34 @@ private struct ComputersCard: View {
     var body: some View {
         Card(title: "Computers", help: "Tokens, sessions and activity come from each Mac's transcripts; plan usage comes from your account (every computer and claude.ai).") {
             ForEach(store.snapshots, id: \.computer) { s in
-                let age = now.timeIntervalSince(s.generatedAt)
+                let live = s.isLive(at: now)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Image(systemName: "desktopcomputer").foregroundStyle(age < 180 ? .green : .secondary)
+                        Image(systemName: "desktopcomputer").foregroundStyle(live ? .green : .secondary)
                         Text(s.computer).font(.callout.weight(.semibold))
                         Spacer()
                         Group {
-                            if age < 180 { Text("live") } else { SinceText(prefix: "updated ", date: s.generatedAt) }
+                            if live { Text("live") } else { SinceText(prefix: "updated ", date: s.generatedAt) }
                         }
-                        .font(.caption).foregroundStyle(age < 180 ? .green : .orange)
+                        .font(.caption).foregroundStyle(live ? .green : .orange)
                     }
-                    if let sys = s.system, age < 180 {
+                    if let sys = s.system, live {
                         Text("CPU \(Fmt.percent(sys.cpu)) · load \(String(format: "%.1f", sys.load1)) / \(sys.cores) · RAM \(Fmt.percent(sys.memory))" + (sys.disk.map { " · Disk \(Fmt.percent($0))" } ?? ""))
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if age >= 180 {
+                    if !live {
                         Text("The Mac is asleep, or Maestro is closed.").font(.caption).foregroundStyle(.secondary)
                     }
+                    // What they did when the Mac last wrote, not what they do now.
                     ForEach(s.instances, id: \.name) { i in
                         HStack(spacing: 8) {
-                            Circle().fill(Color.status(i)).frame(width: 8, height: 8)
+                            Circle().fill(live ? Color.status(i) : .gray).frame(width: 8, height: 8)
                             Text(i.name).font(.callout).lineLimit(1)
                             Spacer()
-                            SinceText(prefix: "\(i.status) · ", date: i.since).font(.caption).foregroundStyle(.secondary)
+                            Group {
+                                if live { SinceText(prefix: "\(i.status) · ", date: i.since) } else { Text("Last seen: \(i.status.lowercased())") }
+                            }
+                            .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
