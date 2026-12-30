@@ -46,6 +46,33 @@ struct GitTests {
         #expect(Git.timeout(for: ["status"]) == 30)
     }
 
+    /// Opened from the Dock, the app has a bare PATH: a commit hook must still find the tools your terminal finds.
+    @Test func hooksFindTheLoginShellsTools() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("maestro-tests-\(UUID().uuidString)")
+        let bin = dir.appendingPathComponent("bin"), repo = dir.appendingPathComponent("repo")
+        defer { try? fm.removeItem(at: dir) }
+        func script(_ url: URL, _ text: String) throws {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        }
+        try script(bin.appendingPathComponent("maestro-test-lint"), "#!/bin/sh\nexit 0\n")
+        try fm.createDirectory(at: repo, withIntermediateDirectories: true)
+        let bare = "/usr/bin:/bin:/usr/sbin:/sbin"
+        // HOME: a git configuration of its own, not yours.
+        let login = LoginEnvironment(appValues: ["PATH": bare, "HOME": dir.path, "GIT_CONFIG_NOSYSTEM": "1"], home: dir)
+        func git(_ args: [String]) -> Int32 { Git.runSync(args, in: repo.path, login: login).code }
+        #expect(git(["init", "-q"]) == 0)
+        try script(repo.appendingPathComponent(".git/hooks/pre-commit"), "#!/bin/sh\nmaestro-test-lint\n")
+        #expect(git(["config", "user.name", "T"]) == 0 && git(["config", "user.email", "t@example.com"]) == 0)
+        let commit = ["commit", "-q", "--allow-empty", "-m", "x"]
+        #expect(git(commit) != 0)      // the hook doesn't find its tool with the bare PATH
+        login.set(["PATH": bin.path + ":" + bare])
+        #expect(git(commit) == 0)
+        #expect(Git.environment(login: login)["GIT_TERMINAL_PROMPT"] == "0")
+    }
+
     @Test func untrackedPreview() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("maestro-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

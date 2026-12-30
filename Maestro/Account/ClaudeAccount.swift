@@ -158,7 +158,7 @@ final class ClaudeAccount {
         let login = LoginEnvironment.shared
         let r: Shell.Result
         if let claude = login.executable("claude") {
-            r = Shell.run(executable: claude, args: args, env: login.environmentForClaude, timeout: 20)
+            r = Shell.run(executable: claude, args: args, env: login.environmentForTools, timeout: 20)
         } else {
             let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
             r = Shell.run(executable: shell, args: ["-l", "-i", "-c", (["claude"] + args).map(shellQuote).joined(separator: " ")],

@@ -77,6 +77,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 - `LoginEnvironment` reads PATH and `CLAUDE_CONFIG_DIR` once from `$SHELL -l -i` at launch (8 s): an app opened from
   Finder doesn't get .zshrc variables, but `claude` (started through the login shell) does. `AppPaths.claudeHome`
   follows it; the transcript scan, account check, status line repoint and instance resume wait for it.
+  Git gets its PATH too (`Git.environment`, for hooks, git-lfs, gpg); an app started with `open` from a terminal inherits that
+  terminal's PATH, so a missing PATH only shows when opened from the Dock.
   `ClaudeAccount` runs `claude auth …` directly with that PATH (login shell only if not found), 20 s.
 - Logging: `Log` (os.Logger, subsystem com.isrolab.maestro). Stored files (`StoredFile`): instances, activity, plan
   history, layouts; one that exists but doesn't decode is renamed `<name>.bad` instead of being overwritten.

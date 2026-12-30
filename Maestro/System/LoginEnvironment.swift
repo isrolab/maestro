@@ -72,8 +72,8 @@ final class LoginEnvironment: @unchecked Sendable {
         return URL(fileURLWithPath: expanded, isDirectory: true)
     }
 
-    /// The app's environment with the login shell's PATH and CLAUDE_CONFIG_DIR, to run `claude` directly.
-    var environmentForClaude: [String: String] {
+    /// The app's environment with the login shell's PATH and CLAUDE_CONFIG_DIR, to run `claude` and git directly.
+    var environmentForTools: [String: String] {
         var env = appValues
         if let p = value("PATH") { env["PATH"] = p }
         if let d = value("CLAUDE_CONFIG_DIR") { env["CLAUDE_CONFIG_DIR"] = d }

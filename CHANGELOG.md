@@ -122,6 +122,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Git in the Code panel uses your login shell's PATH: with Maestro opened from the Dock, commit hooks, git-lfs, signing and credential
+  helpers installed with Homebrew or Node weren't found.
 - "Always allow…" is no longer offered for a command with a `*` in its rule: Claude Code reads it as "any text", so the rule
   allowed more than "this exact command". Rules added before stay in `.claude/settings.local.json` (`/permissions` removes them).
 - Tabs and zoom: coming back to a terminal showed the other one on top, while the keyboard went to the hidden one.

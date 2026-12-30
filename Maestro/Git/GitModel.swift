@@ -84,11 +84,18 @@ enum Git {
             + (literal ? ["--literal-pathspecs"] : []) + a
     }
 
-    static func runSync(_ args: [String], in dir: String, literal: Bool = true) -> (out: String, err: String, code: Int32) {
-        var env = ProcessInfo.processInfo.environment
+    /// With the login shell's PATH: opened from the Dock, the app's own has no Homebrew or Node, and the hooks,
+    /// git-lfs, gpg and credential helpers that git starts weren't found, though they work in a terminal.
+    static func environment(login: LoginEnvironment = .shared) -> [String: String] {
+        var env = login.environmentForTools
         env["GIT_TERMINAL_PROMPT"] = "0"
         env["GIT_OPTIONAL_LOCKS"] = "0"     // read commands don't take the index lock
-        let r = Shell.run(executable: "/usr/bin/git", args: arguments(args, in: dir, literal: literal), env: env,
+        return env
+    }
+
+    static func runSync(_ args: [String], in dir: String, literal: Bool = true,
+                        login: LoginEnvironment = .shared) -> (out: String, err: String, code: Int32) {
+        let r = Shell.run(executable: "/usr/bin/git", args: arguments(args, in: dir, literal: literal), env: environment(login: login),
                           timeout: timeout(for: args))
         return (r.out, r.err, r.timedOut ? timedOutCode : r.status)
     }

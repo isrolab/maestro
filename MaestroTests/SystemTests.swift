@@ -49,7 +49,7 @@ struct LoginEnvironmentTests {
         env.set(["CLAUDE_CONFIG_DIR": "~/work-claude", "PATH": "/opt/homebrew/bin:/usr/bin"])
         #expect(env.claudeHome.path == "/Users/someone/work-claude")
         #expect(env.claudeGlobalConfig.path == "/Users/someone/work-claude/.claude.json")
-        #expect(env.environmentForClaude["PATH"] == "/opt/homebrew/bin:/usr/bin")
+        #expect(env.environmentForTools["PATH"] == "/opt/homebrew/bin:/usr/bin")
         // No value in the login shell: the app's.
         env.set(["PATH": ""])
         #expect(env.value("PATH") == "/usr/bin")
