@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The project's code. On top, a read-only explorer of its files; below, git in one list: branch and remote, changes
+/// The project's code. On the left, a read-only, live explorer of its files; on the right (below in a narrow panel), git in one list: branch and remote, changes
 /// (with who edited each file, live highlights and shared-file warnings), the commit box, files changing right now and
 /// recent commits.
 struct CodePanel: View {
@@ -21,6 +21,17 @@ struct CodePanel: View {
         case commitFile(GitCommit, String)
     }
 
+    /// The files' part of the width, beside git.
+    @AppStorage("codeFilesShare") private var filesShare = 0.42
+    @State private var shareAtDragStart: CGFloat?
+    @State private var width: CGFloat = 0
+
+    /// Files and git side by side from this width (the user's request, 2026-12-30), one above the other below it.
+    nonisolated static let sideBySideFrom: CGFloat = 480
+    private var sideBySide: Bool { showFiles && width >= Self.sideBySideFrom }
+    private var filesWidth: CGFloat { Self.filesWidth(width * filesShare, of: width) }
+    nonisolated static func filesWidth(_ wanted: CGFloat, of width: CGFloat) -> CGFloat { min(max(wanted, 180), width - 260).rounded() }
+
     private var git: GitModel { project.git }
 
     var body: some View {
@@ -29,29 +40,33 @@ struct CodePanel: View {
         // Refreshes the "x s ago" labels and the fading highlights.
         TimelineView(.periodic(from: .now, by: 5)) { ctx in
             VStack(spacing: 0) {
-                filesHeader
-                Divider()
+                if !sideBySide { filesHeader; Divider() }
                 VSplitView {
-                    if showFiles {
-                        filesList(editors: editors, conflicts: conflicts, now: ctx.date)
-                            .frame(minHeight: 120, idealHeight: 320)
-                    }
-                    VStack(spacing: 0) {
-                        if git.isRepo { header; Divider() }
-                        List(selection: $selection) {
-                            if git.isRepo {
-                                changesSection(editors: editors, conflicts: conflicts, now: ctx.date)
-                            } else {
-                                Text(git.problem ?? "Not a git repository: no changes or commits to show.")
-                                    .font(.panelDetail).foregroundStyle(.secondary)
+                    if sideBySide {
+                        HStack(spacing: 0) {
+                            VStack(spacing: 0) {
+                                filesHeader
+                                Divider()
+                                filesList(editors: editors, conflicts: conflicts, now: ctx.date)
                             }
-                            liveSection(editors: editors, conflicts: conflicts, now: ctx.date)
-                            if git.isRepo { commitsSection }
+                            .frame(width: filesWidth)
+                            ResizeHandle(vertical: true, moved: { distance in
+                                let start = shareAtDragStart ?? filesWidth
+                                shareAtDragStart = start
+                                filesShare = Self.filesWidth(start + distance, of: width) / width
+                            }, ended: { shareAtDragStart = nil })
+                            .zIndex(1)
+                            gitColumn(editors: editors, conflicts: conflicts, now: ctx.date)
                         }
-                        .listStyle(.inset)
-                        .modifier(PanelList())
+                        .frame(minHeight: 220)
+                    } else {
+                        if showFiles {
+                            filesList(editors: editors, conflicts: conflicts, now: ctx.date)
+                                .frame(minHeight: 120, idealHeight: 320)
+                        }
+                        gitColumn(editors: editors, conflicts: conflicts, now: ctx.date)
+                            .frame(minHeight: 220)
                     }
-                    .frame(minHeight: 220)
                     if selection != nil {
                         DiffView(text: diffText, onClose: { selection = nil })
                             .frame(minHeight: 140)
@@ -59,6 +74,7 @@ struct CodePanel: View {
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         // One load per selection: a slow, older diff can't replace the one you picked last.
         .task(id: selection) { await loadDiff() }
         .onChange(of: git.lastRefresh) { if case .change = selection { Task { await loadDiff() } } }
@@ -82,6 +98,25 @@ struct CodePanel: View {
         return Dictionary(model.conflicts.filter { $0.file.hasPrefix(prefix) }
             .map { (String($0.file.dropFirst(prefix.count)), $0.instances.map(\.name).joined(separator: " and ")) },
             uniquingKeysWith: { a, _ in a })
+    }
+
+    private func gitColumn(editors: [String: UsageStore.Editor], conflicts: [String: String], now: Date) -> some View {
+        VStack(spacing: 0) {
+            if git.isRepo { header; Divider() }
+            List(selection: $selection) {
+                if git.isRepo {
+                    changesSection(editors: editors, conflicts: conflicts, now: now)
+                } else {
+                    Text(git.problem ?? "Not a git repository: no changes or commits to show.")
+                        .font(.panelDetail).foregroundStyle(.secondary)
+                }
+                liveSection(editors: editors, conflicts: conflicts, now: now)
+                if git.isRepo { commitsSection }
+            }
+            .listStyle(.inset)
+            .modifier(PanelList())
+        }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: Header
@@ -328,50 +363,9 @@ struct CodePanel: View {
     }
 
     private func filesList(editors: [String: UsageStore.Editor], conflicts: [String: String], now: Date) -> some View {
-        let codes = Dictionary(git.changes.map { ($0.path, $0.code) }, uniquingKeysWith: { a, _ in a })
-        return List {
-            if filter.isEmpty {
-                OutlineGroup(project.files.tree, children: \.children) { node in
-                    fileRow(node, editors: editors, codes: codes, conflicts: conflicts, now: now)
-                }
-            } else {
-                let matches = project.files.allFiles.lazy.filter { $0.id.localizedCaseInsensitiveContains(filter) }
-                ForEach(Array(matches.prefix(300))) { node in
-                    fileRow(node, editors: editors, codes: codes, conflicts: conflicts, now: now, showPath: true)
-                }
-            }
-        }
-        .listStyle(.inset)
-        .modifier(PanelList())
-    }
-
-    private func fileRow(_ node: FileNode, editors: [String: UsageStore.Editor], codes: [String: String], conflicts: [String: String], now: Date, showPath: Bool = false) -> some View {
-        let isDir = node.children != nil
-        let changed = project.files.changeTime(of: node.id)
-        return HStack(spacing: 6) {
-            Image(systemName: isDir ? "folder" : "doc")
-                .foregroundStyle(isDir ? Color.accentColor : Color.secondary)
-                .font(.panelDetail)
-            Text(showPath ? node.id : node.name).lineLimit(1).truncationMode(.middle)
-            if let changed, now.timeIntervalSince(changed) < 600 {
-                Circle().fill(Self.freshness(changed, now: now)).frame(width: 6, height: 6)
-            }
-            Spacer(minLength: 4)
-            if !isDir, let both = conflicts[node.id] {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.panelDetail)
-                    .help("Changed by \(both) in the last 10 minutes")
-            }
-            if !isDir, let who = editors[node.id] {
-                Text(who.name).font(.panelDetail).foregroundStyle(.secondary).lineLimit(1)
-            }
-            if !isDir, let code = codes[node.id] {
-                Text(code).font(.panelText.monospaced().bold()).foregroundStyle(Self.color(for: code))
-                    .help(Self.meaning(of: code))
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) { if !isDir { open(node.id) } }
-        .contextMenu { if !isDir { fileMenu(node.id) } }
+        FilesTree(project: project, filter: filter, editors: editors, conflicts: conflicts, now: now,
+                  open: open, menu: { AnyView(fileMenu($0)) })
+            .modifier(PanelList())
     }
 
     // MARK: Helpers
@@ -405,6 +399,16 @@ struct CodePanel: View {
         case "R", "C": .blue
         case "U": .purple
         default: .orange
+        }
+    }
+
+    static func icon(for code: String) -> String {
+        switch code {
+        case "A", "?": "plus.square.fill"
+        case "D": "minus.square.fill"
+        case "R", "C": "arrow.right.square.fill"
+        case "U": "exclamationmark.square.fill"
+        default: "pencil"
         }
     }
 

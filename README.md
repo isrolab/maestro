@@ -69,8 +69,12 @@ launch, Code stays as you left it, per window. Drag a panel's edge to resize it;
 Nothing the usage bar shows (account, plan usage, token totals, top models and projects, the Mac's CPU, RAM and disk)
 is repeated in the main window: the window is for the work, the bar for the figures.
 
-**Code**: the project's files on top, git below; drag the line between them.
-- **Files**: a read-only explorer of the project's structure, folders first, with git status per file and a filter.
+**Code**: the project's files on the left, git on the right (below when the panel is narrower than 480 pt); drag the line between them.
+- **Files**: a read-only explorer of the project's structure, folders first, with a filter. It is live: when a file changes, its
+  folders open, the list goes to it and its line lights up for a moment (the list stays put while your pointer is on it).
+  Folders opened this way close again after 10 quiet minutes; the ones you open stay open, and one you close stays
+  closed until it has been quiet. Each changed file has its colour (green new, orange modified, red deleted, blue renamed), +/− lines,
+  git icon and the instance that edited it; a green check means already committed. Folders show how many changes they hold.
   Maestro never changes files from here; double-click opens one in its usual app. Click "Files" to fold it.
 - Header: branch (switch to another local branch from the menu), ahead/behind, fetch (all remotes, prune) / pull
   (ff-only) / push (the first push sets the upstream on `origin`); changed files, +/−, branches, files.

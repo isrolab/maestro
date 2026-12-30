@@ -158,7 +158,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Account still shows the account next to Sign Out / Switch Account.
 - Panels (the user's choice, 2026-12-29; no tabs, no instance list): `ActivityPanel` (+ the sections in
   `ActivityCharts.swift`) on the left in `SlidingPanels` (`WindowConfig.showActivity`, nil = hidden; `configsAtLaunch` clears it: closed at every launch, the user's request), `CodePanel` on the right
-  (`showInspector`): on top the read-only files explorer (its own pane, `codeShowExplorer`; the user's
+  (`showInspector`): the read-only files explorer (its own pane, `codeShowExplorer`; the user's
   request), then git: header, Changes with editor tags / live dots / ⚠, commit box, Changing now,
   Commits; sections fold with `Section(isExpanded:)`, state in `code*` defaults. Activity's scope is `@State`: always opens on All projects, the first tab, but on This project in the dashboard (`opensOnAllProjects`). Running
   instances come first, above everything (the user's request, 2026-12-29). A new `WindowConfig` field must be
@@ -187,6 +187,11 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   idle session still sending last week's window after the reset).
 - Lines changed / commits today: `WorkToday` (Maestro/Git), loaded by `GitModel` with its poll (at most every 15 s,
   only while an Activity panel shows it) and shared by every panel of the project.
+- Code panel layout and live files (the user's requests, 2026-12-30): files left, git right from `CodePanel.sideBySideFrom` (480 pt), stacked
+  below that; the diff under both. `FilesTree` draws its own rows (OutlineGroup can't be opened from code); the rules are in `LiveTree.swift`,
+  tested: `TreeFolders` (open = opened by you, or changing in the last 10 min and not closed by you; only the last 30 changes open folders),
+  `TreeMarks` (git gives a wholly new folder as one "dir/" entry). It scrolls to the latest change unless the pointer is on the list.
+  `ProjectFiles.realPath`: `resolvingSymlinksInPath` drops "/private", so projects in /tmp or /var got no live changes.
 - Code panel (git): the project may be a subfolder of the repo. `status -- .` and `diff --relative`, with the
   `rev-parse --show-prefix` prefix stripped, keep paths project-relative (what `-C <project>` commands, the
   file rows and Open/Reveal expect); commit file lists are repo-relative, so their diff uses `:(top)path`.
@@ -306,6 +311,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   their strength, Arrange's popover and ⌥⌘E, sizes kept after a relaunch.
 
 ## Not yet verified with real use
+Live files in the Code panel in the installed app: following changes, flashes, the check after a commit, dragging the line between files and git (rendered hidden with a real folder and git).
 The green light around a working terminal (frames rendered hidden; its movement and cost with several terminals not seen).
 The Terminals | Dashboard switch and the dashboard's new sides, default scope and greyed-out buttons (toolbar rendered in a replica only).
 Sizes evened out when a terminal is closed or moved, kept by a restart or a saved layout.

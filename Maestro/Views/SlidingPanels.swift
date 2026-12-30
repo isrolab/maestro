@@ -11,7 +11,7 @@ struct SlidingPanels<Leading: View, Main: View, Trailing: View>: View {
     @ViewBuilder let main: Main
     @ViewBuilder let trailing: Trailing
     @AppStorage("activityPanelWidth") private var leadingWidth = 360.0
-    @AppStorage("codePanelWidth") private var trailingWidth = 440.0
+    @AppStorage("codePanelWidth") private var trailingWidth = 560.0
 
     var body: some View {
         HStack(spacing: 0) {

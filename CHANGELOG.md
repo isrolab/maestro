@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- Live files in the Code panel: folders open by themselves when a file inside changes, the list follows the change and its line lights up;
+  changed files have their git colour, icon and +/− lines, folders their number of changes, and a check marks what is already committed.
 - A green light runs around each terminal while Claude works in it.
 - Arrange, in the toolbar instead of the Columns menu: the layouts possible for the open terminals, drawn (2 × 2, 4 side by
   side, 3 + 1, stacked…); a click applies one with even sizes. Layout › Even Out Terminal Sizes (⌥⌘E) keeps the layout.
@@ -49,6 +51,7 @@
   for the instances started with `--instances`, without changing Settings.
 
 ### Changed
+- Code panel: git is beside the files instead of below them (below 480 pt of width, still under); the panel is 560 pt wide at first instead of 440.
 - Terminals | Dashboard is a switch with names and icons in the middle of the toolbar, instead of two small icons among the buttons.
 - Dashboard: Activity on the left and Code on the right, the same sides as around the terminals; Activity opens on
   "This project" there; the toolbar's buttons stay in place, greyed out, instead of disappearing.

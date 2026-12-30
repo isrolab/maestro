@@ -39,9 +39,16 @@ final class ProjectFiles {
 
     init(root: String) {
         self.root = root
-        self.realRoot = URL(fileURLWithPath: root).resolvingSymlinksInPath().path
+        self.realRoot = Self.realPath(root)
         reloadTree()
         startWatching()
+    }
+
+    /// `resolvingSymlinksInPath` leaves "/private" out of /private/tmp and /private/var, FSEvents doesn't.
+    nonisolated static func realPath(_ path: String) -> String {
+        guard let real = realpath(path, nil) else { return path }
+        defer { free(real) }
+        return String(cString: real)
     }
 
     func stop() { Self.release(stream); stream = nil }
@@ -81,12 +88,13 @@ final class ProjectFiles {
             if r.code == 0 { return Git.records(r.out).map(String.init).filter { !$0.isEmpty }.prefix(20000).map { $0 } }
         }
         var out: [String] = []
-        let base = URL(fileURLWithPath: root)
+        let base = URL(fileURLWithPath: root), real = realPath(root)
         guard let e = FileManager.default.enumerator(at: base, includingPropertiesForKeys: [.isDirectoryKey]) else { return [] }
         for case let url as URL in e {
             if ignored.contains(url.lastPathComponent) { e.skipDescendants(); continue }
             if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { continue }
-            out.append(String(url.path.dropFirst(base.path.count + 1)))
+            guard let rel = relative(url.path, to: real) ?? relative(url.path, to: root), !rel.isEmpty else { continue }
+            out.append(rel)
             if out.count >= 20000 { break }
         }
         return out
@@ -168,7 +176,7 @@ final class ProjectFiles {
         if recent.count > 200 { recent = Array(recent.prefix(200)) }
         if structural && !treeReloadScheduled {
             treeReloadScheduled = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
                 self?.treeReloadScheduled = false
                 self?.reloadTree()
             }
