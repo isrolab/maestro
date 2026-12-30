@@ -28,15 +28,20 @@ final class ClosedProjects {
     }
 
     /// What to reopen, once: a second window on the project must not resume the same conversations.
-    /// Leaves out conversations already `running` in another pane, and folders that are gone.
+    /// Leaves out conversations already `running` in another pane. Those whose folder is missing stay remembered: its
+    /// disk may only be disconnected.
     func take(_ path: String, running: Set<String>) -> ClosedProject? {
         guard var project = byPath.removeValue(forKey: path) else { return nil }
+        var missing = project
+        missing.selected = nil
+        missing.instances = project.instances.filter { !ProjectPath.isFolder($0.cwd) && !running.contains($0.sessionID) }
+        if !missing.instances.isEmpty { byPath[path] = missing }
         StoredFile.save(byPath, to: url)
         let selectedID = project.selected.flatMap { project.instances.indices.contains($0) ? project.instances[$0].id : nil }
         project.instances.removeAll {
             // The session id ends up in a shell command: only well-formed ones.
             !ClaudeInstance.isValidSessionID($0.sessionID) || running.contains($0.sessionID)
-                || !FileManager.default.fileExists(atPath: $0.cwd)
+                || !ProjectPath.isFolder($0.cwd)
         }
         project.selected = project.instances.firstIndex { $0.id == selectedID }
         return project.instances.isEmpty ? nil : project

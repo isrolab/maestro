@@ -37,7 +37,7 @@ enum LaunchOptions {
 
         let n = Int(value("--instances") ?? "0") ?? 0
         let claudeArgs = value("--claude-args") ?? ""
-        for _ in 0..<n { model.newInstance(in: window, launchArgs: claudeArgs) }
+        for _ in 0..<n { guard model.newInstance(in: window, launchArgs: claudeArgs) != nil else { break } }
     }
 
     /// `cacheDisplay` doesn't capture the terminal's background (SwiftTerm draws it outside `draw(_:)`),

@@ -115,7 +115,8 @@ final class AppModel {
         if let data = UserDefaults.standard.data(forKey: "windowConfigs"),
            let configs = try? JSONDecoder().decode([UUID: WindowConfig].self, from: data) {
             // Maestro opens on the project list; only windows whose terminals are about to resume keep their project.
-            let resuming = restoreInstances ? Set(loadSavedInstances().compactMap(\.windowID)) : []
+            let resuming = restoreInstances
+                ? Set(loadSavedInstances().filter { ProjectPath.isFolder($0.cwd) }.compactMap(\.windowID)) : []
             windowConfigs = Self.configsAtLaunch(configs, resuming: resuming)
         }
     }
@@ -305,8 +306,21 @@ final class AppModel {
     /// The user opens a project: its terminals come back as they were when it was closed.
     /// (`setProject` alone only changes the window's folder: `--project`, an instance moved to an empty window.)
     func openProject(_ path: String, in window: UUID) {
+        guard folderIsThere(path) else { return }
         setProject(path, for: window)
         if canResume { reopenTerminals(in: window) } else { reopenWhenReady.append(window) }
+    }
+
+    /// Says so when the folder is missing. A terminal started there would silently open in another folder, and the
+    /// project's terminals couldn't come back.
+    private func folderIsThere(_ path: String) -> Bool {
+        if ProjectPath.isFolder(path) { return true }
+        let alert = NSAlert()
+        alert.messageText = "The folder \((path as NSString).lastPathComponent) isn't there"
+        alert.informativeText = "\((path as NSString).abbreviatingWithTildeInPath)\n\nIt was moved or deleted, or its disk isn't connected. "
+            + "Terminals saved for it are kept until it is back."
+        alert.runModal()
+        return false
     }
 
     /// False until Claude Code's folder is known (a moment after launch): conversations are looked up there.
@@ -419,6 +433,7 @@ final class AppModel {
             if let reopened = instances(in: window).last { return reopened }   // the project came back with its terminals
             return newInstance(in: window, launchArgs: launchArgs)
         }
+        guard folderIsThere(dir) else { return nil }
         let name = name ?? resume?.name ?? Self.freeName(base: (dir as NSString).lastPathComponent, taken: instances.map(\.name))
         let inst = ClaudeInstance(id: resume?.id ?? UUID(), name: name, cwd: dir, windowID: window,
                                   resumeSessionID: resume?.sessionID,
@@ -507,7 +522,7 @@ final class AppModel {
     }
 
     func restart(_ inst: ClaudeInstance) {
-        guard let idx = instances.firstIndex(where: { $0.id == inst.id }) else { return }
+        guard folderIsThere(inst.cwd), let idx = instances.firstIndex(where: { $0.id == inst.id }) else { return }
         logSpan(inst, status: inst.status, since: inst.statusSince)
         let saved = SavedInstance(id: UUID(), name: inst.name, cwd: inst.cwd, windowID: inst.windowID, sessionID: inst.currentSessionID)
         inst.terminate()
@@ -541,15 +556,22 @@ final class AppModel {
 
     // MARK: Persistence of running instances
 
-    /// Instances saved by the previous run when this one was launched with `--project`: they aren't resumed
-    /// now, so they are written back with the current ones and resumed at the next normal launch.
+    /// Instances saved by the previous run that aren't resumed now, because this one was launched with `--project` or their
+    /// folder is missing (a disk not connected): written back with the current ones, for the next launch.
     @ObservationIgnored private var keptForNextLaunch: [SavedInstance] = []
     /// Instances of the previous run, until they are resumed (a moment after launch).
     @ObservationIgnored private var toRestore: [SavedInstance] = []
 
     func saveInstances() {
-        StoredFile.save(instances.filter { $0.status != .exited }.map(saved) + toRestore + keptForNextLaunch,
+        StoredFile.save(Self.instancesToSave(running: instances.filter { $0.status != .exited }.map(saved),
+                                             waiting: toRestore + keptForNextLaunch),
                         to: AppPaths.savedInstances)
+    }
+
+    /// The running ones, and those still waiting to come back unless you resumed their conversation yourself meanwhile.
+    nonisolated static func instancesToSave(running: [SavedInstance], waiting: [SavedInstance]) -> [SavedInstance] {
+        let open = Set(running.map(\.sessionID))
+        return running + waiting.filter { !open.contains($0.sessionID) }
     }
 
     private func saved(_ i: ClaudeInstance) -> SavedInstance {
@@ -582,7 +604,8 @@ final class AppModel {
     private func restoreSavedInstances() {
         let saved = toRestore
         toRestore = []
-        for var s in saved where FileManager.default.fileExists(atPath: s.cwd) {
+        keptForNextLaunch += saved.filter { !ProjectPath.isFolder($0.cwd) }
+        for var s in saved where ProjectPath.isFolder(s.cwd) {
             s.windowID = windowForResuming(s)
             resume(s, in: s.windowID ?? openWindows.first ?? UUID())
         }

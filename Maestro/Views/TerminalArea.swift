@@ -15,7 +15,7 @@ struct TerminalArea: View {
             } actions: {
                 VStack(spacing: 12) {
                     StartButtons(layout: config.layout, columns: config.columns) { n in
-                        for _ in 0..<n { model.newInstance(in: windowID) }
+                        for _ in 0..<n { guard model.newInstance(in: windowID) != nil else { break } }
                     }
                     if !model.unplacedInstances.isEmpty {
                         Button("Bring \(model.unplacedInstances.count) running instance(s) here") {

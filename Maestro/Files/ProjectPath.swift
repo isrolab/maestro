@@ -7,6 +7,12 @@ enum ProjectPath {
         relative(path, to: project) != nil
     }
 
+    /// The folder is there: not deleted, and its disk is connected.
+    nonisolated static func isFolder(_ path: String) -> Bool {
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+    }
+
     /// The path relative to the project ("" for the project itself), or nil when it is outside.
     nonisolated static func relative(_ path: String, to root: String) -> String? {
         let r = root.hasSuffix("/") && root.count > 1 ? String(root.dropLast()) : root

@@ -122,6 +122,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- A project whose folder is missing (deleted, or on a disk that isn't connected) says so instead of starting Claude in another folder,
+  and its terminals are kept until the folder is back; they used to be forgotten.
 - Git in the Code panel uses your login shell's PATH: with Maestro opened from the Dock, commit hooks, git-lfs, signing and credential
   helpers installed with Homebrew or Node weren't found.
 - "Always allow…" is no longer offered for a command with a `*` in its rule: Claude Code reads it as "any text", so the rule

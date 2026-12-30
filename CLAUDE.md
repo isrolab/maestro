@@ -204,6 +204,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   Before that, `ClosedProjects` (closed-projects.json) keeps them with the layout; `openProject` (the UI's way to open a
   project; `setProject` only changes the folder) reopens them in an empty window, once, when "Resume terminals…"
   (`restoreInstances`) is on. Terminals closed one by one are not remembered.
+  A missing folder never loses terminals: `take` and `restoreSavedInstances` keep them (`keptForNextLaunch`), and `openProject`,
+  `newInstance` and `restart` refuse with an alert (`folderIsThere`; SwiftTerm ignores a failed chdir). Loops stop at the first nil.
 - Views (the user's choices, 2026-12-30): `ViewSwitcher` names Terminals and Dashboard in the middle of the toolbar (two bare icons weren't
   understood). The dashboard has the panels on their usual sides (Activity left, Code right). A toolbar button with no use in a view is
   disabled, never removed.

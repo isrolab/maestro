@@ -36,6 +36,34 @@ struct ClosedProjectsTests {
         #expect(back.selected == 0)
     }
 
+    /// A project on a disk that isn't connected: opening it must not forget its terminals.
+    @Test func terminalsOfAMissingFolderAreKeptUntilItIsBack() throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let drive = dir.appendingPathComponent("drive")
+        let store = ClosedProjects(url: url)
+        store.remember(ClosedProject(instances: [terminal(1, cwd: drive.path), terminal(2), terminal(3, cwd: drive.path)],
+                                     layout: .tabs, columns: 2, selected: 0), for: "/shop")
+        #expect(store.take("/shop", running: ["session-3"])?.instances.map(\.name) == ["shop #2"])
+        #expect(ClosedProjects(url: url).take("/shop", running: []) == nil)      // still missing, after a relaunch too
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        let back = try #require(ClosedProjects(url: url).take("/shop", running: []))
+        #expect(back.instances.map(\.name) == ["shop #1"] && back.layout == .tabs && back.columns == 2)
+        #expect(ClosedProjects(url: url).take("/shop", running: []) == nil)
+    }
+
+    @Test func whatIsSavedForTheNextLaunch() {
+        // #2 waits for its disk; #3 waited too, but its conversation was resumed by hand.
+        let saved = AppModel.instancesToSave(running: [terminal(1), terminal(3)], waiting: [terminal(2), terminal(3)])
+        #expect(saved.map(\.name) == ["shop #1", "shop #3", "shop #2"])
+    }
+
+    @Test func aFileOrNothingIsNotAFolder() throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("file")
+        try Data().write(to: file)
+        #expect(ProjectPath.isFolder(dir.path) && !ProjectPath.isFolder(file.path) && !ProjectPath.isFolder("/no/such/folder"))
+    }
+
     @Test func closingAnEmptyWindowKeepsWhatWasRemembered() throws {
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = ClosedProjects(url: url)
