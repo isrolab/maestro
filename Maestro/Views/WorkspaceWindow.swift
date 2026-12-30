@@ -156,15 +156,7 @@ struct WorkspaceWindow: View {
                 }
                 .pickerStyle(.segmented)
                 .help("Grid: every instance visible at once. Tabs: one instance at a time, ⌘1…⌘9 to switch")
-                Menu {
-                    Picker("Columns", selection: Binding(get: { config.columns }, set: { c in model.update(windowID) { $0.columns = c } })) {
-                        Text("Automatic").tag(0)
-                        ForEach(1..<7) { Text("\($0) column\($0 == 1 ? "" : "s")").tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                } label: { Label("Columns", systemImage: "rectangle.split.3x1") }
-                    .disabled(config.layout != .grid)
-                    .help("Number of columns in the grid (Automatic fits the window)")
+                ArrangeButton(windowID: windowID)
                 Button { model.newInstance(in: windowID) } label: {
                     Label("New Terminal", systemImage: "plus")
                 }

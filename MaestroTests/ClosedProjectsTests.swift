@@ -65,6 +65,6 @@ struct GridShapeTests {
             GridShape.label(n, layout: layout, columns: columns)
         }
         #expect([label(1), label(2), label(4), label(6)] == ["1 terminal", "2 side by side", "2 × 2", "3 × 2"])
-        #expect([label(2, 1), label(6, 4), label(4, 0, .tabs)] == ["2 stacked", "6 terminals", "4 tabs"])
+        #expect([label(2, 1), label(6, 4), label(4, 0, .tabs)] == ["2 stacked", "4 + 2", "4 tabs"])
     }
 }

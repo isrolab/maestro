@@ -173,6 +173,12 @@ struct MaestroCommands: Commands {
         }
 
         CommandMenu("Layout") {
+            Button("Even Out Terminal Sizes") {
+                if let window { model.update(window) { $0.arrange(columns: $0.columns) } }
+            }
+            .keyboardShortcut("e", modifiers: [.command, .option])
+            .disabled(window.map { model.shownInstances(in: $0).isEmpty } ?? true)
+            Divider()
             Button("Spread Windows Over All Screens") {
                 model.layouts.spreadOverScreens(model: model) { openWindow(value: $0) }
             }

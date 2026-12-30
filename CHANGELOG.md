@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Added
+- Arrange, in the toolbar instead of the Columns menu: the layouts possible for the open terminals, drawn (2 × 2, 4 side by
+  side, 3 + 1, stacked…); a click applies one with even sizes. Layout › Even Out Terminal Sizes (⌥⌘E) keeps the layout.
+- A new terminal gets the same room as the others (a new row used to come out tiny), and sizes set by dragging the
+  lines are kept at the next launch.
 - Each terminal's title bar shows its CPU and RAM too, so it has every figure of "Running instances"; tokens and
   context are there from the start ("0 tok", "—"). In a narrow pane the figures go on a second line: they used to push the status dot and the ✕ out
   of view.

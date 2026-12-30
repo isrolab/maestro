@@ -30,28 +30,9 @@ struct TerminalArea: View {
         } else if config.layout == .tabs {
             TabsLayout(windowID: windowID, list: list, selected: config.selectedInstanceID)
         } else {
-            GridLayout(windowID: windowID, list: list, columns: config.columns)
-        }
-    }
-}
-
-private struct GridLayout: View {
-    let windowID: UUID
-    let list: [ClaudeInstance]
-    let columns: Int
-
-    var body: some View {
-        let shape = GridShape.rows(list.count, columns: columns)
-        let rows = shape.indices.map { r in Array(list.dropFirst(shape[..<r].reduce(0, +)).prefix(shape[r])) }
-        // Split views give draggable dividers between panes.
-        VSplitView {
-            ForEach(rows.indices, id: \.self) { r in
-                HSplitView {
-                    ForEach(rows[r]) { inst in
-                        InstancePane(instance: inst, windowID: windowID, zoomed: false)
-                            .frame(minWidth: 260, minHeight: 160)
-                    }
-                }
+            PaneGrid(items: list, shape: GridShape.rows(list.count, columns: config.columns), sizes: config.gridSizes,
+                     resized: { sizes in model.update(windowID) { $0.gridSizes = sizes } }) { inst in
+                InstancePane(instance: inst, windowID: windowID, zoomed: false)
             }
         }
     }
@@ -101,7 +82,7 @@ struct InstancePane: View {
 
     var body: some View {
         let isFocused = model.focusedInstanceID == instance.id
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             PaneHeader(instance: instance, windowID: windowID, zoomed: zoomed)
             TerminalHost(instance: instance)
                 .padding(.leading, 4)

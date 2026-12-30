@@ -391,7 +391,7 @@ struct ToolbarFiller: ToolbarContent {
     static func freeWidth(window: CGFloat, title: String, role: WindowRole, notices: Int, labels: Bool = false) -> CGFloat {
         let titleWidth = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
         let leading: CGFloat = 150 + 72 + titleWidth     // window and sidebar buttons, folder, title
-        let buttons: CGFloat = (role == .terminals ? 366 : 106) + CGFloat(notices) * 120 + (labels ? labelsWidth : 0)
+        let buttons: CGFloat = (role == .terminals ? 352 : 106) + CGFloat(notices) * 120 + (labels ? labelsWidth : 0)
         return max(0, (window - leading - buttons - 8).rounded(.down))
     }
 

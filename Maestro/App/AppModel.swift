@@ -37,6 +37,15 @@ struct WindowConfig: Codable, Hashable {
     var showActivity: Bool?         // Activity, on the left; optional: settings saved before 2026-12-29 don't have it
     var selectedInstanceID: UUID?  // tab shown in tabs layout / zoomed pane
     var zoomed = false
+    var gridSizes: GridSizes?       // panes resized by hand; optional: settings saved before 2026-12-30 don't have it
+
+    /// The grid with this many columns, every pane the same size.
+    mutating func arrange(columns: Int) {
+        layout = .grid
+        self.columns = columns
+        gridSizes = nil
+        zoomed = false
+    }
 
     /// Without this, a zoomed pane that closes would leave the window zooming into the next pane clicked.
     mutating func instanceClosed(_ id: UUID) {

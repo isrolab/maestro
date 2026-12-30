@@ -18,13 +18,22 @@ enum GridShape {
         }
     }
 
+    /// The different arrangements of this many panes, as `columns` values: automatic first, then the others from
+    /// side by side to stacked. At most 6 columns.
+    static func choices(_ count: Int) -> [Int] {
+        guard count > 0 else { return [] }
+        let auto = min(autoColumns(count), count)
+        return [0] + (1...min(count, 6)).reversed().filter { $0 != auto }
+    }
+
     static func label(_ count: Int, layout: PaneLayout, columns: Int) -> String {
         if count == 1 { return "1 terminal" }
         if layout == .tabs { return "\(count) tabs" }
         let rows = rows(count, columns: columns)
         if rows.count == 1 { return "\(count) side by side" }
         if rows[0] == 1 { return "\(count) stacked" }
-        return rows.last == rows[0] ? "\(rows[0]) × \(rows.count)" : "\(count) terminals"
+        if rows.last == rows[0] { return "\(rows[0]) × \(rows.count)" }
+        return rows.count <= 3 ? rows.map(String.init).joined(separator: " + ") : "\(rows[0]) columns"
     }
 }
 
@@ -37,7 +46,8 @@ struct StartButtons: View {
     private func row(_ counts: [Int]) -> some View {
         HStack(spacing: 14) {
             ForEach(counts, id: \.self) { n in
-                StartButton(count: n, layout: layout, columns: columns) { start(n) }
+                LayoutTile(count: n, layout: layout, columns: columns, selected: false,
+                           help: "Start \(n) Claude terminal\(n == 1 ? "" : "s") in this project, arranged like this") { start(n) }
             }
         }
     }
@@ -50,10 +60,13 @@ struct StartButtons: View {
     }
 }
 
-private struct StartButton: View {
+/// A button that draws terminals in an arrangement: the start buttons, the Arrange button's choices.
+struct LayoutTile: View {
     let count: Int
     let layout: PaneLayout
     let columns: Int
+    let selected: Bool
+    let help: String
     let action: () -> Void
     @State private var hovering = false
 
@@ -68,12 +81,14 @@ private struct StartButton: View {
             .padding(10)
             .frame(width: 124)
             .background(.primary.opacity(hovering ? 0.12 : 0.05), in: RoundedRectangle(cornerRadius: 10))
+            .overlay { if selected { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 1.5) } }
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Start \(count) Claude terminal\(count == 1 ? "" : "s") in this project, arranged like this")
-        .accessibilityLabel("Start \(count) Claude terminal\(count == 1 ? "" : "s"): \(label)")
+        .help(help)
+        .accessibilityLabel("\(help): \(label)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     @ViewBuilder private var preview: some View {
