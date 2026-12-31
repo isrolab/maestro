@@ -8,7 +8,8 @@ struct FmtTests {
         #expect(Fmt.tokens(999) == "999")
         #expect(Fmt.tokens(1000) == "1.0k")
         #expect(Fmt.tokens(999_949) == "999.9k")
-        #expect(Fmt.tokens(1_000_000) == "1.0M")
+        #expect(Fmt.tokens(999_950) == "1.0M" && Fmt.tokens(1_000_000) == "1.0M")
+        #expect(Fmt.tokens(999_949_999) == "999.9M" && Fmt.tokens(999_950_000) == "1.00B")
         #expect(Fmt.tokens(1_000_000_000) == "1.00B")
     }
 

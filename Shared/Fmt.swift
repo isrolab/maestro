@@ -4,9 +4,10 @@ import Foundation
 enum Fmt {
     static func tokens(_ n: Int) -> String {
         let d = Double(n)
+        // The unit of the rounded figure: 999,950 is "1.0M", not "1000.0k".
         switch d {
-        case 1_000_000_000...: return String(format: "%.2fB", d / 1e9)
-        case 1_000_000...: return String(format: "%.1fM", d / 1e6)
+        case 999_950_000...: return String(format: "%.2fB", d / 1e9)
+        case 999_950...: return String(format: "%.1fM", d / 1e6)
         case 1_000...: return String(format: "%.1fk", d / 1e3)
         default: return "\(n)"
         }

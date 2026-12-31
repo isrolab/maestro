@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- Token figures just under a million or a billion read "1.0M" and "1.00B" instead of "1000.0k" and "1000.0M".
 - The tests no longer leave settings files and folders behind.
 
 ## 0.2.0 — 2026-12-31
