@@ -302,7 +302,7 @@ struct InstanceMenu: View {
                         .disabled(w == instance.windowID)
                 }
             }
-            Button("Restart (Resume Conversation)") { model.restart(instance) }
+            Button("Restart (Resume Conversation)…") { model.restart(instance) }
             Divider()
             Button("Copy Session ID") {
                 NSPasteboard.general.clearContents()

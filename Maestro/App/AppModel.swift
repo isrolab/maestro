@@ -433,9 +433,10 @@ final class AppModel {
     @discardableResult
     /// `launchArgs`: extra `claude` arguments for this instance only, after the ones from Settings (see `--claude-args`).
     /// `name`: keep an existing instance's name when it starts a new conversation (no transcript to resume yet).
+    /// `place`: its place among the instances (restart); last by default.
     /// `keepingSizes`: for terminals coming back (relaunch, restart, saved layout); a new one evens out the sizes.
     func newInstance(in window: UUID, cwd: String? = nil, name: String? = nil, resume: SavedInstance? = nil,
-                     launchArgs: String = "", keepingSizes: Bool = false) -> ClaudeInstance? {
+                     launchArgs: String = "", keepingSizes: Bool = false, at place: Int? = nil) -> ClaudeInstance? {
         guard let dir = cwd ?? resume?.cwd ?? config(window).projectPath else {
             chooseProject(for: window)
             guard config(window).projectPath != nil else { return nil }
@@ -460,7 +461,7 @@ final class AppModel {
             guard let self, !self.isShuttingDown else { return }
             self.close(inst)
         }
-        instances.append(inst)
+        instances.insert(inst, at: min(place ?? instances.count, instances.count))
         update(window) {
             $0.selectedInstanceID = inst.id
             if !keepingSizes { $0.gridSizes = nil }
@@ -531,15 +532,31 @@ final class AppModel {
     }
 
     func restart(_ inst: ClaudeInstance) {
-        guard folderIsThere(inst.cwd), let idx = instances.firstIndex(where: { $0.id == inst.id }) else { return }
+        guard folderIsThere(inst.cwd) else { return }
+        if asksBeforeClosing(inst) {
+            let alert = NSAlert()
+            alert.messageText = "Restart \(inst.name)?"
+            alert.informativeText = Self.restartMessage(status: inst.status, resumes: UsageStore.transcriptExists(sessionID: inst.currentSessionID))
+            alert.addButton(withTitle: "Restart")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        // The dialog lets the app run: the list may have changed meanwhile.
+        guard let idx = instances.firstIndex(where: { $0.id == inst.id }) else { return }
         logSpan(inst, status: inst.status, since: inst.statusSince)
         let saved = SavedInstance(id: UUID(), name: inst.name, cwd: inst.cwd, windowID: inst.windowID, sessionID: inst.currentSessionID)
         inst.terminate()
         instances.remove(at: idx)
         guard let w = inst.windowID else { saveInstances(); return }
         // A conversation can only be resumed once Claude has saved it (after the first message).
-        if UsageStore.transcriptExists(sessionID: saved.sessionID) { newInstance(in: w, resume: saved, keepingSizes: true) }
-        else { newInstance(in: w, cwd: saved.cwd, name: saved.name, keepingSizes: true) }
+        if UsageStore.transcriptExists(sessionID: saved.sessionID) { newInstance(in: w, resume: saved, keepingSizes: true, at: idx) }
+        else { newInstance(in: w, cwd: saved.cwd, name: saved.name, keepingSizes: true, at: idx) }
+    }
+
+    nonisolated static func restartMessage(status: InstanceStatus, resumes: Bool) -> String {
+        (status == .working ? "Claude is still working: this stops it. "
+            : status == .shell ? "This stops the shell and anything running in it. " : "")
+            + (resumes ? "The conversation continues in a new terminal, in the same place." : "A new conversation starts, in the same place.")
     }
 
     /// Jump to the next instance that is waiting for you.

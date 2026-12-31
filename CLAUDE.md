@@ -219,7 +219,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   the project, else one without a project, else the project's Dashboard, else its own again or a new one; never another project's.
   `move` and `focus` turn a Dashboard back to Terminals (`WindowConfig.show`). `AppModel.openWindow` is the SwiftUI action kept from a window: it
   works with none left (checked in a small app), as does `openSettings`.
-- Closing terminals: ✕ in `PaneHeader` asks only when `asksBeforeClosing` (an untouched instance closes at once); Close All
+- Closing terminals: ✕ in `PaneHeader` asks only when `asksBeforeClosing` (an untouched instance closes at once), as does Restart, which keeps the pane's place; Close All
   (`closeAllInstances(in:)`, toolbar and Instances menu) always asks, covers the terminals its window shows
   (`shownInstances`; not other windows or hidden ones) and keeps the project. Neither is remembered in `ClosedProjects`. `close` calls
   `WindowConfig.instanceClosed`: a closed zoomed pane used to leave `zoomed` on, zooming the next pane clicked.

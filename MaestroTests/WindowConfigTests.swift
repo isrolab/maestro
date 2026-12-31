@@ -50,6 +50,16 @@ struct InstancePlaceTests {
     }
 }
 
+struct RestartTests {
+    @Test func saysWhatStopsAndWhatComesBack() {
+        #expect(AppModel.restartMessage(status: .working, resumes: true)
+                == "Claude is still working: this stops it. The conversation continues in a new terminal, in the same place.")
+        #expect(AppModel.restartMessage(status: .waiting, resumes: true) == "The conversation continues in a new terminal, in the same place.")
+        #expect(AppModel.restartMessage(status: .shell, resumes: false)
+                == "This stops the shell and anything running in it. A new conversation starts, in the same place.")
+    }
+}
+
 struct UsageBarPlacementTests {
     @Test func floatsOnlyWhenNoMaestroWindowIsVisible() {
         #expect(!UsageBarController.shouldFloat(enabled: true, windowVisible: true))
