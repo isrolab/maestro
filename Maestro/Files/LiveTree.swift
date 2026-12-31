@@ -55,6 +55,9 @@ struct TreeRow: Identifiable, Equatable {
     let depth: Int
     var id: String { node.id }
 
+    /// A folder's id ends with "/", as `FileNode`'s.
+    static func isFolder(_ id: String) -> Bool { id.hasSuffix("/") }
+
     static func visible(_ tree: [FileNode], isOpen: (String) -> Bool) -> [TreeRow] {
         var out: [TreeRow] = []
         func add(_ nodes: [FileNode], _ depth: Int) {

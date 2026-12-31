@@ -9,6 +9,9 @@ See also `GitSafety` in [development.md](development.md).
   `TreeMarks` (git gives a wholly new folder as one "dir/" entry). It scrolls to the latest change unless the pointer is on the list.
   `ProjectFiles.realPath`: `resolvingSymlinksInPath` drops "/private", so projects in /tmp or /var got no live changes.
 
+- Keyboard in the files list: `FilesTree.press`. A folder opens at the first click, so the list's `primaryAction` (double-click, Return) is for files
+  only. Elsewhere a line you click is a `Button`, one you double-click has `.keyboardClick`: never `onTapGesture` alone.
+
 ## Git
 - Code panel (git): the project may be a subfolder of the repo. `status -- .` and `diff --relative`, with the
   `rev-parse --show-prefix` prefix stripped, keep paths project-relative (what `-C <project>` commands, the

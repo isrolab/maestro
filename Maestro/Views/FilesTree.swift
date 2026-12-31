@@ -11,6 +11,7 @@ struct FilesTree: View {
     let open: (String) -> Void
     let menu: (String) -> AnyView
     @State private var folders = TreeFolders()
+    @State private var selected: String?
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -27,13 +28,20 @@ struct FilesTree: View {
         let shown = Set(rows.map(\.id))
         let latest = recent.first { shown.contains($0.path) }
         ScrollViewReader { scroll in
-            List {
+            List(selection: $selected) {
                 ForEach(rows) { row in
                     line(row, live: live, changed: times[row.id], marks: marks)
                         .listRowSeparator(.hidden)
                 }
             }
             .listStyle(.inset)
+            // Files: their menu, and a double-click opens them. Folders open at the first click (`folder`).
+            .contextMenu(forSelectionType: String.self) { ids in
+                if let id = ids.first, !TreeRow.isFolder(id) { menu(id) }
+            } primaryAction: { ids in
+                if let id = ids.first, !TreeRow.isFolder(id) { open(id) }
+            }
+            .onKeyPress(keys: [.return, .space, .rightArrow, .leftArrow]) { press($0.key, live: live) }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: rows.map(\.id))
             .onHover { hovering = $0 }
             .onChange(of: latest) { _, change in
@@ -47,6 +55,24 @@ struct FilesTree: View {
         }
         .onChange(of: live) { _, live in folders.forgetQuiet(live: live) }
         .onChange(of: project.root) { folders = TreeFolders() }
+    }
+
+    /// ↑ and ↓ are the list's own. As in Finder: → opens a folder, ← closes it, or goes to the folder above. Return opens.
+    private func press(_ key: KeyEquivalent, live: Set<String>) -> KeyPress.Result {
+        guard let id = selected else { return .ignored }
+        let folder = TreeRow.isFolder(id), isOpen = folder && folders.isOpen(id, live: live)
+        switch key {
+        case .return where !folder: open(id)
+        case .return, .space:
+            guard folder else { return .ignored }
+            folders.toggle(id, live: live)
+        case .rightArrow where folder && !isOpen, .leftArrow where isOpen: folders.toggle(id, live: live)
+        case .leftArrow:
+            guard filter.isEmpty, let above = TreeFolders.above(id).last else { return .ignored }
+            selected = above
+        default: return .ignored
+        }
+        return .handled
     }
 
     @ViewBuilder private func line(_ row: TreeRow, live: Set<String>, changed: Date?, marks: TreeMarks) -> some View {
@@ -72,7 +98,7 @@ struct FilesTree: View {
         }
         .padding(.leading, CGFloat(row.depth) * 12)
         .contentShape(Rectangle())
-        .onTapGesture { folders.toggle(row.id, live: live) }
+        .onTapGesture { selected = row.id; folders.toggle(row.id, live: live) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(open ? "Open" : "Closed")
@@ -115,8 +141,9 @@ struct FilesTree: View {
         .padding(.leading, CGFloat(row.depth) * 12 + (filter.isEmpty ? 15 : 0))
         .background { LiveFlash(time: changed, color: tint ?? .orange).padding(.horizontal, -4).padding(.vertical, -2) }
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) { open(row.id) }
-        .contextMenu { menu(row.id) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open(row.id) }
     }
 }
 

@@ -285,6 +285,7 @@ struct CodePanel: View {
                 }
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { open(ev.path) }
+                .keyboardClick { open(ev.path) }
                 .contextMenu { fileMenu(ev.path) }
             }
         } header: {
@@ -303,33 +304,42 @@ struct CodePanel: View {
         Section(isExpanded: $showCommits) {
             ForEach(git.commits) { c in
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Image(systemName: expandedCommit == c.hash ? "chevron.down" : "chevron.right")
-                            .font(.panelDetail).foregroundStyle(.secondary).frame(width: 10)
-                        Text(c.subject).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(c.short).font(.panelDetail.monospaced()).foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: 6) {
-                        Text(c.author)
-                        Text(c.date)
-                        if !c.refs.isEmpty {
-                            Text(c.refs).lineLimit(1).padding(.horizontal, 4).background(.blue.opacity(0.15), in: Capsule())
+                    Button { expandedCommit = expandedCommit == c.hash ? nil : c.hash } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Image(systemName: expandedCommit == c.hash ? "chevron.down" : "chevron.right")
+                                    .font(.panelDetail).foregroundStyle(.secondary).frame(width: 10)
+                                Text(c.subject).lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text(c.short).font(.panelDetail.monospaced()).foregroundStyle(.secondary)
+                            }
+                            HStack(spacing: 6) {
+                                Text(c.author)
+                                Text(c.date)
+                                if !c.refs.isEmpty {
+                                    Text(c.refs).lineLimit(1).padding(.horizontal, 4).background(.blue.opacity(0.15), in: Capsule())
+                                }
+                            }
+                            .font(.panelDetail).foregroundStyle(.secondary).padding(.leading, 16)
                         }
+                        .contentShape(Rectangle())
                     }
-                    .font(.panelDetail).foregroundStyle(.secondary).padding(.leading, 16)
+                    .buttonStyle(.plain)
+                    .accessibilityValue(expandedCommit == c.hash ? "Open" : "Closed")
                     if expandedCommit == c.hash {
                         ForEach(commitFiles) { f in
-                            HStack(spacing: 6) {
-                                Text(f.path).font(.panelDetail).lineLimit(1).truncationMode(.middle)
-                                Spacer()
-                                Text("+\(f.added.map(String.init) ?? "bin")").foregroundStyle(.green)
-                                Text("−\(f.removed.map(String.init) ?? "bin")").foregroundStyle(.red)
+                            Button { selection = .commitFile(c.hash, f.path) } label: {
+                                HStack(spacing: 6) {
+                                    Text(f.path).font(.panelDetail).lineLimit(1).truncationMode(.middle)
+                                    Spacer()
+                                    Text("+\(f.added.map(String.init) ?? "bin")").foregroundStyle(.green)
+                                    Text("−\(f.removed.map(String.init) ?? "bin")").foregroundStyle(.red)
+                                }
+                                .font(.panelDetail.monospacedDigit())
+                                .padding(.leading, 16)
+                                .contentShape(Rectangle())
                             }
-                            .font(.panelDetail.monospacedDigit())
-                            .padding(.leading, 16)
-                            .contentShape(Rectangle())
-                            .onTapGesture { selection = .commitFile(c.hash, f.path) }
+                            .buttonStyle(.plain)
                         }
                         let added = commitFiles.compactMap(\.added).reduce(0, +)
                         let removed = commitFiles.compactMap(\.removed).reduce(0, +)
@@ -337,8 +347,6 @@ struct CodePanel: View {
                             .font(.panelDetail).foregroundStyle(.secondary).padding(.leading, 16)
                     }
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { expandedCommit = expandedCommit == c.hash ? nil : c.hash }
                 .help("Click to see the files of this commit; click a file to see its diff")
             }
         } header: {

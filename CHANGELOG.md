@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Fixed
+- Keyboard and VoiceOver: in the files list, ↑ ↓ choose, → and ← open and close folders, Return opens a file; commits, their files, "Changing now" and
+  "Running instances" can be reached with Tab (with macOS's Keyboard navigation on) and VoiceOver; VoiceOver can move the lines between panels and terminals.
 - Usage bar: its three forms (in the window, floating, vertical) now say the same things: API errors over 7 days everywhere (the window's row counted today's
   only), the same tooltips, and the whole account in the vertical bar's.
 - With macOS's Reduce Motion, the panels and the file list no longer slide.

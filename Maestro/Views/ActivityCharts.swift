@@ -132,16 +132,22 @@ struct InstancesTable: View {
                         let waiting = inst.status == .waiting || inst.status == .idle
                         let waited = Date().timeIntervalSince(inst.statusSince)
                         GridRow {
-                            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                                StatusDot(instance: inst)
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(inst.name).lineLimit(1).truncationMode(.middle)
-                                    Text(inst.failure.map { "Stopped: \($0)" } ?? (waiting ? "Waiting \(Fmt.duration(waited))" : inst.status.label))
-                                        .font(.panelDetail).lineLimit(1)
-                                        .foregroundStyle(inst.failure != nil ? .red : waiting && waited > 600 ? .orange : .secondary)
+                            // A button for the keyboard and VoiceOver; the other cells take clicks too.
+                            Button { model.focus(inst) } label: {
+                                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                    StatusDot(instance: inst)
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text(inst.name).lineLimit(1).truncationMode(.middle)
+                                        Text(inst.failure.map { "Stopped: \($0)" } ?? (waiting ? "Waiting \(Fmt.duration(waited))" : inst.status.label))
+                                            .font(.panelDetail).lineLimit(1)
+                                            .foregroundStyle(inst.failure != nil ? .red : waiting && waited > 600 ? .orange : .secondary)
+                                    }
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Goes to its terminal")
                             Text(Fmt.tokens(u.tokens)).gridColumnAlignment(.trailing)
                             Text(inst.contextPercent.map { "\(Int($0))%" } ?? "—").gridColumnAlignment(.trailing)
                             Text(String(format: "%.0f%%", inst.cpuPercent)).gridColumnAlignment(.trailing)

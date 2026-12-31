@@ -65,6 +65,12 @@ struct ResizeHandle: View {
                             ended()
                         })
             }
+            .accessibilityElement()
+            .accessibilityLabel(vertical ? "Vertical line, to resize" : "Horizontal line, to resize")
+            .accessibilityAdjustableAction { direction in
+                moved(direction == .increment ? 40 : -40)
+                ended()
+            }
             .onDisappear { ResizeCursor.hide(for: id) }
     }
 

@@ -1,6 +1,8 @@
 # What was checked in real use
 
 ## Not yet
+Keyboard and VoiceOver, 2026-12-31: arrows, Return and double-click in the files list were tried with real key events in a hidden window; a single
+click on a folder, Tab to commits and running instances, and VoiceOver were not (simulated single clicks do nothing there, before this change either).
 iPhone app (2026-12-31, simulator with made-up files only): a real iPhone, choosing another folder, iCloud's own delays. Turning sharing off in
 the installed app (the switch is tested; removing the file under its old name worked). The About window.
 Code panel, 2026-12-31 (tested on real repositories, not clicked): buttons greyed out during a long git action, the commit message kept, unfolded
