@@ -34,7 +34,7 @@ final class LayoutStore {
         let windows: [LayoutWindow] = model.openWindows.compactMap { id in
             guard let w = model.nsWindows[id] else { return nil }
             return LayoutWindow(frame: w.frame, screenName: w.screen?.localizedName ?? "",
-                                config: model.config(id), instanceCount: model.instances(in: id).count)
+                                config: model.config(id), instanceCount: model.shownInstances(in: id).count)
         }.sorted { $0.frame.minX < $1.frame.minX }
         presets.removeAll { $0.name == name }
         presets.append(LayoutPreset(name: name, windows: windows))
@@ -61,7 +61,7 @@ final class LayoutStore {
             model.update(id) { _ in }
             pendingFrames[id] = frame
             openWindow(id)
-            if spawnInstances, lw.config.projectPath != nil {
+            if spawnInstances, lw.config.projectPath != nil, lw.config.role == .terminals {     // none out of sight
                 for _ in 0..<lw.instanceCount { guard model.newInstance(in: id, keepingSizes: true) != nil else { break } }
             }
         }

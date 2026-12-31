@@ -123,7 +123,7 @@ struct MaestroCommands: Commands {
                 if let window { model.newInstance(in: window) }
             }
             .keyboardShortcut("t", modifiers: .command)
-            .disabled(window == nil)
+            .disabled(window.map { model.config($0).role == .dashboard } ?? true)     // it would start out of sight
 
             Button("New Dashboard Window") {
                 let id = UUID()
@@ -153,7 +153,7 @@ struct MaestroCommands: Commands {
             ForEach(1..<10) { n in
                 Button("Focus Pane \(n)") {
                     if let window {
-                        let list = model.instances(in: window)
+                        let list = model.shownInstances(in: window)
                         if n <= list.count { model.focus(list[n - 1]) }
                     }
                 }
