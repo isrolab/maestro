@@ -29,6 +29,8 @@ the pane-header lines ±, layout presets across 3 screens.
 Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with git on a test repo, not in the panel.
 
 ## Done (since 2026-12-22)
+- Installed app, 2026-12-31 (Dashboard on All projects, "When you work" over 7 days): starts with its window, no errors logged, the shared file still
+  written. No terminal was open, so none had to come back; the two changes weren't looked at on screen.
 - Installed app, 2026-12-31: the shared file written under its new name with real figures within 17 s of the launch, the old one removed.
 - Release build installed at /Applications/Maestro.app and launched; sidebar shows plan usage and the live weekly countdown.
 - Universal build (`x86_64 arm64`) with no entitlements, installed and launched on Apple silicon; at launch the global
