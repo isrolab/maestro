@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-31
+
 ### Added
 - Licence: MIT. About Maestro shows it, with the notice of SwiftTerm, the terminal component.
 - Live files in the Code panel: folders open by themselves when a file inside changes, the list follows the change and its line lights up;
