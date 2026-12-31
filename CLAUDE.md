@@ -334,6 +334,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   their strength, Arrange's popover and ⌥⌘E, sizes kept after a relaunch.
 
 ## Not yet verified with real use
+Code panel, 2026-12-31 (tested on real repositories, not clicked): buttons greyed out during a long git action, the commit message kept, unfolded
+commits staying open, one row per merge conflict; "Always allow" saying that the settings file is a link.
 Going to a terminal whose window is closed, minimised or on the Dashboard; Restart's question and place; Resume on an open conversation;
 "Open Maestro" / "Account Details…" with no window (rules unit-tested, SwiftUI's part checked in a small app, 2026-12-31).
 Live files in the Code panel in the installed app: following changes, flashes, the check after a commit, dragging the line between files and git (rendered hidden with a real folder and git).

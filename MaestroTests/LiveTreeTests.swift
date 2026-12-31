@@ -1,4 +1,5 @@
 import Foundation
+import CoreServices
 import Testing
 @testable import Maestro
 
@@ -72,6 +73,30 @@ struct LiveTreeTests {
         }
         #expect(files.recent.map(\.path).contains("docs/new.md"))
         #expect(files.allFiles.map(\.id) == ["docs/new.md"])       // the tree was read again
+    }
+
+    /// Too many changes at once: macOS names only a folder, sometimes one above the project.
+    @MainActor @Test func changesMacOSDidNotListAreLookedFor() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("maestro-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let files = ProjectFiles(root: dir.path)
+        files.stop()        // only the events given here
+        func count(_ n: Int) async throws { for _ in 0..<100 where files.fileCount != n { try await Task.sleep(for: .milliseconds(30)) } }
+        try await Task.sleep(for: .milliseconds(200))
+        var asked = 0
+        files.onChange = { asked += 1 }
+        for i in 0..<5 { try "x".write(to: dir.appendingPathComponent("\(i).txt"), atomically: true, encoding: .utf8) }
+        files.handle([(dir.deletingLastPathComponent().path, UInt32(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped))])
+        try await count(5)
+        #expect(files.fileCount == 5 && asked == 1 && files.recent.isEmpty)
+        // Asked while reading: read again after it, so the last file is there too.
+        files.reloadTree()
+        try "x".write(to: dir.appendingPathComponent("last.txt"), atomically: true, encoding: .utf8)
+        files.reloadTree()
+        try await count(6)
+        #expect(files.fileCount == 6)
+        #expect(!ProjectFiles.lostDetails(UInt32(kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemIsFile)))
     }
 
     @Test func filesAndGitShareTheWidth() {

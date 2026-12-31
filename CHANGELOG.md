@@ -122,6 +122,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Files list: when so many files change at once that macOS doesn't list them, Maestro reads the folder again instead of missing them, and a slow, older
+  reading can't replace a newer one.
 - Code panel: a file in a merge conflict is one row (it was two, or three in the files list); unstaging works before a repository's first commit and for a renamed
   file, whose diff now shows what changed instead of a whole new file; a branch whose name starts with "HEAD" can be pushed; a commit from a
   subfolder reads staged names with line breaks or quotes properly.

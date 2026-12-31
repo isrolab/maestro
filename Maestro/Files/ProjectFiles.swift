@@ -31,6 +31,8 @@ final class ProjectFiles {
     @ObservationIgnored nonisolated(unsafe) private var stream: FSEventStreamRef?
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var treeReloadScheduled = false
+    @ObservationIgnored private var reloading = false
+    @ObservationIgnored private var reloadAgain = false
     /// `root` with symlinks resolved: FSEvents reports real paths (/private/var/…, a linked folder's target).
     @ObservationIgnored private let realRoot: String
 
@@ -67,7 +69,10 @@ final class ProjectFiles {
 
     // MARK: Tree
 
+    /// One reading at a time: a slow, older one can't replace a newer tree. Asked again meanwhile, it reads once more.
     func reloadTree() {
+        if reloading { reloadAgain = true; return }
+        reloading = true
         let root = self.root
         Task.detached(priority: .utility) {
             let paths = ProjectFiles.listFiles(root: root)
@@ -77,6 +82,8 @@ final class ProjectFiles {
                 self.tree = tree
                 self.allFiles = files
                 self.fileCount = paths.count
+                self.reloading = false
+                if self.reloadAgain { self.reloadAgain = false; self.reloadTree() }
             }
         }
     }
@@ -153,12 +160,23 @@ final class ProjectFiles {
         stream = s
     }
 
-    private func handle(_ events: [(String, FSEventStreamEventFlags)]) {
+    /// macOS gave up listing the changes (too many at once: a branch switch, an unpacked archive) and only says "look again
+    /// in this folder", which may be one above the project.
+    nonisolated static func lostDetails(_ flags: FSEventStreamEventFlags) -> Bool {
+        flags & UInt32(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped | kFSEventStreamEventFlagKernelDropped) != 0
+    }
+
+    func handle(_ events: [(String, FSEventStreamEventFlags)]) {
         var gitInternal = false
         var structural = false
         var relevant = false     // a change outside .git and the ignored folders (build/, node_modules…)
         let now = Date()
         for (path, flag) in events {
+            if Self.lostDetails(flag) {
+                structural = true
+                relevant = true
+                continue
+            }
             guard let rel = Self.relative(path, to: realRoot) ?? Self.relative(path, to: root) else { continue }
             let comps = rel.split(separator: "/")
             if comps.first == ".git" {
