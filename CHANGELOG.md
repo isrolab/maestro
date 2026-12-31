@@ -122,6 +122,7 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Resuming a conversation that is already open in a terminal goes to that terminal instead of starting a second Claude on it.
 - Restart keeps the terminal in its place (it went last), and asks first when there is a conversation or work under way, like the ✕.
 - "Waiting", ⌘J, a click on a notification or on an instance in Activity always show the terminal: they did nothing when its window was closed
   or on the Dashboard. The window goes back to its terminals, or opens again. Resume and Move to Window never put one out of sight any more.

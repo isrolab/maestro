@@ -531,26 +531,28 @@ final class AppModel {
         saveInstances()
     }
 
-    func restart(_ inst: ClaudeInstance) {
-        guard folderIsThere(inst.cwd) else { return }
+    @discardableResult
+    func restart(_ inst: ClaudeInstance) -> ClaudeInstance? {
+        guard folderIsThere(inst.cwd) else { return nil }
         if asksBeforeClosing(inst) {
             let alert = NSAlert()
             alert.messageText = "Restart \(inst.name)?"
             alert.informativeText = Self.restartMessage(status: inst.status, resumes: UsageStore.transcriptExists(sessionID: inst.currentSessionID))
             alert.addButton(withTitle: "Restart")
             alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            guard alert.runModal() == .alertFirstButtonReturn else { return nil }
         }
         // The dialog lets the app run: the list may have changed meanwhile.
-        guard let idx = instances.firstIndex(where: { $0.id == inst.id }) else { return }
+        guard let idx = instances.firstIndex(where: { $0.id == inst.id }) else { return nil }
         logSpan(inst, status: inst.status, since: inst.statusSince)
         let saved = SavedInstance(id: UUID(), name: inst.name, cwd: inst.cwd, windowID: inst.windowID, sessionID: inst.currentSessionID)
         inst.terminate()
         instances.remove(at: idx)
-        guard let w = inst.windowID else { saveInstances(); return }
+        guard let w = inst.windowID else { saveInstances(); return nil }
         // A conversation can only be resumed once Claude has saved it (after the first message).
-        if UsageStore.transcriptExists(sessionID: saved.sessionID) { newInstance(in: w, resume: saved, keepingSizes: true, at: idx) }
-        else { newInstance(in: w, cwd: saved.cwd, name: saved.name, keepingSizes: true, at: idx) }
+        return UsageStore.transcriptExists(sessionID: saved.sessionID)
+            ? newInstance(in: w, resume: saved, keepingSizes: true, at: idx)
+            : newInstance(in: w, cwd: saved.cwd, name: saved.name, keepingSizes: true, at: idx)
     }
 
     nonisolated static func restartMessage(status: InstanceStatus, resumes: Bool) -> String {

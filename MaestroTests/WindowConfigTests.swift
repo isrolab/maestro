@@ -60,6 +60,14 @@ struct RestartTests {
     }
 }
 
+struct ResumeTests {
+    /// Resuming a conversation a terminal has: only a terminal where Claude ended starts it again.
+    @Test func whereClaudeStillRuns() {
+        #expect([InstanceStatus.starting, .working, .waiting, .idle].allSatisfy(AppModel.claudeRuns))
+        #expect(!AppModel.claudeRuns(.shell) && !AppModel.claudeRuns(.exited))
+    }
+}
+
 struct UsageBarPlacementTests {
     @Test func floatsOnlyWhenNoMaestroWindowIsVisible() {
         #expect(!UsageBarController.shouldFloat(enabled: true, windowVisible: true))

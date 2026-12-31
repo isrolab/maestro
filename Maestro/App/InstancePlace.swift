@@ -56,8 +56,14 @@ extension AppModel {
         giveKeyboard(to: inst, tries: 40)
     }
 
-    /// Continues a conversation from the Activity panel's list, in a window where you see it.
+    /// Continues a conversation from the Activity panel's list, in a window where you see it. One that a terminal already
+    /// has isn't started twice (both would write to it): you go to that terminal, started again if Claude ended in it.
     func resumeSession(_ id: String, name: String, project: String) {
+        if let open = instances.first(where: { $0.currentSessionID == id }) {
+            if Self.claudeRuns(open.status) { focus(open) }
+            else if let again = restart(open) { focus(again) }
+            return
+        }
         guard folderIsThere(project) else { return }
         let window = windowToShow(project: project, own: nil)
         if config(window).projectPath == nil { setProject(project, for: window) }
@@ -65,6 +71,8 @@ extension AppModel {
         guard let inst = newInstance(in: window, resume: saved) else { return }
         focus(inst)
     }
+
+    nonisolated static func claudeRuns(_ status: InstanceStatus) -> Bool { status != .shell && status != .exited }
 
     /// The terminal may not be in its window yet: a tab, a view or a window that just opened shows it a moment later.
     private func giveKeyboard(to inst: ClaudeInstance, tries: Int) {
