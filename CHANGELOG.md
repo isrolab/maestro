@@ -122,6 +122,9 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- "Always allow" no longer proposes wide rules for commands that destroy, send or run anything (`rm`, `mv`, `curl`, `terraform destroy`, `git reset`, `python3.12`…):
+  the rule is that exact command. For `terraform`, `bundle` and similar tools it covers the action you saw, not the whole tool.
+- Allowing a rule never overwrites a `.claude/settings.local.json` that can't be read or is written differently, and a link to a file elsewhere stays a link.
 - Looking at a project no longer runs programs its own git settings name (content filters, signature checks): a folder copied or unpacked from
   elsewhere could bring some. What you ask for (commit, switch, push…) still runs its hooks and filters, as in a terminal.
 - The settings of windows closed long ago no longer pile up: they are dropped when you quit (saved arrangements and projects aren't touched).

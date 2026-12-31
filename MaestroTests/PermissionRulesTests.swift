@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Maestro
 
@@ -41,6 +42,22 @@ struct PermissionRulesTests {
         }
     }
 
+    /// One word more would allow far more than what you saw.
+    @Test func farReachingCommandsAreExact() {
+        for c in ["rm old.txt", "/bin/rm -r build", "mv a b", "curl https://example.com", "chmod +x a.sh", "kill 123", "aws s3 ls",
+                  "terraform destroy", "terraform apply", "kubectl delete pod x", "git reset --hard", "git clean -fd", "git config user.name x",
+                  "bundle exec rspec", "rails runner x", "npm publish", "python3.12 a.py", "python3.12", "ruby3.2 a.rb", "Python a.py", "perl5.34 -e 1",
+                  "node-20 a.js", "sed -i s/a/b/ x", "pip3.11 uninstall x"] {
+            #expect(rule(c) == "Bash(\(c))", "\(c)")
+        }
+        #expect(rule("terraform plan -out x") == "Bash(terraform plan:*)")
+        #expect(rule("bundle install") == "Bash(bundle install:*)")
+        #expect(rule("pip3.11 list") == "Bash(pip3.11 list:*)")
+        #expect(rule("git push origin main") == "Bash(git push:*)" && rule("swift test") == "Bash(swift test:*)")
+        #expect(PermissionRules.withoutVersion("python3.12") == "python" && PermissionRules.withoutVersion("7z") == "7z")
+        #expect(PermissionRules.withoutVersion("123") == "123")
+    }
+
     @Test func sourcingAndQuotedProgramsAreExact() {
         for c in ["source x.sh", ". ./x.sh", "'bash' -c id", "\"sh\" -c id", "\\rm -rf x", "builtin eval id",
                   "arch -arm64 sh -c id", "caffeinate sh", "open -a Terminal x"] {
@@ -62,6 +79,44 @@ struct PermissionRulesTests {
         #expect(!PermissionRules.canOffer("Edit(//etc/*)"))
         #expect(PermissionRules.canOffer("WebFetch(domain:example.com)"))
         for r in ["", "Bash", "WebFetch", "mcp__x__y", "Bash()"] { #expect(!PermissionRules.canOffer(r), "\(r)") }
+    }
+
+    @Test func addingARuleKeepsTheRest() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("maestro-tests-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: dir) }
+        let url = PermissionRules.settingsURL(project: dir.path)
+        func text(_ u: URL) -> String { (try? String(contentsOf: u, encoding: .utf8)) ?? "" }
+        func allowed(_ u: URL) -> [String]? { ((readJSONObject(u)?["permissions"] as? [String: Any])?["allow"]) as? [String] }
+
+        try PermissionRules.add("Bash(ls:*)", to: url)      // no file yet
+        #expect(allowed(url) == ["Bash(ls:*)"])
+        try #"{"model":"x","permissions":{"deny":["Read(.env)"],"allow":["A"]}}"#.write(to: url, atomically: true, encoding: .utf8)
+        try PermissionRules.add("B", to: url)
+        try PermissionRules.add("B", to: url)
+        #expect(allowed(url) == ["A", "B"] && text(url).contains("Read(.env)") && text(url).contains("model"))
+
+        // What it can't read or understand stays as it is.
+        for odd in ["{ broken", "[1]", #"{"permissions":[]}"#, #"{"permissions":{"allow":"A"}}"#] {
+            try odd.write(to: url, atomically: true, encoding: .utf8)
+            #expect(throws: (any Error).self) { try PermissionRules.add("B", to: url) }
+            #expect(text(url) == odd)
+        }
+        try "{}".write(to: url, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        #expect(throws: (any Error).self) { try PermissionRules.add("B", to: url) }
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        #expect(text(url) == "{}")
+
+        // A link stays a link; one that leads nowhere is left alone.
+        let real = dir.appendingPathComponent("dotfiles.json")
+        try fm.moveItem(at: url, to: real)
+        try fm.createSymbolicLink(at: url, withDestinationURL: real)
+        try PermissionRules.add("B", to: url)
+        #expect(allowed(real) == ["B"] && (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil)
+        try fm.removeItem(at: real)
+        #expect(throws: (any Error).self) { try PermissionRules.add("B", to: url) }
+        #expect(!fm.fileExists(atPath: real.path))
     }
 
     @Test func emptyRequestsGetNoRule() {
