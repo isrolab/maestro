@@ -81,7 +81,7 @@ private struct DevicesSection: View {
     var body: some View {
         Section("iPhone & iPad") {
             Toggle("Share usage with the Maestro app on iPhone and iPad", isOn: $share)
-                .onChange(of: share) { _, on in on ? DashboardExport.shared.write() : DashboardExport.shared.removeFile() }
+                .onChange(of: share) { export.update() }
                 .help("Every minute, write the usage bar's figures to iCloud Drive › Maestro, where the iPhone and iPad app reads them")
             if DashboardExport.iCloudDriveAvailable {
                 Text("Written every minute to iCloud Drive › \(DashboardSnapshot.folderName) › \(DashboardSnapshot.fileName(for: DashboardExport.computerName)). In the app, choose that Maestro folder once.")
@@ -99,9 +99,12 @@ private struct DevicesSection: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                } else if let e = export.lastError {
+                    Label("Not removed yet, trying again every minute: \(e)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
                 }
                 Button("Show in Finder") {
-                    DashboardExport.shared.write()
+                    export.update()
                     NSWorkspace.shared.activateFileViewerSelecting([DashboardExport.file])
                 }
                 .help("Reveal this Mac's file in iCloud Drive")

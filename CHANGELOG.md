@@ -122,6 +122,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Turning off sharing with the iPhone always removes the file from iCloud Drive: turned off while it was being written, it stayed there with your name
+  and email. If it can't be removed, Settings says so and Maestro tries again every minute.
 - Files list: when so many files change at once that macOS doesn't list them, Maestro reads the folder again instead of missing them, and a slow, older
   reading can't replace a newer one.
 - Code panel: a file in a merge conflict is one row (it was two, or three in the files list); unstaging works before a repository's first commit and for a renamed

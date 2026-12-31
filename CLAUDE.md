@@ -103,7 +103,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   (`outsideFolder`), since `git commit` would take them too. Instance names: `AppModel.freeName` (lowest free #N).
 - iPhone export: off by default (`shareWithDevices` unset → off), except a Mac whose file already exists (set at
   `DashboardExport.start`). Every file name written is kept in `shareWithDevicesFiles`; turning sharing off removes
-  them all (a renamed Mac leaves no old file).
+  them all (a renamed Mac leaves no old file). `SharingSwitch` runs one write or removal at a time and goes on until it matches the switch.
 
 - Usage bar: `Views/UsageBarWindow.swift` (controller, panel, right-click menu), `Views/UsageBar.swift` (the view),
   `Views/UsageBarWidgets.swift` (pace bar, metric, share list, ring, `SessionEstimate`), `Views/UsageBarSlim.swift` (the

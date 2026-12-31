@@ -70,5 +70,27 @@ struct DashboardExportTests {
         let file = dir.appendingPathComponent("Test-Mac.json")
         #expect(DashboardExport.coordinatedWrite(Data("{}".utf8), folder: dir, file: file) == nil)
         #expect(try Data(contentsOf: file) == Data("{}".utf8))
+        #expect(DashboardExport.coordinatedRemove(file) == nil && !FileManager.default.fileExists(atPath: file.path))
+        #expect(DashboardExport.coordinatedRemove(file) == nil)     // already gone
+    }
+
+    /// The file holds your name and email: off means gone, even when a write is under way.
+    @MainActor @Test func turnedOffDuringAWriteLeavesNothing() async throws {
+        var on = true, file = false, log: [String] = []
+        let sharing = SharingSwitch(isOn: { on }, write: {
+            log.append("write")
+            try? await Task.sleep(for: .milliseconds(120))
+            file = true
+        }, remove: { file = false; log.append("remove") })
+        sharing.settle()
+        try await Task.sleep(for: .milliseconds(30))
+        on = false
+        sharing.settle()
+        await sharing.running?.value
+        #expect(!file && log == ["write", "remove"])
+        on = true
+        sharing.settle(); sharing.settle()
+        await sharing.running?.value
+        #expect(file && log == ["write", "remove", "write"] && sharing.running == nil)
     }
 }

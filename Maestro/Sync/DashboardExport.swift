@@ -33,7 +33,6 @@ final class DashboardExport {
     private(set) var lastError: String?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private weak var model: AppModel?
-    @ObservationIgnored private var writing = false
 
     /// What the file contains, as Settings describes it.
     static let sharedItems = [
@@ -53,42 +52,73 @@ final class DashboardExport {
         if UserDefaults.standard.object(forKey: Self.defaultsKey) == nil {
             UserDefaults.standard.set(FileManager.default.fileExists(atPath: Self.file.path), forKey: Self.defaultsKey)
         }
+        // A file of a version that didn't note its names yet.
+        if Self.enabled, UserDefaults.standard.object(forKey: Self.writtenKey) == nil { Self.written = [Self.file.lastPathComponent] }
         timer?.invalidate()
         // First write once the transcripts have been scanned.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.write() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.update() }
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.write() }
+            MainActor.assumeIsolated { self?.update() }
         }
     }
 
+    /// Writes the file now, or removes it when sharing is off.
+    func update() { sharing.settle() }
+
+    @ObservationIgnored private lazy var sharing = SharingSwitch(
+        isOn: { DashboardExport.enabled }, write: { [weak self] in await self?.write() }, remove: { [weak self] in await self?.removeFiles() })
+
+    private static var written: [String] {
+        get { UserDefaults.standard.stringArray(forKey: writtenKey) ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: writtenKey) }
+    }
+
     /// Encodes on the main thread, writes in the background (iCloud Drive may make the write wait).
-    func write() {
-        guard Self.enabled, let model, !writing else { return }
+    private func write() async {
+        guard let model else { return }
         guard Self.iCloudDriveAvailable else { lastError = "iCloud Drive is off on this Mac."; return }
         let data: Data
         do { data = try DashboardSnapshot.encoder.encode(Self.make(Self.inputs(model))) }
         catch { lastError = error.localizedDescription; return }
-        writing = true
         let folder = Self.folder, file = Self.file
-        Task.detached(priority: .utility) { [weak self] in
-            let error = Self.coordinatedWrite(data, folder: folder, file: file)
-            await MainActor.run {
-                guard let self else { return }
-                self.writing = false
-                if let error {
-                    self.lastError = error
-                    Log.files.error("Can't write the iPhone file: \(error, privacy: .public)")
-                    return
-                }
-                var written = UserDefaults.standard.stringArray(forKey: Self.writtenKey) ?? []
-                if !written.contains(file.lastPathComponent) {
-                    written.append(file.lastPathComponent)
-                    UserDefaults.standard.set(written, forKey: Self.writtenKey)
-                }
-                self.lastWrite = Date()
-                self.lastError = nil
-            }
+        // Noted before writing: if the app quits halfway, turning sharing off still finds the file.
+        if !Self.written.contains(file.lastPathComponent) { Self.written.append(file.lastPathComponent) }
+        let error = await Task.detached(priority: .utility) { Self.coordinatedWrite(data, folder: folder, file: file) }.value
+        lastError = error
+        if let error { Log.files.error("Can't write the iPhone file: \(error, privacy: .public)") } else { lastWrite = Date() }
+    }
+
+    /// Removes this Mac's files, under its current and earlier names. One that can't be removed stays noted, and is tried
+    /// again every minute.
+    private func removeFiles() async {
+        let names = Self.written
+        guard !names.isEmpty else { lastError = nil; return }
+        lastWrite = nil
+        guard Self.iCloudDriveAvailable else { lastError = "iCloud Drive is off on this Mac: the shared file is still in iCloud."; return }
+        let failed = await remove(names)
+        Self.written = failed.map(\.name)
+        lastError = failed.first.map { "\($0.name) is still in iCloud Drive: \($0.error)" }
+        if let lastError { Log.files.error("Can't remove the iPhone file: \(lastError, privacy: .public)") }
+    }
+
+    /// Returns the ones it couldn't remove.
+    private func remove(_ names: [String]) async -> [(name: String, error: String)] {
+        let folder = Self.folder
+        return await Task.detached(priority: .utility) {
+            names.compactMap { n in Self.coordinatedRemove(folder.appendingPathComponent(n)).map { (n, $0) } }
+        }.value
+    }
+
+    /// Returns the error message; nil when the file is gone, or was already.
+    nonisolated static func coordinatedRemove(_ file: URL) -> String? {
+        var coordinatorError: NSError?
+        var removeError: Error?
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: file, options: .forDeleting, error: &coordinatorError) { url in
+            do { try FileManager.default.removeItem(at: url) }
+            catch CocoaError.fileNoSuchFile {}
+            catch { removeError = error }
         }
+        return (coordinatorError ?? removeError)?.localizedDescription
     }
 
     /// Writes through a file coordinator, as iCloud Drive expects (its daemon may be reading or uploading the file).
@@ -103,13 +133,6 @@ final class DashboardExport {
             do { try data.writeAtomically(to: url) } catch { writeError = error }
         }
         return (coordinatorError ?? writeError)?.localizedDescription
-    }
-
-    /// Removes this Mac's files, under its current and earlier names (when sharing is turned off).
-    func removeFile() {
-        let names = Set((UserDefaults.standard.stringArray(forKey: Self.writtenKey) ?? []) + [Self.file.lastPathComponent])
-        for n in names { try? FileManager.default.removeItem(at: Self.folder.appendingPathComponent(n)) }
-        UserDefaults.standard.removeObject(forKey: Self.writtenKey)
     }
 
     /// Everything the file is made from, as plain values (so `make` is tested without the app).
