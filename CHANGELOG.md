@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Licence: MIT. About Maestro shows it, with the notice of SwiftTerm, the terminal component.
 - Live files in the Code panel: folders open by themselves when a file inside changes, the list follows the change and its line lights up;
   changed files have their git colour, icon and +/− lines, folders their number of changes, and a check marks what is already committed.
 - A green light runs around each terminal while Claude works in it.

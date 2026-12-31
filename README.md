@@ -218,3 +218,8 @@ The other candidates are in `docs/design/icon-options.png` (`scripts/icon-varian
 
 Debugging: `MAESTRO_SNAPSHOT_DIR=/some/dir` makes the app write a PNG of each window every 3 s.
 The capture can't see the terminal background, so it is drawn over the terminal's background colour.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The terminals are [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) (MIT): its notice is in
+`Maestro/Acknowledgements.txt` and in the app (Maestro › About Maestro).

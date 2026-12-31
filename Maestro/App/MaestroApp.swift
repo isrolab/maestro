@@ -118,6 +118,9 @@ struct MaestroCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About Maestro") { AboutPanel.show() }
+        }
         CommandGroup(after: .newItem) {
             Button("New Claude Instance") {
                 if let window { model.newInstance(in: window) }
