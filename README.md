@@ -46,7 +46,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - **Session summary**: when a session ends (closed, /clear, exit) you get a notification with its duration, tokens, files, commits and lines; the Activity panel's Sessions list shows it (files, commits, lines).
 - While Claude works, a green light runs around its terminal (a plain green border with macOS's Reduce Motion).
 - Side by side, the terminal you type in stays bright and the others are dimmed (never one that needs you).
-- When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there). ⌘J goes to the next instance waiting for you. ⌘1…⌘9 focus panes.
+- When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there). ⌘J goes to the next instance waiting for you, opening its window again if you closed it. ⌘1…⌘9 focus panes.
 - **✕** in a pane's title bar closes that instance. It asks first when there is something to lose (a conversation, work
   under way, a shell in use). **Close All**, next to the + in the toolbar (or Instances › Close All Instances…), closes every
   terminal in the window after asking, and leaves the project open. Conversations stay saved (Activity › Sessions).

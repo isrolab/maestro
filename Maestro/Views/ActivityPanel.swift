@@ -300,9 +300,7 @@ struct ActivityPanel: View {
     }
 
     private func resume(id: String, name: String, project: String) {
-        guard let w = model.openWindows.first(where: { model.config($0).projectPath == project && model.config($0).role == .terminals })
-                ?? model.openWindows.first(where: { model.config($0).role == .terminals }) ?? model.openWindows.first else { return }
-        model.newInstance(in: w, resume: SavedInstance(id: UUID(), name: name, cwd: project, windowID: w, sessionID: id))
+        model.resumeSession(id, name: name, project: project)
     }
 }
 

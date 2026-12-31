@@ -50,6 +50,12 @@ struct WindowConfig: Codable, Hashable {
         zoomed = false
     }
 
+    /// The window shows this terminal: the Dashboard shows none, and tabs or a zoomed pane only the selected one.
+    mutating func show(_ id: UUID) {
+        role = .terminals
+        selectedInstanceID = id
+    }
+
     /// Without this, a zoomed pane that closes would leave the window zooming into the next pane clicked.
     /// The terminals left share the room equally.
     mutating func instanceClosed(_ id: UUID) {
@@ -91,6 +97,8 @@ final class AppModel {
     /// Files changed by several instances (`conflicts` forwards to it).
     let conflictDetector: ConflictDetector
     @ObservationIgnored var nsWindows: [UUID: NSWindow] = [:]
+    /// SwiftUI's own way to open a workspace window, handed over by the first one; it works with no window left too.
+    @ObservationIgnored var openWindow: ((UUID) -> Void)?
     @ObservationIgnored private var projects: [String: ProjectContext] = [:]
     @ObservationIgnored private var timer: Timer?
     /// Not created in tests (real file).
@@ -314,7 +322,7 @@ final class AppModel {
 
     /// Says so when the folder is missing. A terminal started there would silently open in another folder, and the
     /// project's terminals couldn't come back.
-    private func folderIsThere(_ path: String) -> Bool {
+    func folderIsThere(_ path: String) -> Bool {
         if ProjectPath.isFolder(path) { return true }
         let alert = NSAlert()
         alert.messageText = "The folder \((path as NSString).lastPathComponent) isn't there"
@@ -516,7 +524,7 @@ final class AppModel {
         // A window without a project shows no terminals: take the instance's folder.
         if config(window).projectPath == nil { setProject(inst.cwd, for: window) }
         update(window) {
-            $0.selectedInstanceID = inst.id
+            $0.show(inst.id)
             $0.gridSizes = nil
         }
         saveInstances()
@@ -532,15 +540,6 @@ final class AppModel {
         // A conversation can only be resumed once Claude has saved it (after the first message).
         if UsageStore.transcriptExists(sessionID: saved.sessionID) { newInstance(in: w, resume: saved, keepingSizes: true) }
         else { newInstance(in: w, cwd: saved.cwd, name: saved.name, keepingSizes: true) }
-    }
-
-    func focus(_ inst: ClaudeInstance) {
-        if let w = inst.windowID, let window = nsWindows[w] {
-            update(w) { $0.selectedInstanceID = inst.id }
-            window.makeKeyAndOrderFront(nil)
-        }
-        NSApp.activate()
-        DispatchQueue.main.async { inst.terminal.window?.makeFirstResponder(inst.terminal) }
     }
 
     /// Jump to the next instance that is waiting for you.

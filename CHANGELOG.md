@@ -122,6 +122,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- "Waiting", ⌘J, a click on a notification or on an instance in Activity always show the terminal: they did nothing when its window was closed
+  or on the Dashboard. The window goes back to its terminals, or opens again. Resume and Move to Window never put one out of sight any more.
 - ⌘T on the Dashboard no longer starts a Claude you can't see (it is greyed out there, like the + button), nor does opening a saved
   arrangement with a dashboard in it.
 - Maestro uses much less CPU while you do nothing in it: every second, the usage bar in its windows drew again each size it could have,

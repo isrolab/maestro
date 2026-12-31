@@ -21,6 +21,35 @@ struct WindowConfigTests {
     }
 }
 
+/// Where you are taken to see a terminal: from a notification, ⌘J, "waiting", Resume.
+struct InstancePlaceTests {
+    private let a = UUID(), b = UUID(), c = UUID()
+    private func terminals(_ path: String?) -> WindowConfig { WindowConfig(projectPath: path) }
+    private func dashboard(_ path: String?) -> WindowConfig { WindowConfig(role: .dashboard, projectPath: path) }
+
+    @Test func itsOwnWindowFirstEvenOnTheDashboard() {
+        #expect(InstancePlace.find(project: "/p", own: b, open: [(a, terminals("/p")), (b, dashboard("/p"))]) == .window(b))
+    }
+
+    @Test func closedWindow() {
+        // Same project, then a window with no project, then the project's dashboard; the one in use (first) wins.
+        #expect(InstancePlace.find(project: "/p", own: c, open: [(a, terminals(nil)), (b, terminals("/p"))]) == .window(b))
+        #expect(InstancePlace.find(project: "/p", own: c, open: [(a, dashboard("/p")), (b, terminals(nil))]) == .window(b))
+        #expect(InstancePlace.find(project: "/p", own: c, open: [(a, terminals("/q")), (b, dashboard("/p"))]) == .window(b))
+        #expect(InstancePlace.find(project: "/p", own: nil, open: [(a, terminals("/p")), (b, terminals("/p"))]) == .window(a))
+        // Never another project's window: its own again.
+        #expect(InstancePlace.find(project: "/p", own: c, open: [(a, terminals("/q")), (b, dashboard("/q"))]) == .newWindow(c))
+        #expect(InstancePlace.find(project: "/p", own: c, open: []) == .newWindow(c))
+    }
+
+    @Test func showingATerminalLeavesTheDashboard() {
+        var w = dashboard("/p")
+        w.zoomed = true
+        w.show(a)
+        #expect(w.role == .terminals && w.selectedInstanceID == a && w.zoomed && w.projectPath == "/p")
+    }
+}
+
 struct UsageBarPlacementTests {
     @Test func floatsOnlyWhenNoMaestroWindowIsVisible() {
         #expect(!UsageBarController.shouldFloat(enabled: true, windowVisible: true))

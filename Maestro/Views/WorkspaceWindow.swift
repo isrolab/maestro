@@ -57,7 +57,10 @@ struct WorkspaceWindow: View {
                 window.setFrame(frame, display: true)
             }
         })
-        .onAppear { model.windowOpened(windowID) }
+        .onAppear {
+            model.openWindow = { [openWindow] in openWindow(value: $0) }
+            model.windowOpened(windowID)
+        }
         .onDisappear { model.windowClosed(windowID) }
     }
 
@@ -76,7 +79,6 @@ struct WorkspaceWindow: View {
     }
 
     private func bring(_ list: [ClaudeInstance]) {
-        model.update(windowID) { $0.role = .terminals }     // a dashboard shows no terminals
         for i in list where i.windowID != windowID { model.move(i, to: windowID) }
         if let last = list.last { model.focus(last) }
     }
