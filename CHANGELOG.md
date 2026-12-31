@@ -122,6 +122,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Looking at a project no longer runs programs its own git settings name (content filters, signature checks): a folder copied or unpacked from
+  elsewhere could bring some. What you ask for (commit, switch, push…) still runs its hooks and filters, as in a terminal.
 - The settings of windows closed long ago no longer pile up: they are dropped when you quit (saved arrangements and projects aren't touched).
 - The floating bar's "Open Maestro" and "Account Details…" work when every window is closed or minimised.
 - After `/clear` or `/resume`, the terminal's new conversation is saved at once: after a crash or a power cut Maestro came back to the old one.

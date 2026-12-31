@@ -71,16 +71,18 @@ enum Git {
         ["fetch", "pull", "push", "commit", "clone"].contains(args.first ?? "") ? 120 : 30
     }
 
-    /// `diff` and `show` never run external diff drivers or text converters configured in the repository
+    /// `diff`, `show` and `log` never run external diff drivers or text converters configured in the repository
     /// (a cloned repo's .git/config or .gitattributes could point them at any program), and no git command
-    /// starts a filesystem monitor. Paths are literal (`--literal-pathspecs`: `*`, `?` and `[` in a file name are
+    /// starts a filesystem monitor or a signature check; changes inside submodules aren't looked for (their own settings
+    /// would apply). The repository's filters: `GitSafety`. Paths are literal (`--literal-pathspecs`: `*`, `?` and `[` in a file name are
     /// not patterns) unless `literal` is false, for a pathspec with magic such as `:(top,literal)path`.
     static func arguments(_ args: [String], in dir: String, literal: Bool = true) -> [String] {
         var a = args
-        if let first = a.first, first == "diff" || first == "show" {
+        if let first = a.first, ["diff", "show", "log"].contains(first) {
             a.insert(contentsOf: ["--no-ext-diff", "--no-textconv"], at: 1)
         }
-        return ["-C", dir, "-c", "core.quotepath=off", "-c", "color.ui=false", "-c", "core.fsmonitor=false"]
+        if GitSafety.readsWorkingTree(a.first) { a.insert("--ignore-submodules=dirty", at: 1) }
+        return ["-C", dir, "-c", "core.quotepath=off", "-c", "color.ui=false", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false"]
             + (literal ? ["--literal-pathspecs"] : []) + a
     }
 
@@ -95,7 +97,13 @@ enum Git {
 
     static func runSync(_ args: [String], in dir: String, literal: Bool = true,
                         login: LoginEnvironment = .shared) -> (out: String, err: String, code: Int32) {
-        let r = Shell.run(executable: "/usr/bin/git", args: arguments(args, in: dir, literal: literal), env: environment(login: login),
+        var env = environment(login: login)
+        // `show` and `log` read no working file, but may fetch what a partial clone lacks.
+        if GitSafety.readsWorkingTree(args.first) || args.first == "show" || args.first == "log" {
+            let own = Shell.run(executable: "/usr/bin/git", args: ["-C", dir, "config", "--show-scope", "-z", "--get-regexp", GitSafety.pattern], env: env)
+            env.merge(GitSafety.overrides(own.out).environment) { _, new in new }
+        }
+        let r = Shell.run(executable: "/usr/bin/git", args: arguments(args, in: dir, literal: literal), env: env,
                           timeout: timeout(for: args))
         return (r.out, r.err, r.timedOut ? timedOutCode : r.status)
     }

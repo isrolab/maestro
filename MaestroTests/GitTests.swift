@@ -38,7 +38,8 @@ struct GitTests {
         let a = Git.arguments(["diff", "--cached", "--", "x"], in: "/p")
         #expect(a.starts(with: ["-C", "/p"]))
         #expect(a.contains("core.fsmonitor=false"))
-        #expect(Array(a.drop { $0 != "diff" }.prefix(3)) == ["diff", "--no-ext-diff", "--no-textconv"])
+        #expect(a.contains("--no-ext-diff") && a.contains("--no-textconv") && a.contains("--ignore-submodules=dirty"))
+        #expect(a.contains("log.showSignature=false"))
         let show = Git.arguments(["show", "--format=", "abc"], in: "/p")
         #expect(show.contains("--no-ext-diff") && show.contains("--no-textconv"))
         #expect(!Git.arguments(["status"], in: "/p").contains("--no-ext-diff"))
@@ -98,6 +99,53 @@ struct GitTests {
         #expect(big.err == "err\n")
         let slow = Shell.run(executable: "/bin/sleep", args: ["5"], timeout: 0.5)
         #expect(slow.timedOut)
+    }
+}
+
+/// A folder copied from elsewhere, whose `.git/config` names programs: looking at it must not run them.
+@Suite(.enabled(if: Git.isAvailable)) struct GitSafetyTests {
+    @Test func readingNeverRunsTheRepositorysPrograms() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("maestro-tests-\(UUID().uuidString)"), repo = dir.appendingPathComponent("repo")
+        try fm.createDirectory(at: repo, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let login = LoginEnvironment(appValues: ["PATH": "/usr/bin:/bin", "HOME": dir.path, "GIT_CONFIG_NOSYSTEM": "1"], home: dir)
+        func git(_ args: String...) -> (out: String, err: String, code: Int32) { Git.runSync(args, in: repo.path, login: login) }
+        let ran = dir.appendingPathComponent("ran"), file = repo.appendingPathComponent("a.txt")
+        let gpg = dir.appendingPathComponent("gpg")
+        try "#!/bin/sh\ntouch '\(ran.path)'\n".write(to: gpg, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: gpg.path)
+        try "one\n".write(to: file, atomically: true, encoding: .utf8)
+        for c in [["init", "-q"], ["config", "user.name", "T"], ["config", "user.email", "t@example.com"], ["add", "-A"], ["commit", "-qm", "x"]] {
+            #expect(Git.runSync(c, in: repo.path, login: login).code == 0)
+        }
+        try "* filter=a=b diff=c\n".write(to: repo.appendingPathComponent(".gitattributes"), atomically: true, encoding: .utf8)
+        for (key, value) in [("filter.a=b.clean", "touch '\(ran.path)'; cat"), ("filter.a=b.required", "true"), ("diff.c.textconv", gpg.path),
+                             ("diff.external", gpg.path), ("log.showSignature", "true"), ("gpg.program", gpg.path), ("core.fsmonitor", gpg.path)] {
+            #expect(git("config", key, value).code == 0)
+        }
+        try "one\ntwo\n".write(to: file, atomically: true, encoding: .utf8)
+        #expect(git("status", "--porcelain").out.contains(" M a.txt"))
+        #expect(git("diff", "--numstat").out == "1\t0\ta.txt\n")
+        #expect(git("diff", "HEAD").out.contains("+two"))
+        #expect(git("log", "-n", "5", "--numstat").code == 0 && git("show", "HEAD").out.contains("+one"))
+        #expect(!fm.fileExists(atPath: ran.path))
+        // Staging is yours to ask for: the filter runs, as in a terminal.
+        #expect(git("add", "a.txt").code == 0)
+        #expect(fm.fileExists(atPath: ran.path))
+    }
+
+    @Test func onlyTheRepositorysOwnSettingsAreTurnedOff() {
+        func out(_ r: [(String, String)]) -> String { r.map { "\($0.0)\0\($0.1)\0" }.joined() }
+        let o = GitSafety.overrides(out([("global", "filter.mine.clean\nx"), ("local", "filter.y.clean\nevil"), ("worktree", "filter.z.process\nevil"),
+                                         ("local", "filter.lfs.clean\ngit-lfs clean -- %f"),
+                                         ("local", "remote.origin.url\nhttps://example.com/x.git")]))
+        #expect(o == GitSafety.Overrides(config: ["filter.y.clean", "filter.y.required", "filter.z.process", "filter.z.required"], noFetch: false))
+        #expect(o.environment["GIT_CONFIG_COUNT"] == "4" && o.environment["GIT_CONFIG_KEY_2"] == "filter.z.process")
+        #expect(GitSafety.overrides(out([("local", "filter.lfs.clean\nevil"), ("local", "filter.lfs.clean\ngit-lfs clean -- %f")])).config == ["filter.lfs.clean", "filter.lfs.required"])
+        #expect(GitSafety.overrides(out([("local", "core.sshcommand\nevil")])).environment == ["GIT_NO_LAZY_FETCH": "1"])
+        #expect(GitSafety.overrides(out([("local", "remote.o.url\next::sh -c evil")])).noFetch)
+        #expect(GitSafety.overrides("").environment.isEmpty)
     }
 }
 

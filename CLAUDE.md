@@ -72,7 +72,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   stdin. Git uses it (30 s, 120 s for fetch/pull/push/commit, `Git.timedOutCode` = -2 shows a note instead of "not a
   repository"; always `-c core.fsmonitor=false --literal-pathspecs`, commit-file diffs `:(top,literal)`; `status`,
   numstat and ls-files with `-z`; `diff`/`show` with `--no-ext-diff --no-textconv`: a cloned repo's config must not
-  run programs). `Git.isAvailable` checks `xcode-select -p` once: /usr/bin/git is a stub without the Command Line
+  run programs; `GitSafety`, 2026-12-31: `status`, `diff`, `show` and `log` read the repo's own config first and turn its filters off through
+  GIT_CONFIG_*, git-lfs excepted, plus `log.showSignature=false` and `--ignore-submodules=dirty`; actions run them). `Git.isAvailable` checks `xcode-select -p` once: /usr/bin/git is a stub without the Command Line
   Tools. Push without upstream: branch remote, `remote.pushDefault`, origin, first remote.
 - `LoginEnvironment` reads PATH and `CLAUDE_CONFIG_DIR` once from `$SHELL -l -i` at launch (8 s): an app opened from
   Finder doesn't get .zshrc variables, but `claude` (started through the login shell) does. `AppPaths.claudeHome`
