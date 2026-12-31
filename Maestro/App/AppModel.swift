@@ -452,7 +452,10 @@ final class AppModel {
         inst.onTurnFinished = { [weak self] inst, message in self?.notifier.notifyTurnFinished(inst, message: message) }
         inst.onStatusChange = { [weak self] inst, old, since in self?.logSpan(inst, status: old, since: since) }
         inst.onPermission = { [weak self] inst, tool, input in self?.logPermission(inst, tool: tool, input: input) }
-        inst.onSessionEnded = { [weak self] inst, sid, start in self?.summarize(inst, session: sid, start: start) }
+        inst.onSessionEnded = { [weak self] inst, sid, start in
+            self?.summarize(inst, session: sid, start: start)
+            self?.saveInstances()       // after /clear or /resume, the terminal has another conversation to come back to
+        }
         inst.onFailure = { [weak self] inst, kind, text in
             self?.outageMonitor.reportFailure(kind: kind, text: text, at: Date(), project: inst.cwd, instance: inst.id)
         }
