@@ -18,9 +18,6 @@ struct SessionEstimate {
 }
 
 extension LimitWindow {
-    /// Every day of the window, from the day it started to the day it resets (8 days for a week, e.g. Fri … Fri).
-    var calendarDays: [Date] { Calendar.current.days(from: start, through: resetsAt) }
-
     /// "under pace": the share used compared with the share of the window gone.
     var pace: String {
         let diff = usedPercent - elapsedFraction * 100

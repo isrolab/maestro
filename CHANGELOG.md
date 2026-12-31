@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Fixed
+- Usage bar: its three forms (in the window, floating, vertical) now say the same things: API errors over 7 days everywhere (the window's row counted today's
+  only), the same tooltips, and the whole account in the vertical bar's.
 - With macOS's Reduce Motion, the panels and the file list no longer slide.
 - Diffs: a changed line that itself starts with "--" or "++" has its colour (it was taken for a file header), and so do both sides of a merge conflict.
 - Token figures just under a million or a billion read "1.0M" and "1.00B" instead of "1000.0k" and "1000.0M".

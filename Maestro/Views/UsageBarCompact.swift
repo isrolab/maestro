@@ -240,7 +240,7 @@ private struct UsageBarCompactSection: View {
     // MARK: Plan
 
     private func account(_ i: ClaudeAccount.Info) -> some View {
-        let expires = i.loginExpiresAt.flatMap { $0.timeIntervalSince(now) < 3 * 86400 ? $0 : nil }
+        let expires = i.loginEndsSoon(at: now)
         return VStack(alignment: .leading, spacing: 2) {
             Text(i.loggedIn ? model.account.planLabel.uppercased() : "SIGNED OUT")
                 .font(.system(size: 9, weight: .heavy)).foregroundStyle(.white)
@@ -281,15 +281,14 @@ private struct UsageBarCompactSection: View {
         if let s = model.plan.session, !s.hasReset {
             limit("Session", value: "\(Int(s.usedPercent.rounded()))%", used: s.usedPercent / 100, marker: s.elapsedFraction,
                   tint: .usageTint(s.usedPercent), showMarker: true, note: s.pace, end: s.resetsAt, estimated: false)
-                .help("5-hour session: \(Int(s.usedPercent.rounded()))% used, \(s.pace), \(Int(s.elapsedFraction * 100))% of the 5 hours gone (tick).")
+                .help(s.help("5-hour session"))
         } else if let e = SessionEstimate(model.usage, now: now) {
-            let gone = min(1, max(0, now.timeIntervalSince(e.start) / (5 * 3600)))
+            let gone = e.gone(at: now)
             limit("Session", value: Fmt.tokens(e.tokens), used: gone, marker: gone, tint: .teal, showMarker: false, note: "\(Int(gone * 100))% gone", end: e.end, estimated: true)
-                .help("Your plan reports no 5-hour limit: this is the current 5-hour window, estimated from your activity. "
-                      + "Value: tokens used in it (\(e.calls) calls). Bar: time gone.")
+                .help(e.help)
         } else {
             VStack(alignment: .leading, spacing: 1) { small("Session"); figure("—") }
-                .help("No Claude Code activity in the last 5 hours: a new session starts with your next message.")
+                .help(SessionEstimate.noneHelp)
         }
     }
 
@@ -298,8 +297,7 @@ private struct UsageBarCompactSection: View {
             HStack(spacing: 10) {
                 limit("Week", value: "\(Int(w.usedPercent.rounded()))%", used: w.usedPercent / 100, marker: w.elapsedFraction,
                       tint: .usageTint(w.usedPercent), showMarker: true, note: w.pace, end: w.resetsAt, estimated: false)
-                    .help("\(Int(w.usedPercent.rounded()))% of your weekly limit used, \(w.pace): \(Int(w.elapsedFraction * 100))% of the week gone (tick). "
-                          + "Resets \(w.resetsAt.formatted(date: .complete, time: .shortened)).")
+                    .help(w.help("Week"))
                 if showDays && roomForDays, let f = model.plan.weekForecast(usage: model.usage, now: now) { days(f, week: w) }
             }
         } else {
@@ -308,34 +306,27 @@ private struct UsageBarCompactSection: View {
     }
 
     private func days(_ f: WeekForecast, week: LimitWindow) -> some View {
-        let cal = Calendar.current
-        let known = Dictionary(f.days.map { (cal.startOfDay(for: $0.day), $0) }, uniquingKeysWith: { a, _ in a })
-        let maxP = max(5, f.days.compactMap(\.percent).max() ?? 0)
-        let today = cal.startOfDay(for: now)
         let width: CGFloat = roomy ? 24 : 13, height: CGFloat = roomy ? 15 : 21
         return HStack(alignment: .bottom, spacing: roomy ? 3 : 2) {
-            ForEach(week.calendarDays, id: \.self) { d in
-                let share = known[d], p = share?.percent ?? 0, isToday = d == today
+            ForEach(WeekDay.all(f, week: week, now: now)) { d in
                 VStack(spacing: 1) {
                     if roomy {
-                        Text(share?.percent == nil ? " " : "\(share!.estimated ? "≈" : "")\(Int(p.rounded()))%")
-                            .font(.system(size: 8.5).monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                        Text(d.label).font(.system(size: 8.5).monospacedDigit()).foregroundStyle(.secondary).fixedSize()
                     }
                     ZStack(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 2).fill(.primary.opacity(0.1)).frame(width: width, height: height)
-                        if share != nil {
-                            RoundedRectangle(cornerRadius: 2).fill(Color.accentColor.opacity(isToday ? 1 : 0.55))
-                                .frame(width: width, height: max(2, height * p / maxP))
+                        if d.percent != nil {
+                            RoundedRectangle(cornerRadius: 2).fill(Color.accentColor.opacity(d.isToday ? 1 : 0.55))
+                                .frame(width: width, height: max(2, height * d.height))
                         }
                     }
-                    .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(isToday ? Color.primary.opacity(0.9) : .clear, lineWidth: 1))
-                    Text(d.formatted(.dateTime.weekday(.abbreviated)).prefix(2))
-                        .font(.system(size: 8.5, weight: isToday ? .bold : .regular))
-                        .foregroundStyle(isToday ? .primary : .secondary).fixedSize()
+                    .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(d.isToday ? Color.primary.opacity(0.9) : .clear, lineWidth: 1))
+                    Text(d.name)
+                        .font(.system(size: 8.5, weight: d.isToday ? .bold : .regular))
+                        .foregroundStyle(d.isToday ? .primary : .secondary).fixedSize()
                 }
                 .frame(width: width)
-                .help(d.formatted(.dateTime.weekday(.wide).day().month())
-                      + (share == nil ? "" : ": \(share!.estimated ? "≈" : "")\(Int(p.rounded()))% of the week"))
+                .help(d.help)
             }
         }
     }
@@ -345,7 +336,7 @@ private struct UsageBarCompactSection: View {
     private var activity: some View {
         let st = model.usage.stats(project: nil)
         return pairs { pair("Worked", Fmt.duration(st.workedToday)); pair("Waited", Fmt.duration(st.waitedToday)) }
-            .help("Every Claude Code session today: time spent on turns, and time waiting for your next prompt.")
+            .help(UsageStats.activityHelp)
     }
 
     private var tokens: some View {
@@ -353,10 +344,10 @@ private struct UsageBarCompactSection: View {
         return HStack(spacing: 10) {
             pairs { pair("Today", Fmt.tokens(st.today.tokens)); pair("5 h", Fmt.tokens(st.last5h.tokens)) }
             pairs { pair("7 days", Fmt.tokens(st.last7d.tokens)); pair("30 days", Fmt.tokens(st.last30d.tokens)) }
-            if st.errorsToday.count > 0 { pairs { pair("Errors", "\(st.errorsToday.count)", alert: true); pair("Sessions", "\(st.sessions.count)") } }
+            if st.errors7d > 0 { pairs { pair("Errors 7 d", "\(st.errors7d)", alert: true).help(st.errorsHelp); pair("Sessions", "\(st.sessions.count)") } }
         }
         .help("Tokens on this Mac. Output today \(Fmt.tokens(st.today.output)), \(Fmt.percent(st.today.cacheHitRate)) of the input from the cache. "
-              + "\(st.sessions.count) sessions; last 7 days: \(st.compactions7d) compactions, \(st.errors7d) API errors.")
+              + "\(st.sessions.count) sessions; last 7 days: \(st.compactions7d) compactions, \(st.errors7d) API errors (\(st.errorsToday.count) today).")
     }
 
     private var top: some View {
@@ -411,17 +402,17 @@ private struct UsageBarCompactSystem: View {
                 ring(0, "RAM", help: "")
                 if sys.hasDisk { ring(0, "Disk", help: "") }
             } else {
-                ring(sys.cpuFraction, "CPU", help: "\(sys.cores) cores, load \(String(format: "%.1f", sys.load1))")
-                ring(sys.memoryFraction, "RAM", help: "\(Fmt.bytes(sys.usedMemory)) used of \(Fmt.bytes(sys.physicalMemory))")
+                ring(sys.cpuFraction, "CPU", help: sys.cpuHelp)
+                ring(sys.memoryFraction, "RAM", help: sys.ramHelp)
                 if sys.hasDisk {
-                    ring(sys.diskFraction, "Disk", help: "\(Fmt.diskBytes(sys.diskFree)) available of \(Fmt.diskBytes(sys.diskTotal))")
+                    ring(sys.diskFraction, "Disk", help: sys.diskHelp)
                 }
             }
         }
     }
 
     private func ring(_ fraction: Double, _ label: String, help: String) -> some View {
-        UsageBarRing(fraction: fraction, label: label, size: 27).help("\(label): \(help)")
+        UsageBarRing(fraction: fraction, label: label, size: 27).help(help)
     }
 }
 

@@ -53,6 +53,8 @@ The row in the windows and the floating bar.
   (`usageBarRowsChosen`), and keeps the bar on screen; a vertical bar on the right half keeps its right edge.
 
 ## What it says
+- `Views/UsageBarShared.swift`: the words, the week's days and the rules the three forms share. A figure or tooltip that is in more than one form
+  belongs there: written three times, they had drifted apart (2026-12-31).
 - No forecast in the bar (the user finds it useless there); it is in the Activity panel.
 - **The main window, outside its usage bar row, never repeats what the bar shows** (the user's rule, 2026-12-25): no account line, plan
   bars or countdowns, token totals, top models / projects, or Mac CPU / RAM / disk in the panels. The window is

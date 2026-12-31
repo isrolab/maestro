@@ -262,19 +262,17 @@ private struct UsageBarSession: View {
             value = "\(Int(live.usedPercent.rounded()))%"
             fill = live.usedPercent / 100; marker = live.elapsedFraction
             note = "\(live.pace) · \(Int(elapsed))% of 5 h gone"
-            help = "5-hour session limit: \(Int(live.usedPercent))% used. Tick: how much of the 5 hours has passed."
+            help = live.help("5-hour session")
         } else if let e {
-            let gone = min(1, max(0, Date().timeIntervalSince(e.start) / (5 * 3600)))
+            let gone = e.gone(at: now)
             value = Fmt.tokens(e.tokens)
             fill = gone; marker = gone
             note = "≈ \(Int(gone * 100))% of 5 h gone · \(e.calls) calls"
-            help = "Your plan reports no 5-hour limit, so there is no % to show. This is the current 5-hour window "
-                + "worked out from your activity: it started at \(e.start.formatted(date: .omitted, time: .shortened)) "
-                + "(first message after a 5-hour gap, or 5 hours after the previous window started). Bar: time gone. Value: tokens used in it."
+            help = e.help
         } else {
             value = "—"; fill = 0; marker = 0
             note = "starts with your next message"
-            help = "No Claude Code activity in the last 5 hours: a new session window starts with your next message."
+            help = SessionEstimate.noneHelp
         }
         return VStack(alignment: .leading, spacing: scale > 1 ? 5 : 3) {
             HStack(alignment: .firstTextBaseline) {
@@ -354,8 +352,7 @@ private struct UsageBarWeek: View {
             Text(note).modifier(UsageBarDetailFont()).foregroundStyle(.foreground.opacity(0.7)).fixedSize()
         }
         .frame(width: UsageBarPace.gaugeWidth(note, dense: dense, scale: scale), alignment: .leading)
-        .help("Blue: \(Int(w.usedPercent))% of your weekly limit used. Tick: \(Int(elapsed))% of the 7-day window has passed. "
-              + "Fill left of the tick = under pace (you'd finish the week below 100%); past it = ahead of pace.")
+        .help(w.help("Week"))
     }
 
     private func countdown(_ w: LimitWindow) -> some View {
@@ -373,37 +370,28 @@ private struct UsageBarWeek: View {
     /// Every day of the window, from the day it started to the day it resets (8 days, e.g. Fri … Fri);
     /// days still to come are empty, today is highlighted.
     private func days(_ f: WeekForecast, week: LimitWindow) -> some View {
-        let cal = Calendar.current
-        let known = Dictionary(f.days.map { (cal.startOfDay(for: $0.day), $0) }, uniquingKeysWith: { a, _ in a })
-        let all = week.calendarDays
-        let maxP = max(5, f.days.compactMap(\.percent).max() ?? 0)
-        let today = cal.startOfDay(for: Date())
-        return HStack(alignment: .bottom, spacing: dense ? 1 : 3 * scale) {
-            ForEach(all, id: \.self) { d in
-                let share = known[d]
-                let p = share?.percent ?? 0
-                let isToday = d == today
+        HStack(alignment: .bottom, spacing: dense ? 1 : 3 * scale) {
+            ForEach(WeekDay.all(f, week: week, now: now)) { d in
                 VStack(spacing: 1) {
-                    Text(share?.percent == nil ? " " : "\(share!.estimated ? "≈" : "")\(Int(p.rounded()))%")
+                    Text(d.label)
                         .barFont(9, mono: true).foregroundStyle(.foreground.opacity(0.75))
                         .fixedSize()
                     ZStack(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 2).fill(.foreground.opacity(0.08)).frame(width: dense ? 20 : 24 * scale, height: 20 * scale)
-                        if share != nil {
+                        if d.percent != nil {
                             RoundedRectangle(cornerRadius: 2)
-                                .fill(isToday ? Color.accentColor : Color.accentColor.opacity(0.55))
-                                .frame(width: dense ? 20 : 24 * scale, height: max(2, 20 * scale * p / maxP))
+                                .fill(d.isToday ? Color.accentColor : Color.accentColor.opacity(0.55))
+                                .frame(width: dense ? 20 : 24 * scale, height: max(2, 20 * scale * d.height))
                         }
                     }
-                    .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(isToday ? Color.primary.opacity(0.9) : .clear, lineWidth: 1))
-                    Text(d.formatted(.dateTime.weekday(.abbreviated)).prefix(2))
-                        .barFont(9, isToday ? .bold : .regular)
-                        .foregroundStyle(.foreground.opacity(isToday ? 1 : 0.65))
+                    .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(d.isToday ? Color.primary.opacity(0.9) : .clear, lineWidth: 1))
+                    Text(d.name)
+                        .barFont(9, d.isToday ? .bold : .regular)
+                        .foregroundStyle(.foreground.opacity(d.isToday ? 1 : 0.65))
                         .fixedSize()
                 }
                 .frame(minWidth: dense ? 21 : 26 * scale)
-                .help(share == nil ? d.formatted(.dateTime.weekday(.wide).day().month())
-                      : "\(d.formatted(.dateTime.weekday(.wide))): \(share!.estimated ? "≈" : "")\(Int(p.rounded()))% of the week")
+                .help(d.help)
             }
         }
         .frame(height: 40 * scale, alignment: .bottom)
@@ -423,7 +411,7 @@ struct UsageBarAccount: View {
 
     private func account(_ i: ClaudeAccount.Info) -> some View {
         let acc = model.account
-        let expiresSoon = i.loginExpiresAt.map { $0.timeIntervalSince(now) < 3 * 86400 } ?? false
+        let expiresSoon = i.loginEndsSoon(at: now) != nil
         var detail: [String] = []
         if i.loggedIn {
             if let p = acc.shortPrice { detail.append(p) }
@@ -474,7 +462,7 @@ private struct UsageBarActivity: View {
             UsageBarMetric(title: "Claude worked", value: Fmt.duration(st.workedToday), detail: "today, all sessions")
             UsageBarMetric(title: "Waited for you", value: Fmt.duration(st.waitedToday), detail: "between turns")
         }
-        .help("From every Claude Code session's transcript today: time spent on turns, and time between a reply and your next prompt in the same session.")
+        .help(UsageStats.activityHelp)
     }
 }
 
@@ -525,14 +513,12 @@ private struct UsageBarSystem: View {
 
     @ViewBuilder private func live(_ sys: SystemMonitor) -> some View {
         UsageBarRing(fraction: sys.cpuFraction, label: cpuLabel(sys))
-            .help(String(format: "CPU: %.0f%% busy, load %.1f on %d cores.", sys.cpuFraction * 100, sys.load1, sys.cores))
+            .help(sys.cpuHelp)
         UsageBarRing(fraction: sys.memoryFraction, label: ramLabel(sys))
-            .help("RAM: \(Fmt.bytes(sys.usedMemory)) used of \(Fmt.bytes(sys.physicalMemory)), "
-                  + "\(Fmt.bytes(sys.physicalMemory - min(sys.usedMemory, sys.physicalMemory))) free.")
+            .help(sys.ramHelp)
         if sys.hasDisk {
             UsageBarRing(fraction: sys.diskFraction, label: diskLabel(sys))
-                .help("Startup disk: \(Fmt.diskBytes(sys.diskTotal - min(sys.diskFree, sys.diskTotal))) used of "
-                      + "\(Fmt.diskBytes(sys.diskTotal)), \(Fmt.diskBytes(sys.diskFree)) available (purgeable space counts as available, as in Finder).")
+                .help(sys.diskHelp)
         }
     }
 }
@@ -555,7 +541,7 @@ private struct UsageBarTokens: View {
             UsageBarMetric(title: "Sessions", value: "\(st.sessions.count)", detail: "\(active) active 24h")
             UsageBarMetric(title: "Compactions", value: "\(st.compactions7d)", detail: "7 days")
             UsageBarMetric(title: "API errors", value: "\(st.errors7d)", detail: "\(st.errorsToday.count) today",
-                           alert: st.errors7d > 0)
+                           alert: st.errors7d > 0).help(st.errorsHelp)
         }
     }
 }
