@@ -130,6 +130,13 @@ final class AppModel {
         }
     }
 
+    /// The settings of closed windows aren't needed any more, unless a terminal waits to come back to one (each window has a
+    /// new id, so they piled up).
+    nonisolated static func configsToKeep(_ all: [UUID: WindowConfig], open: Set<UUID>, saved: [SavedInstance]) -> [UUID: WindowConfig] {
+        let used = open.union(saved.compactMap(\.windowID))
+        return all.filter { used.contains($0.key) }
+    }
+
     nonisolated static func configsAtLaunch(_ saved: [UUID: WindowConfig], resuming: Set<UUID>) -> [UUID: WindowConfig] {
         var configs = saved
         for (id, c) in saved {
@@ -585,11 +592,11 @@ final class AppModel {
     /// Instances of the previous run, until they are resumed (a moment after launch).
     @ObservationIgnored private var toRestore: [SavedInstance] = []
 
-    func saveInstances() {
-        StoredFile.save(Self.instancesToSave(running: instances.filter { $0.status != .exited }.map(saved),
-                                             waiting: toRestore + keptForNextLaunch),
-                        to: AppPaths.savedInstances)
+    private var toSave: [SavedInstance] {
+        Self.instancesToSave(running: instances.filter { $0.status != .exited }.map(saved), waiting: toRestore + keptForNextLaunch)
     }
+
+    func saveInstances() { StoredFile.save(toSave, to: AppPaths.savedInstances) }
 
     /// The running ones, and those still waiting to come back unless you resumed their conversation yourself meanwhile.
     nonisolated static func instancesToSave(running: [SavedInstance], waiting: [SavedInstance]) -> [SavedInstance] {
@@ -642,6 +649,9 @@ final class AppModel {
         for i in instances { logSpan(i, status: i.status, since: i.statusSince) }
         activity.save()
         saveInstances()
+        // Only when quitting: macOS brings back the windows open now, with the same ids.
+        windowConfigs = Self.configsToKeep(windowConfigs, open: openWindows, saved: toSave)
+        persistWindowConfigs()
         for i in instances { i.terminal.terminate() }
     }
 

@@ -68,6 +68,17 @@ struct ResumeTests {
     }
 }
 
+struct WindowConfigCleanupTests {
+    @Test func keepsOpenWindowsAndThoseTerminalsComeBackTo() {
+        let open = UUID(), waiting = UUID(), closed = UUID()
+        let all = [open: WindowConfig(), waiting: WindowConfig(projectPath: "/p"), closed: WindowConfig(projectPath: "/q")]
+        let saved = [SavedInstance(id: UUID(), name: "p #1", cwd: "/p", windowID: waiting, sessionID: "s"),
+                     SavedInstance(id: UUID(), name: "p #2", cwd: "/p", windowID: nil, sessionID: "t")]
+        #expect(Set(AppModel.configsToKeep(all, open: [open], saved: saved).keys) == [open, waiting])
+        #expect(AppModel.configsToKeep(all, open: [], saved: []).isEmpty)
+    }
+}
+
 struct UsageBarPlacementTests {
     @Test func floatsOnlyWhenNoMaestroWindowIsVisible() {
         #expect(!UsageBarController.shouldFloat(enabled: true, windowVisible: true))
