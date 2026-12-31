@@ -35,6 +35,8 @@ For working on Maestro; the rules to know first are in [CLAUDE.md](../CLAUDE.md)
   git any more: to regenerate the sheet, crop it from the sheet itself (360 px at x 30, y 50) and clip it to the tile.
 
 ## Tests and snapshots
+- The iPhone app's `DashboardStore.swift` is compiled into the Mac's tests too (`project.yml`), so it needs no simulator: keep it free of UIKit.
+  Its settings, folder access and reading are parameters of `init`, replaced in `DashboardStoreTests`.
 - Tests: `scripts/test.sh` (target `MaestroTests`, Swift Testing, `@testable import Maestro`, log in
   `build/test.log`; derived data in `build/TestData`, or `~/Library/Caches/Maestro/TestData-<hash>` when the repo is
   under ~/Documents, ~/Desktop or ~/Downloads: each ad-hoc signed test host is a new app to macOS, which asked for

@@ -1,5 +1,8 @@
 import Foundation
 import Observation
+#if canImport(Maestro)
+@testable import Maestro      // compiled into the Mac's tests too, where Shared/ is in the app
+#endif
 
 /// Reads the files the Macs write to iCloud Drive › Maestro (one per computer) and merges them.
 /// The folder is chosen once (Files picker); a bookmark keeps access across launches.
@@ -16,8 +19,17 @@ final class DashboardStore {
     private static let bookmarkKey = "maestroFolderBookmark"
     private var folder: URL?
     @ObservationIgnored private var reading = Latest()
+    @ObservationIgnored private let defaults: UserDefaults
+    /// Opens the access the Files picker gave to a folder.
+    @ObservationIgnored private let access: (URL) -> Bool
+    @ObservationIgnored private let read: @Sendable (URL) -> Result<ReadResult, Error>
 
-    init() {
+    /// The parameters are replaced in tests.
+    init(defaults: UserDefaults = .standard, access: @escaping (URL) -> Bool = { $0.startAccessingSecurityScopedResource() },
+         read: @escaping @Sendable (URL) -> Result<ReadResult, Error> = DashboardStore.read) {
+        self.defaults = defaults
+        self.access = access
+        self.read = read
         #if DEBUG
         // Simulator tests: `-folder <path>` reads a folder directly, without the picker.
         if let i = CommandLine.arguments.firstIndex(of: "-folder"), i + 1 < CommandLine.arguments.count {
@@ -26,7 +38,7 @@ final class DashboardStore {
             return
         }
         #endif
-        if let data = UserDefaults.standard.data(forKey: Self.bookmarkKey) {
+        if let data = defaults.data(forKey: Self.bookmarkKey) {
             var stale = false
             if let url = try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale) {
                 folder = url
@@ -37,7 +49,7 @@ final class DashboardStore {
     }
 
     func choose(_ url: URL) {
-        guard url.startAccessingSecurityScopedResource() else { error = "No access to that folder."; return }
+        guard access(url) else { error = "No access to that folder."; return }
         defer { url.stopAccessingSecurityScopedResource() }
         saveBookmark(url)
         folder = url
@@ -52,7 +64,7 @@ final class DashboardStore {
         isLoading = false
         error = nil
         lastRead = nil
-        UserDefaults.standard.removeObject(forKey: Self.bookmarkKey)
+        defaults.removeObject(forKey: Self.bookmarkKey)
         folder = nil
         folderName = nil
         snapshots = []
@@ -60,7 +72,7 @@ final class DashboardStore {
 
     private func saveBookmark(_ url: URL) {
         if let data = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
-            UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
+            defaults.set(data, forKey: Self.bookmarkKey)
         }
     }
 
@@ -68,8 +80,9 @@ final class DashboardStore {
         guard let folder, !isLoading else { return }
         isLoading = true
         let request = reading.begin()
+        let read = read
         Task.detached(priority: .userInitiated) {
-            let result = Self.read(folder)
+            let result = read(folder)
             await MainActor.run {
                 guard self.reading.isLast(request) else { return }      // another folder meanwhile, or none
                 self.isLoading = false
@@ -96,7 +109,7 @@ final class DashboardStore {
     /// Reads every `*.json` in the folder. iCloud files not on the device yet are asked for, and show up
     /// at the next refresh. The folder is listed under one coordinated read, then each file is read under its own,
     /// one after the other (a coordinator is never used inside another one's block).
-    nonisolated private static func read(_ folder: URL) -> Result<ReadResult, Error> {
+    nonisolated static func read(_ folder: URL) -> Result<ReadResult, Error> {
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
         let fm = FileManager.default

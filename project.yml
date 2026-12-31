@@ -57,7 +57,8 @@ targets:
   MaestroTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [MaestroTests]
+    # The iPhone app's store is plain Swift: tested here, without a simulator.
+    sources: [MaestroTests, MaestroMobile/DashboardStore.swift]
     dependencies:
       - target: Maestro
     settings:
