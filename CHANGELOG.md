@@ -122,6 +122,9 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- iPhone and iPad: a file that can't be read is named with the reason (damaged, still coming from iCloud, or from a newer version of Maestro) instead of being
+  left out silently; the welcome screen says that sharing is off until you turn it on; at 100% of the week it says "Weekly limit reached" (also in the
+  Mac's Activity panel) instead of a green tick; choosing another folder, or forgetting it, can't bring back the earlier figures.
 - iPhone and iPad: plan usage comes from the Mac that knows it best (an idle Mac could bring back an old %), and never mixes two Claude accounts; the file no
   longer says zero for a moment after Maestro starts; days are right when the phone or a Mac is in another time zone, and on both apps when
   the clocks change at midnight.

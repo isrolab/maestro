@@ -87,6 +87,35 @@ struct DashboardExportTests {
         #expect(DashboardExport.make(i).computerID == a && DashboardExport.make(i).key == a)
     }
 
+    @Test func filesThatCantBeReadSayWhy() throws {
+        func problem(_ data: Data) -> DashboardSnapshot.Problem? { do { _ = try DashboardSnapshot.read(data); return nil } catch { return error } }
+        let good = try DashboardSnapshot.encoder.encode(DashboardExport.make(inputs()))
+        #expect(problem(good) == nil)
+        #expect(try DashboardSnapshot.read(good) == DashboardExport.make(inputs()))
+        // A later version, with fields this one doesn't know and others gone.
+        #expect(problem(Data(#"{"version":2,"generatedAt":"2027-01-01T00:00:00Z"}"#.utf8)) == .newer)
+        for bad in ["", "{", "[]", "{}", #"{"version":1}"#, #"{"name":"package"}"#] { #expect(problem(Data(bad.utf8)) == .notOurs, "\(bad)") }
+        #expect(problem(Data(count: DashboardSnapshot.maxFileSize + 1)) == .notOurs)
+        #expect(DashboardSnapshot.Problem.newer.message(file: "Mac.json").contains("update this app"))
+    }
+
+    @Test func atTheLimitNothingIsFine() {
+        let soon = now.addingTimeInterval(3600)
+        // Paused for a day at 100%: no pace, so no date either.
+        #expect(PlanOutlook(usedPercent: 100, projectedAtReset: 100, runsOutAt: nil) == .reached)
+        #expect(PlanOutlook(usedPercent: 60, projectedAtReset: 130, runsOutAt: soon) == .runsOut(soon))
+        #expect(PlanOutlook(usedPercent: 60, projectedAtReset: 85, runsOutAt: nil) == .close(percent: 85))
+        #expect(PlanOutlook(usedPercent: 60, projectedAtReset: 70, runsOutAt: nil) == .fine(percent: 70))
+    }
+
+    @Test func onlyTheLastAnswerCounts() {
+        var l = Latest()
+        let first = l.begin()
+        #expect(l.isLast(first))
+        let second = l.begin()
+        #expect(!l.isLast(first) && l.isLast(second))
+    }
+
     /// The file holds your name and email: off means gone, even when a write is under way.
     @MainActor @Test func turnedOffDuringAWriteLeavesNothing() async throws {
         var on = true, file = false, log: [String] = []

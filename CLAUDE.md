@@ -382,5 +382,6 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
   `Data.writeAtomically(to:permissions:)`, `DashboardSnapshot` (instances carry `statusKey` = InstanceStatus raw value;
   iOS colours by it), `DashboardMerge` (several Macs added up, after `current(at:)` drops
   the figures whose period is over, on the Mac's own calendar, and `withDays` turns its days into the phone's dates; plan: `planSource`, same rule as
-  `PlanUsage.newer`; tested on the Mac), `Calendar.days` / `dayAfter` (never add a day to a day's start without them), `ClaudeLinks` (claude.ai URLs).
+  `PlanUsage.newer`; tested on the Mac), `Calendar.days` / `dayAfter` (never add a day to a day's start without them), `ClaudeLinks` (claude.ai URLs), `PlanOutlook` (where the week is heading), `Latest` (which of several answers still counts).
+  `DashboardSnapshot.read` checks `version` first: raise it only when an earlier app would misread the file; new fields are optional.
   Don't duplicate them per app.

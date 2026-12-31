@@ -169,15 +169,18 @@ struct WeekForecastLine: View {
             if let f = model.plan.weekForecast(usage: model.usage, now: ctx.date) {
                 let projected = Int(min(f.projectedAtReset, 999).rounded())
                 let (icon, color, text): (String, Color, String) = {
-                    if let out = f.runsOutAt {
-                        return ("exclamationmark.octagon.fill", .red,
-                                "At this pace you reach 100% " + out.formatted(.dateTime.weekday(.wide).hour().minute())
-                                + ", \(Fmt.duration(week.resetsAt.timeIntervalSince(out))) before the reset")
+                    switch PlanOutlook(usedPercent: week.usedPercent, projectedAtReset: f.projectedAtReset, runsOutAt: f.runsOutAt) {
+                    case .reached:
+                        ("exclamationmark.octagon.fill", .red, "Weekly limit reached")
+                    case .runsOut(let out):
+                        ("exclamationmark.octagon.fill", .red,
+                         "At this pace you reach 100% " + out.formatted(.dateTime.weekday(.wide).hour().minute())
+                         + ", \(Fmt.duration(week.resetsAt.timeIntervalSince(out))) before the reset")
+                    case .close:
+                        ("exclamationmark.triangle.fill", .orange, "At this pace: about \(projected)% at the reset — close to the limit")
+                    case .fine:
+                        ("checkmark.circle.fill", .green, "At this pace: about \(projected)% at the reset — fine")
                     }
-                    if f.projectedAtReset >= 80 {
-                        return ("exclamationmark.triangle.fill", .orange, "At this pace: about \(projected)% at the reset — close to the limit")
-                    }
-                    return ("checkmark.circle.fill", .green, "At this pace: about \(projected)% at the reset — fine")
                 }()
                 VStack(alignment: .leading, spacing: 2) {
                     Label { Text(text) } icon: { Image(systemName: icon).foregroundStyle(color) }

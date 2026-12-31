@@ -4,6 +4,7 @@ import Foundation
 /// minute to iCloud Drive › Maestro › <computer>-<id>.json. Compiled into both apps (Mac writes, iOS reads).
 /// Only figures and names: no code, prompts or conversations.
 struct DashboardSnapshot: Codable, Equatable {
+    /// Goes up only when an earlier app would misread the file; a new optional field doesn't need it.
     static let currentVersion = 1
     static let folderName = "Maestro"
 
@@ -148,6 +149,31 @@ struct DashboardSnapshot: Codable, Equatable {
         d.dateDecodingStrategy = .iso8601
         return d
     }()
+
+    /// Why a file in the folder isn't shown.
+    enum Problem: Error, Equatable {
+        /// Written by a later version of Maestro whose files this app doesn't know.
+        case newer
+        case notOurs
+
+        func message(file: String) -> String {
+            switch self {
+            case .newer: "\(file) comes from a newer version of Maestro: update this app."
+            case .notOurs: "\(file) isn't a Maestro file, or is damaged."
+            }
+        }
+    }
+
+    /// Reads one file. The version first: a later one may be unreadable here, or mean something else.
+    static func read(_ data: Data) throws(Problem) -> DashboardSnapshot {
+        struct Version: Decodable { var version: Int }
+        // A Mac's file is a few KB.
+        guard data.count <= maxFileSize, let v = try? decoder.decode(Version.self, from: data) else { throw .notOurs }
+        if v.version > currentVersion { throw .newer }
+        guard let s = try? decoder.decode(DashboardSnapshot.self, from: data) else { throw .notOurs }
+        return s
+    }
+    static let maxFileSize = 1024 * 1024
 
     /// File name for a computer: its name with only safe characters, and the start of its id: two Macs can have one name.
     static func fileName(for computer: String, id: String? = nil) -> String {

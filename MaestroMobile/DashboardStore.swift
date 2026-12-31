@@ -15,6 +15,7 @@ final class DashboardStore {
 
     private static let bookmarkKey = "maestroFolderBookmark"
     private var folder: URL?
+    @ObservationIgnored private var reading = Latest()
 
     init() {
         #if DEBUG
@@ -41,10 +42,16 @@ final class DashboardStore {
         saveBookmark(url)
         folder = url
         folderName = url.lastPathComponent
+        snapshots = []          // the other folder's
+        isLoading = false
         refresh()
     }
 
     func forget() {
+        _ = reading.begin()     // an answer still on its way must not bring the figures back
+        isLoading = false
+        error = nil
+        lastRead = nil
         UserDefaults.standard.removeObject(forKey: Self.bookmarkKey)
         folder = nil
         folderName = nil
@@ -60,17 +67,18 @@ final class DashboardStore {
     func refresh() {
         guard let folder, !isLoading else { return }
         isLoading = true
+        let request = reading.begin()
         Task.detached(priority: .userInitiated) {
             let result = Self.read(folder)
             await MainActor.run {
+                guard self.reading.isLast(request) else { return }      // another folder meanwhile, or none
                 self.isLoading = false
                 self.lastRead = Date()
                 switch result {
                 case .success(let read):
-                    self.error = read.snapshots.isEmpty
-                        ? (read.problems.first ?? "No Mac has shared its usage yet. On the Mac: Maestro › Settings › iPhone & iPad.")
-                        : read.problems.isEmpty ? nil
-                        : "\(read.problems.count) file\(read.problems.count == 1 ? "" : "s") couldn't be read: " + read.problems.joined(separator: "; ")
+                    self.error = read.snapshots.isEmpty && read.problems.isEmpty
+                        ? "No Mac has shared its usage yet. On the Mac: Maestro › Settings › iPhone & iPad."
+                        : read.problems.isEmpty ? nil : read.problems.joined(separator: "\n")
                     self.snapshots = read.snapshots.onePerMac.map { $0.withDays() }
                 case .failure(let e):
                     self.error = e.localizedDescription
@@ -81,7 +89,7 @@ final class DashboardStore {
 
     struct ReadResult: Sendable {
         var snapshots: [DashboardSnapshot] = []
-        /// Files that couldn't be read (the coordinator's error), by name.
+        /// One line per file that isn't shown: why.
         var problems: [String] = []
     }
 
@@ -93,7 +101,7 @@ final class DashboardStore {
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
         let fm = FileManager.default
         let coordinator = NSFileCoordinator()
-        var files: [URL] = []
+        var files: [URL] = [], downloading: [String] = []
         var failure: Error?
         var folderError: NSError?
         coordinator.coordinate(readingItemAt: folder, options: [], error: &folderError) { dir in
@@ -103,6 +111,7 @@ final class DashboardStore {
                         // Placeholder ".Mac-Studio.json.icloud": download the real file.
                         let real = dir.appendingPathComponent(String(name.dropFirst().dropLast(".icloud".count)))
                         try? fm.startDownloadingUbiquitousItem(at: real)
+                        if real.pathExtension == "json" { downloading.append("\(real.lastPathComponent) is still coming from iCloud.") }
                         continue
                     }
                     guard name.hasSuffix(".json") else { continue }
@@ -116,25 +125,23 @@ final class DashboardStore {
         if let folderError { return .failure(folderError) }
         if let failure { return .failure(failure) }
 
-        var result = ReadResult()
+        var result = ReadResult(problems: downloading)
         for url in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             try? fm.startDownloadingUbiquitousItem(at: url)
             var readError: NSError?
             coordinator.coordinate(readingItemAt: url, options: [], error: &readError) { file in
-                // A Mac's file is a few KB: anything over 1 MB isn't one of them.
                 let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-                guard size <= Self.maxFileSize else { return }
-                if let data = try? Data(contentsOf: file),
-                   let s = try? DashboardSnapshot.decoder.decode(DashboardSnapshot.self, from: data) {
-                    result.snapshots.append(s)
+                guard size <= DashboardSnapshot.maxFileSize, let data = try? Data(contentsOf: file) else {
+                    result.problems.append(DashboardSnapshot.Problem.notOurs.message(file: url.lastPathComponent))
+                    return
                 }
+                do throws(DashboardSnapshot.Problem) { result.snapshots.append(try DashboardSnapshot.read(data)) }
+                catch { result.problems.append(error.message(file: url.lastPathComponent)) }
             }
-            if let readError { result.problems.append("\(url.lastPathComponent) (\(readError.localizedDescription))") }
+            if let readError { result.problems.append("\(url.lastPathComponent) couldn't be read: \(readError.localizedDescription)") }
         }
         return .success(result)
     }
-
-    nonisolated static let maxFileSize = 1024 * 1024
 
     // MARK: Merged figures (Shared/DashboardMerge.swift)
 

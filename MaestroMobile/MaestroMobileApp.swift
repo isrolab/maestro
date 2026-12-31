@@ -33,7 +33,7 @@ struct WelcomeView: View {
             Text("Your Claude plan usage, tokens and running instances, from the Maestro app on your Macs.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 12) {
-                Step(n: 1, text: "On the Mac: Maestro › Settings › iPhone & iPad › Share usage (on by default).")
+                Step(n: 1, text: "On the Mac: Maestro › Settings › iPhone & iPad › Share usage (off until you turn it on).")
                 Step(n: 2, text: "Here: choose the Maestro folder in iCloud Drive. Its files appear a minute after the Mac shares.")
             }
             .padding()

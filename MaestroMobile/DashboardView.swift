@@ -142,16 +142,24 @@ private struct WeekCard: View {
                     Countdown(label: "resets in", to: w.resetsAt)
                 }
                 if let f = src?.forecast {
-                    Label(f.runsOutAt.map { "At this pace you reach 100% on \($0.formatted(.dateTime.weekday(.wide).hour().minute()))" }
-                          ?? "At this pace: about \(Int(f.projectedAtReset.rounded()))% at the reset",
-                          systemImage: f.runsOutAt == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .font(.callout)
-                        .foregroundStyle(f.runsOutAt == nil ? .green : .orange)
+                    let (icon, color, text) = Self.outlook(.init(usedPercent: w.usedPercent, projectedAtReset: f.projectedAtReset, runsOutAt: f.runsOutAt))
+                    Label(text, systemImage: icon).font(.callout).foregroundStyle(color)
                 }
                 if let days = src?.weekDays, !days.isEmpty { DayBars(days: days, week: w, now: now) }
             } else {
                 Text("Shows after the next Claude Code reply on a Mac.").foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+private extension WeekCard {
+    static func outlook(_ o: PlanOutlook) -> (icon: String, color: Color, text: String) {
+        switch o {
+        case .reached: ("exclamationmark.octagon.fill", .red, "Weekly limit reached")
+        case .runsOut(let date): ("exclamationmark.triangle.fill", .orange, "At this pace you reach 100% on \(date.formatted(.dateTime.weekday(.wide).hour().minute()))")
+        case .close(let p): ("exclamationmark.triangle.fill", .orange, "At this pace: about \(Int(p.rounded()))% at the reset, close to the limit")
+        case .fine(let p): ("checkmark.circle.fill", .green, "At this pace: about \(Int(p.rounded()))% at the reset")
         }
     }
 }
