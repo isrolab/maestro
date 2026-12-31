@@ -13,6 +13,9 @@ struct DashboardSnapshot: Codable, Equatable {
     /// Which Mac it is, whatever its name (nil in files of versions before 2026-12-31).
     var computerID: String?
 
+    /// The Mac's time zone: its days start at its own midnight (nil in files of versions before 2026-12-31).
+    var timeZone: String?
+
     /// Tells the Macs apart in a list.
     var key: String { computerID ?? computer }
 

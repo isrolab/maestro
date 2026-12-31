@@ -93,7 +93,7 @@ private struct SessionCard: View {
     @Environment(DashboardStore.self) private var store
     let now: Date
     var body: some View {
-        let live = store.planSource?.session.flatMap { $0.hasReset(at: now) ? nil : $0 }
+        let live = store.session.flatMap { $0.hasReset(at: now) ? nil : $0 }
         let est = store.sessionEstimate(now: now)
         Card(title: "Session (5 hours)", help: live != nil
              ? "Your plan's 5-hour limit, as Claude Code reports it."
@@ -165,15 +165,7 @@ private struct DayBars: View {
         let cal = Calendar.current
         // Every day of the window, up to the reset (days still to come stay empty), as in the Mac's bar.
         let known = Dictionary(days.map { (cal.startOfDay(for: $0.day), $0) }, uniquingKeysWith: { a, _ in a })
-        let all: [DashboardSnapshot.DayShare] = {
-            var list: [DashboardSnapshot.DayShare] = []
-            var day = cal.startOfDay(for: week.start)
-            while day <= week.resetsAt {
-                list.append(known[day] ?? .init(day: day, percent: nil, estimated: false))
-                day = cal.date(byAdding: .day, value: 1, to: day)!
-            }
-            return list
-        }()
+        let all = cal.days(from: week.start, through: week.resetsAt).map { known[$0] ?? .init(day: $0, percent: nil, estimated: false) }
         HStack(alignment: .bottom, spacing: 6) {
             ForEach(all, id: \.day) { d in
                 let p = d.percent ?? 0

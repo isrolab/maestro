@@ -54,7 +54,7 @@ final class DashboardExport {
     /// What the file contains, as Settings describes it.
     static let sharedItems = [
         "Claude account: name, email, plan, signed in or not",
-        "This Mac's name, and a code that tells it apart from your other Macs",
+        "This Mac's name, and a code that tells it apart from your other Macs; its time zone",
         "Plan usage: session and week %, reset times, forecast, share per day",
         "Token totals (today, 5 h, 7 and 30 days, per day), output, cache hits, sessions, compactions, API errors",
         "Time Claude worked and waited today",
@@ -72,11 +72,19 @@ final class DashboardExport {
         // A file of a version that didn't note its names yet.
         if Self.enabled, UserDefaults.standard.object(forKey: Self.writtenKey) == nil { Self.written = [Self.oldFileName] }
         timer?.invalidate()
-        // First write once the transcripts have been scanned.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.update() }
+        // First write once there is something to say.
+        Task {
+            for _ in 0..<60 where !Self.isReady(model) { try? await Task.sleep(for: .seconds(1)) }
+            update()
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.update() }
         }
+    }
+
+    /// The transcripts have been read and the account is known: before, the file would say zero for everything.
+    private static func isReady(_ model: AppModel) -> Bool {
+        model.usage.lastScan != nil && (model.account.info != nil || model.account.error != nil)
     }
 
     /// Writes the file now, or removes it when sharing is off.
@@ -92,7 +100,7 @@ final class DashboardExport {
 
     /// Encodes on the main thread, writes in the background (iCloud Drive may make the write wait).
     private func write() async {
-        guard let model else { return }
+        guard let model, Self.isReady(model) else { return }
         guard Self.iCloudDriveAvailable else { lastError = "iCloud Drive is off on this Mac."; return }
         let data: Data
         do { data = try DashboardSnapshot.encoder.encode(Self.make(Self.inputs(model))) }
@@ -170,6 +178,7 @@ final class DashboardExport {
         var now: Date
         var computer: String
         var computerID: String?
+        var timeZone: String? = TimeZone.current.identifier
         var account: DashboardSnapshot.Account?
         var planUpdatedAt: Date?
         var week: LimitWindow?
@@ -217,6 +226,7 @@ final class DashboardExport {
         var s = DashboardSnapshot(generatedAt: i.now, computer: i.computer,
                                   today: tok(st.today), last5h: tok(st.last5h), last7d: tok(st.last7d), last30d: tok(st.last30d))
         s.computerID = i.computerID
+        s.timeZone = i.timeZone
         s.account = i.account
         s.planUpdatedAt = i.planUpdatedAt
         s.week = limit(i.week)

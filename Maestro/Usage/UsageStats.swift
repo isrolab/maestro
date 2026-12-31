@@ -223,7 +223,7 @@ extension UsageStore {
 
         st.familiesPresent = ModelFamily.allCases.filter { families.contains($0) }
         for dayOffset in 0..<30 {
-            let day = cal.date(byAdding: .day, value: dayOffset, to: start30)!
+            let day = cal.startOfDay(for: cal.date(byAdding: .day, value: dayOffset, to: start30)!)
             for fam in st.familiesPresent {
                 st.daily.append(DailyPoint(day: day, family: fam, tokens: daily[day]?[fam] ?? 0))
             }

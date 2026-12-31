@@ -46,7 +46,8 @@ struct DashboardExportTests {
         let data = try DashboardSnapshot.encoder.encode(snapshot)
         let all = strings(try JSONSerialization.jsonObject(with: data))
         #expect(!all.isEmpty)
-        #expect(all.allSatisfy { !$0.contains("/") }, "\(all.filter { $0.contains("/") })")
+        #expect(snapshot.timeZone == TimeZone.current.identifier)       // "Europe/Paris"
+        #expect(all.allSatisfy { !$0.contains("/") || $0 == snapshot.timeZone }, "\(all.filter { $0.contains("/") })")
         #expect(!all.contains { $0.contains(secret) })
         #expect(snapshot.topProjects.map(\.name) == ["acme-shop", "x"])
         #expect(snapshot.instances.map(\.project) == ["acme-shop", "x"])

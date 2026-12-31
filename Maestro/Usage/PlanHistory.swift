@@ -107,7 +107,7 @@ final class PlanHistory {
         var day = cal.startOfDay(for: week.start)
         let today = cal.startOfDay(for: now)
         while day <= today {
-            let next = cal.date(byAdding: .day, value: 1, to: day)!
+            let next = cal.dayAfter(day)
             let a = value(at: max(day, week.start)), b = value(at: min(next, now))
             days.append(.init(day: day, percent: max(0, b.0 - a.0), estimated: a.estimated || b.estimated,
                               isToday: cal.isDate(day, inSameDayAs: now)))

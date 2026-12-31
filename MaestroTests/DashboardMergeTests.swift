@@ -13,15 +13,67 @@ struct DashboardMergeTests {
         return s
     }
 
-    @Test func freshestPlanReadingWins() {
-        var a = snap("A", at: t0, plan: t0.addingTimeInterval(-600))
-        a.week = .init(usedPercent: 40, resetsAt: t0, length: 7 * 86400)
-        var b = snap("B", at: t0.addingTimeInterval(-3600), plan: t0.addingTimeInterval(-60))
-        b.week = .init(usedPercent: 42, resetsAt: t0, length: 7 * 86400)
-        let c = snap("C", at: t0.addingTimeInterval(60))
-        #expect([a, b, c].planSource?.computer == "B")
-        #expect([c].planSource?.computer == "C")
+    private func plan(_ name: String, week: Double, resetsIn: TimeInterval = 86400, read: TimeInterval, email: String? = nil) -> DashboardSnapshot {
+        var s = snap(name, at: t0, plan: t0.addingTimeInterval(read))
+        s.week = .init(usedPercent: week, resetsAt: t0.addingTimeInterval(resetsIn), length: 7 * 86400)
+        s.account = email.map { .init(plan: "Max", name: "", email: $0, signedIn: true) }
+        return s
+    }
+
+    @Test func anIdleMacsOldReadingNeverWins() {
+        // B's idle session sent its old 40% again a minute ago; A read 55% an hour ago.
+        #expect([plan("A", week: 55, read: -3600), plan("B", week: 40, read: -60)].planSource?.computer == "A")
+        // The week after wins, though it starts from zero.
+        #expect([plan("A", week: 90, read: -10), plan("B", week: 2, resetsIn: 8 * 86400, read: -3600)].planSource?.computer == "B")
+        #expect([plan("A", week: 40, resetsIn: 86460, read: -60), plan("B", week: 41, read: -60)].planSource?.computer == "B")
+        #expect([plan("A", week: 40, read: -600), plan("B", week: 40, read: -60)].planSource?.computer == "B")
+        let c = snap("C", at: t0.addingTimeInterval(60)), d = snap("D", at: t0, plan: t0)
+        #expect([c].planSource?.computer == "C" && [c, d].planSource?.computer == "D")
         #expect([DashboardSnapshot]().planSource == nil)
+        // The 5-hour limit on its own.
+        var a = plan("A", week: 55, read: -3600), b = plan("B", week: 40, read: -60)
+        a.session = .init(usedPercent: 10, resetsAt: t0, length: 5 * 3600)
+        b.session = .init(usedPercent: 3, resetsAt: t0.addingTimeInterval(4 * 3600), length: 5 * 3600)
+        #expect([a, b].session?.usedPercent == 3)
+    }
+
+    @Test func twoAccountsAreNotMixed() {
+        var a = plan("A", week: 90, read: -10, email: "a@example.com"), b = plan("B", week: 10, read: -60, email: "b@example.com")
+        b.generatedAt = t0.addingTimeInterval(60)       // written last: the account shown
+        #expect([a, b].account?.email == "b@example.com" && [a, b].planSource?.computer == "B")
+        b.account?.signedIn = false
+        #expect([a, b].account?.email == "a@example.com" && [a, b].planSource?.computer == "A")
+        a.account = nil
+        #expect([a, b].account?.signedIn == false)
+    }
+
+    /// 31 December stays 31 December, for a Mac in Paris, one in New York and a phone in Tokyo.
+    @Test func daysAreDatesWhateverTheTimeZone() throws {
+        func calendar(_ zone: String) throws -> Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = try #require(TimeZone(identifier: zone)); return c }
+        let paris = try calendar("Europe/Paris"), york = try calendar("America/New_York"), tokyo = try calendar("Asia/Tokyo")
+        func day(_ c: Calendar, _ d: Int, hour: Int = 0) throws -> Date { try #require(c.date(from: DateComponents(year: 2026, month: 12, day: d, hour: hour))) }
+        var a = snap("A", at: try day(paris, 31, hour: 10), today: 7), b = snap("B", at: t0)
+        a.timeZone = "Europe/Paris"; a.tokensPerDay = [.init(day: try day(paris, 31), tokens: 1)]
+        a.weekDays = [.init(day: try day(paris, 30), percent: 4, estimated: true)]
+        b.timeZone = "America/New_York"; b.tokensPerDay = [.init(day: try day(york, 31), tokens: 2)]
+        let phone = [a, b].map { $0.withDays(in: tokyo) }
+        #expect(phone.tokensPerDay == [.init(day: try day(tokyo, 31), tokens: 3)])
+        #expect(phone[0].weekDays == [.init(day: try day(tokyo, 30), percent: 4, estimated: true)])
+        // The Mac's "today" ends at its own midnight: 8:00 the next day in Tokyo.
+        #expect(a.current(at: try day(paris, 31, hour: 23), calendar: tokyo).today.tokens == 7)
+        #expect(a.current(at: try day(paris, 31, hour: 24), calendar: tokyo).today == .zero)
+        a.timeZone = nil
+        #expect(a.withDays(in: tokyo) == a)
+    }
+
+    /// In Cairo the clocks go forward at midnight: that day starts at 1:00.
+    @Test func daysWithoutAMidnight() throws {
+        var cairo = Calendar(identifier: .gregorian)
+        cairo.timeZone = try #require(TimeZone(identifier: "Africa/Cairo"))
+        let start = try #require(cairo.date(from: DateComponents(year: 2026, month: 4, day: 21, hour: 9)))
+        let days = cairo.days(from: start, through: start.addingTimeInterval(7 * 86400))
+        #expect(days.map { cairo.component(.day, from: $0) } == [21, 22, 23, 24, 25, 26, 27, 28])
+        #expect(days.allSatisfy { cairo.startOfDay(for: $0) == $0 } && cairo.component(.hour, from: days[3]) == 1)
     }
 
     @Test func sumsAddEveryComputer() {

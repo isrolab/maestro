@@ -5,6 +5,8 @@ extension DashboardSnapshot {
     /// period is over become zero; the rest stay as they were written.
     func current(at now: Date, calendar: Calendar = .current) -> DashboardSnapshot {
         var s = self
+        // The Mac's day, not the phone's.
+        let calendar = macCalendar(calendar)
         let age = now.timeIntervalSince(generatedAt)
         if !calendar.isDate(generatedAt, inSameDayAs: now) {
             s.today = .zero
@@ -27,6 +29,22 @@ extension DashboardSnapshot {
         return s
     }
 
+    private func macCalendar(_ calendar: Calendar) -> Calendar {
+        var c = calendar
+        if let zone = timeZone.flatMap(TimeZone.init(identifier:)) { c.timeZone = zone }
+        return c
+    }
+
+    /// Its days as dates of `calendar`: the phone may be in another time zone than the Mac, and the Macs than each other.
+    func withDays(in calendar: Calendar = .current) -> DashboardSnapshot {
+        guard timeZone != nil else { return self }
+        let mac = macCalendar(calendar)
+        var s = self
+        s.weekDays = weekDays.map { .init(day: calendar.sameDate(as: $0.day, in: mac), percent: $0.percent, estimated: $0.estimated) }
+        s.tokensPerDay = tokensPerDay.map { .init(day: calendar.sameDate(as: $0.day, in: mac), tokens: $0.tokens) }
+        return s
+    }
+
     /// Written within the last 3 minutes (a Mac writes every minute): the Mac is awake and Maestro runs.
     func isLive(at now: Date) -> Bool { now.timeIntervalSince(generatedAt) < 180 }
 }
@@ -40,12 +58,34 @@ extension Array where Element == DashboardSnapshot {
         return sorted { $0.generatedAt > $1.generatedAt }.filter { seen.insert($0.key).inserted }
     }
 
-    /// Plan usage comes from the account: the freshest reading of any computer (else the first file).
-    var planSource: DashboardSnapshot? {
-        compactMap { s in s.planUpdatedAt.map { (s, $0) } }.max { $0.1 < $1.1 }?.0 ?? first
+    /// The account of the file written last, one that is signed in first.
+    var account: DashboardSnapshot.Account? {
+        let known = sorted { $0.generatedAt > $1.generatedAt }.compactMap(\.account)
+        return known.first(where: \.signedIn) ?? known.first
     }
 
-    var account: DashboardSnapshot.Account? { compactMap(\.account).first }
+    /// Plan usage comes from the account, not from a Mac: the best reading of the week among the Macs signed in to it.
+    var planSource: DashboardSnapshot? { best(\.week) ?? sameAccount.filter { $0.planUpdatedAt != nil }.max { $0.planUpdatedAt! < $1.planUpdatedAt! } ?? first }
+
+    /// The plan's 5-hour limit, which another Mac may know better than `planSource`.
+    var session: DashboardSnapshot.Limit? { best(\.session)?.session }
+
+    private var sameAccount: [DashboardSnapshot] {
+        guard let email = account?.email.lowercased(), !email.isEmpty else { return self }
+        return filter { $0.account == nil || $0.account?.email.lowercased() == email }
+    }
+
+    /// The time of a reading says little: idle sessions send the figures they last got again and again. The later window
+    /// wins; within one, usage only goes up, so the higher figure is the newer (as `PlanUsage.newer` on the Mac).
+    private func best(_ limit: KeyPath<DashboardSnapshot, DashboardSnapshot.Limit?>) -> DashboardSnapshot? {
+        sameAccount.filter { $0[keyPath: limit] != nil }.reduce(nil) { best, s in
+            guard let best, let a = best[keyPath: limit], let b = s[keyPath: limit] else { return s }
+            let later = b.resetsAt.timeIntervalSince(a.resetsAt)
+            if abs(later) > 120 { return later > 0 ? s : best }
+            if a.usedPercent != b.usedPercent { return b.usedPercent > a.usedPercent ? s : best }
+            return (s.planUpdatedAt ?? .distantPast) > (best.planUpdatedAt ?? .distantPast) ? s : best
+        }
+    }
 
     func sum(_ key: KeyPath<DashboardSnapshot, DashboardSnapshot.Tokens>) -> DashboardSnapshot.Tokens {
         reduce(.zero) { .init(tokens: $0.tokens + $1[keyPath: key].tokens, calls: $0.calls + $1[keyPath: key].calls) }

@@ -71,7 +71,7 @@ final class DashboardStore {
                         ? (read.problems.first ?? "No Mac has shared its usage yet. On the Mac: Maestro › Settings › iPhone & iPad.")
                         : read.problems.isEmpty ? nil
                         : "\(read.problems.count) file\(read.problems.count == 1 ? "" : "s") couldn't be read: " + read.problems.joined(separator: "; ")
-                    self.snapshots = read.snapshots.onePerMac
+                    self.snapshots = read.snapshots.onePerMac.map { $0.withDays() }
                 case .failure(let e):
                     self.error = e.localizedDescription
                 }
@@ -139,6 +139,7 @@ final class DashboardStore {
     // MARK: Merged figures (Shared/DashboardMerge.swift)
 
     var planSource: DashboardSnapshot? { snapshots.planSource }
+    var session: DashboardSnapshot.Limit? { snapshots.session }
     var account: DashboardSnapshot.Account? { snapshots.account }
     var topPeriod: String { snapshots.topPeriod }
     var tokensPerDay: [DashboardSnapshot.DayTokens] { snapshots.tokensPerDay }

@@ -122,6 +122,9 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- iPhone and iPad: plan usage comes from the Mac that knows it best (an idle Mac could bring back an old %), and never mixes two Claude accounts; the file no
+  longer says zero for a moment after Maestro starts; days are right when the phone or a Mac is in another time zone, and on both apps when
+  the clocks change at midnight.
 - iPhone and iPad: a renamed Mac is no longer counted twice, and two Macs with the same name no longer replace each other's figures (the shared file's name ends
   with a code of its own; the earlier file is removed).
 - Turning off sharing with the iPhone always removes the file from iCloud Drive: turned off while it was being written, it stayed there with your name
