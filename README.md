@@ -46,7 +46,7 @@ open -a Maestro --args --project ~/Code/myapp --instances 1 --claude-args "--mod
 - **Session summary**: when a session ends (closed, /clear, exit) you get a notification with its duration, tokens, files, commits and lines; the Activity panel's Sessions list shows it (files, commits, lines).
 - While Claude works, a green light runs around its terminal (a plain green border with macOS's Reduce Motion).
 - Side by side, the terminal you type in stays bright and the others are dimmed (never one that needs you).
-- When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there). ⌘J goes to the next instance waiting for you, opening its window again if you closed it. ⌘1…⌘9 focus panes.
+- When an instance finishes or asks for permission, its pane turns orange, the Dock shows a badge, and you get a macOS notification (click it to jump there; none for an answer that took 5 seconds or less). ⌘J goes to the next instance waiting for you, opening its window again if you closed it. ⌘1…⌘9 focus panes.
 - **✕** in a pane's title bar closes that instance. It asks first when there is something to lose (a conversation, work
   under way, a shell in use). **Close All**, next to the + in the toolbar (or Instances › Close All Instances…), closes every
   terminal in the window after asking, and leaves the project open. Conversations stay saved (Activity › Sessions).
@@ -77,12 +77,13 @@ is repeated in the main window: the window is for the work, the bar for the figu
   git icon and the instance that edited it; a green check means already committed. Folders show how many changes they hold.
   Maestro never changes files from here; double-click opens one in its usual app. Click "Files" to fold it.
 - Header: branch (switch to another local branch from the menu), ahead/behind, fetch (all remotes, prune) / pull
-  (ff-only) / push (the first push sets the upstream on `origin`); changed files, +/−, branches, files.
+  (ff-only) / push (a branch's first push sets its upstream: the remote set in git's configuration, else `origin`, else the first one); changed files, +/−, branches, files.
 - **Changes** with +/− per file, which instance edited each file (from the transcripts), a fading dot on files
   changed in the last 10 minutes, ⚠ on files two instances changed; stage/unstage (one file or all), commit (the
   message is kept if the commit fails); click a file for its diff (new untracked files show their content);
   right-click: open, reveal, copy path.
-- **Changing now**: every change in the folder in the last 10 minutes (FSEvents), including files git ignores.
+- **Changing now**: the files changed in the last 10 minutes (FSEvents), also those git ignores, but not what is in build or
+  dependency folders (`build`, `node_modules`, `.venv`…).
 - **Commits**: the last 150; click one to see its files with +/−, then a file for its diff.
 - Sections fold and unfold from their header. The project can be a subfolder of a repository: the panel then lists
   only that folder's changes. Refreshes when files change and every 15 s.
@@ -205,6 +206,7 @@ Maestro/Account    Claude account (auth status, profile, sign in/out)
 Maestro/Sync       export of the usage figures to iCloud Drive for the iOS app
 Maestro/Views      SwiftUI views
 Shared             used by both apps: DashboardSnapshot (the exported file's format), Fmt, UsageLevel, JSON helpers
+docs               notes for working on the code, by area
 MaestroTests       unit tests (Swift Testing), run with scripts/test.sh
 MaestroMobile      iPhone/iPad app
 ```
@@ -213,7 +215,8 @@ Project: XcodeGen spec `project.yml` → `Maestro.xcodeproj` (generated, not in 
 app identifier `com.isrolab.maestro`. Release builds are universal (`arm64 x86_64`), ad-hoc signed with the hardened
 runtime, not sandboxed, and carry no entitlements (no `get-task-allow`).
 
-Icon: `scripts/make-icon.sh` redraws it (`scripts/make-icon.swift`: a prompt chevron with an AI sparkle as its cursor) at every size.
+Icon: `scripts/make-icon.sh` redraws the Mac app's (`scripts/make-icon.swift`: a prompt chevron with an AI sparkle as its cursor) at every size;
+the iPhone app has its own picture, in `MaestroMobile/Assets.xcassets`.
 The other candidates are in `docs/design/icon-options.png` (`scripts/icon-variants.swift`).
 
 Debugging: `MAESTRO_SNAPSHOT_DIR=/some/dir` makes the app write a PNG of each window every 3 s.
