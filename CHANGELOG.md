@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- The tests no longer leave settings files and folders behind.
+
 ## 0.2.0 — 2026-12-31
 
 ### Added

@@ -5,10 +5,11 @@ import Testing
 /// The transcript scanner on a temporary folder, read in small chunks.
 struct TranscriptScannerTests {
     let now = Date(timeIntervalSince1970: 2_000_000_000)
-    let dir: URL
+    let temp: TempFolder
+    var dir: URL { temp.url }
 
     init() throws {
-        dir = FileManager.default.temporaryDirectory.appendingPathComponent("maestro-transcripts-\(UUID().uuidString)")
+        temp = try TempFolder("transcripts")
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("p"), withIntermediateDirectories: true)
     }
 

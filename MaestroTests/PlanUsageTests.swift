@@ -2,14 +2,13 @@ import Foundation
 import Testing
 @testable import Maestro
 
-/// Plan usage and weekly history, on a throwaway UserDefaults suite and an in-memory history.
+/// Plan usage and weekly history, on settings and a history kept in memory.
 @MainActor
 struct PlanUsageTests {
     let now = Date(timeIntervalSince1970: 2_000_000_000)
-    let suite = "maestro-tests-\(UUID().uuidString)"
 
     private func makePlan() -> (PlanUsage, UserDefaults) {
-        let d = UserDefaults(suiteName: suite)!
+        let d = MemoryDefaults()
         return (PlanUsage(defaults: d, history: PlanHistory(url: nil)), d)
     }
 
@@ -52,7 +51,6 @@ struct PlanUsageTests {
 
     @Test func ingestReadsRateLimitsAndSaves() {
         let (plan, d) = makePlan()
-        defer { d.removePersistentDomain(forName: suite) }
         let reset = now.addingTimeInterval(3 * 86400)
         let t = now
         #expect(plan.ingest(statusJSON: payload(week: 40, resets: reset, session: 12), at: t))
@@ -66,8 +64,7 @@ struct PlanUsageTests {
     }
 
     @Test func ingestIgnoresStaleAndOlderPayloads() {
-        let (plan, d) = makePlan()
-        defer { d.removePersistentDomain(forName: suite) }
+        let (plan, _) = makePlan()
         let reset = now.addingTimeInterval(3 * 86400)
         let t = now
         plan.ingest(statusJSON: payload(week: 40, resets: reset), at: t)
@@ -84,7 +81,6 @@ struct PlanUsageTests {
     /// Account A: 90%, resets in 5 days. Account B: 3%, resets in 2 days, which looks like an older window.
     @Test func switchingAccountDropsTheOldFigures() {
         let (plan, d) = makePlan()
-        defer { d.removePersistentDomain(forName: suite) }
         let a = now.addingTimeInterval(5 * 86400), b = now.addingTimeInterval(2 * 86400)
         plan.signedIn(as: "a")
         plan.ingest(statusJSON: payload(week: 88, resets: a, session: 50), at: now)
@@ -112,8 +108,7 @@ struct PlanUsageTests {
 
     /// The account is checked every 10 minutes: the new one's figures may come first.
     @Test func newAccountsFiguresReadBeforeTheCheckAreNotRefused() {
-        let (plan, d) = makePlan()
-        defer { d.removePersistentDomain(forName: suite) }
+        let (plan, _) = makePlan()
         let a = now.addingTimeInterval(2 * 86400), b = now.addingTimeInterval(5 * 86400)
         plan.signedIn(as: "a")
         plan.ingest(statusJSON: payload(week: 90, resets: a), at: now)
@@ -128,8 +123,7 @@ struct PlanUsageTests {
 
     /// Figures saved before the account was kept with them belong to the account found first.
     @Test func theFirstAccountKeepsTheSavedFigures() {
-        let (plan, d) = makePlan()
-        defer { d.removePersistentDomain(forName: suite) }
+        let (plan, _) = makePlan()
         plan.ingest(statusJSON: payload(week: 40, resets: now.addingTimeInterval(86400)), at: now)
         plan.signedIn(as: "a")
         #expect(plan.week?.usedPercent == 40)

@@ -32,7 +32,7 @@ An iPhone / iPad app shows the figures. User-facing docs: `README.md`; history: 
 - Never run a Debug copy while the installed app runs: they share settings and `~/Library/Application Support/Maestro/`, and break
   each other's instance status. Quit the user's app only after asking.
 - Tests never use `AppModel.shared`, real files, the real iCloud folder or `ClaudeInstance`: parsers and rules are pure or
-  `nonisolated static`, stores take a throwaway folder or `UserDefaults(suiteName:)`.
+  `nonisolated static`, stores take a `TempFolder` or `MemoryDefaults` (`MaestroTests/Throwaway.swift`), which leave nothing behind.
 - Never touch Claude Code's credentials: sign in and out only through `claude auth login|logout`.
 - Never overwrite a file that can't be read: `StoredFile` renames it `.bad`; Claude Code's settings get a backup first.
 - Don't mention earlier names of the app anywhere (code, docs, commits). "Conductor" was rejected: another Mac app has it.

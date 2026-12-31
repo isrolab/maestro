@@ -4,17 +4,17 @@ import Testing
 
 @MainActor
 struct ClosedProjectsTests {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("closed-\(UUID().uuidString)")
+    let temp: TempFolder
+    var dir: URL { temp.url }
     var url: URL { dir.appendingPathComponent("closed-projects.json") }
 
-    init() throws { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+    init() throws { temp = try TempFolder("closed") }
 
     private func terminal(_ n: Int, cwd: String? = nil) -> SavedInstance {
         SavedInstance(id: UUID(), name: "shop #\(n)", cwd: cwd ?? dir.path, windowID: nil, sessionID: "session-\(n)")
     }
 
     @Test func comesBackOnceWithItsLayoutAfterARelaunch() throws {
-        defer { try? FileManager.default.removeItem(at: dir) }
         ClosedProjects(url: url).remember(ClosedProject(instances: [terminal(1), terminal(2)], layout: .tabs, columns: 3, selected: 1), for: "/shop")
         let next = ClosedProjects(url: url)
         #expect(next.take("/other", running: []) == nil)
@@ -26,7 +26,6 @@ struct ClosedProjectsTests {
     }
 
     @Test func leavesOutWhatCannotOrMustNotComeBack() throws {
-        defer { try? FileManager.default.removeItem(at: dir) }
         let store = ClosedProjects(url: url)
         var unsafe = terminal(3); unsafe.sessionID = "x; rm -rf ~"
         let all = [terminal(1), terminal(2, cwd: "/no/such/folder"), unsafe, terminal(4)]
@@ -38,7 +37,6 @@ struct ClosedProjectsTests {
 
     /// A project on a disk that isn't connected: opening it must not forget its terminals.
     @Test func terminalsOfAMissingFolderAreKeptUntilItIsBack() throws {
-        defer { try? FileManager.default.removeItem(at: dir) }
         let drive = dir.appendingPathComponent("drive")
         let store = ClosedProjects(url: url)
         store.remember(ClosedProject(instances: [terminal(1, cwd: drive.path), terminal(2), terminal(3, cwd: drive.path)],
@@ -58,14 +56,12 @@ struct ClosedProjectsTests {
     }
 
     @Test func aFileOrNothingIsNotAFolder() throws {
-        defer { try? FileManager.default.removeItem(at: dir) }
         let file = dir.appendingPathComponent("file")
         try Data().write(to: file)
         #expect(ProjectPath.isFolder(dir.path) && !ProjectPath.isFolder(file.path) && !ProjectPath.isFolder("/no/such/folder"))
     }
 
     @Test func closingAnEmptyWindowKeepsWhatWasRemembered() throws {
-        defer { try? FileManager.default.removeItem(at: dir) }
         let store = ClosedProjects(url: url)
         store.remember(ClosedProject(instances: [terminal(1)], layout: .grid, columns: 0), for: "/shop")
         store.remember(ClosedProject(instances: [], layout: .grid, columns: 0), for: "/shop")
