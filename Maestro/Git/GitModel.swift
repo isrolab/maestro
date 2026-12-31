@@ -135,6 +135,9 @@ final class GitModel {
     /// shows it, at most every 15 s.
     private(set) var work = WorkToday()
     var actionOutput: String?
+    /// The commit message being written: kept while the panel is closed or shows another project.
+    var draft = "" { didSet { Self.drafts[root] = draft.isEmpty ? nil : draft } }
+    private static var drafts: [String: String] = [:]
     /// An action has been running for a moment (`busyAfter`): the panel's buttons wait for it.
     private(set) var isBusy = false
     /// Staging a file takes a few hundredths of a second: greying the buttons out each time would only flicker.
@@ -150,7 +153,10 @@ final class GitModel {
     @ObservationIgnored private var workViewers = 0
     @ObservationIgnored private var workLoadedAt: Date?
 
-    init(root: String) { self.root = root }
+    init(root: String) {
+        self.root = root
+        draft = Self.drafts[root] ?? ""
+    }
 
     var totalAdded: Int { changes.compactMap(\.added).reduce(0, +) }
     var totalRemoved: Int { changes.compactMap(\.removed).reduce(0, +) }
@@ -338,16 +344,17 @@ final class GitModel {
         return "New file (untracked)\n" + lines.joined(separator: "\n")
     }
 
-    func files(of commit: GitCommit) async -> [GitCommitFile] {
-        let r = await Git.run(["show", "--numstat", "-z", "--format=", commit.hash], in: root)
+    /// `commit`: its hash.
+    func files(of commit: String) async -> [GitCommitFile] {
+        let r = await Git.run(["show", "--numstat", "-z", "--format=", commit], in: root)
         return Self.parseNumstat(r.out).map { GitCommitFile(path: $0.key, added: $0.value.0, removed: $0.value.1) }
             .sorted { $0.path < $1.path }
     }
 
-    func diff(of commit: GitCommit, path: String) async -> String {
+    func diff(of commit: String, path: String) async -> String {
         // Commit file paths are relative to the repository's top, not to the project folder; `literal`: `*`, `?`
         // and `[` in the name are not patterns (the global --literal-pathspecs would turn the magic off too).
-        await Git.run(["show", "--format=", commit.hash, "--", ":(top,literal)" + path], in: root, literal: false).out
+        await Git.run(["show", "--format=", commit, "--", ":(top,literal)" + path], in: root, literal: false).out
     }
 
     // MARK: Actions

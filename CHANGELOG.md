@@ -122,6 +122,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- The commit message you are writing stays when the Code panel closes or the window shows another project (until you quit). An unfolded commit no longer
+  folds by itself, and always shows its own files.
 - Git actions from the Code panel aren't cut off any more: they had 30 s (switch, stage) or 2 minutes (commit, push), now 10. They run one at a time, a double
   click counts once, and the buttons are greyed out while a long one runs.
 - A commit hook that leaves a program running in the background no longer makes git's message disappear.

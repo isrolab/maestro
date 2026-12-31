@@ -178,6 +178,16 @@ struct GitTests {
     }
 }
 
+@MainActor struct CommitDraftTests {
+    @Test func keptWhenThePanelOrTheProjectCloses() {
+        let root = "/maestro-tests-\(UUID().uuidString)"
+        GitModel(root: root).draft = "Fix the"
+        #expect(GitModel(root: root).draft == "Fix the" && GitModel(root: root + "/other").draft == "")
+        GitModel(root: root).draft = ""
+        #expect(GitModel(root: root).draft == "")
+    }
+}
+
 /// A throwaway repository with one identity and no hooks.
 struct TestRepo {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("maestro-tests-\(UUID().uuidString)")

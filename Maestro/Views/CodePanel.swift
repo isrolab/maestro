@@ -8,8 +8,8 @@ struct CodePanel: View {
     @Environment(AppModel.self) private var model
     @State private var selection: DiffSource?
     @State private var diffText = ""
-    @State private var commitMessage = ""
-    @State private var expandedCommit: GitCommit?
+    /// The hash of the unfolded one: its other figures ("5 minutes ago") change.
+    @State private var expandedCommit: String?
     @State private var commitFiles: [GitCommitFile] = []
     @State private var filter = ""
     @AppStorage("codeShowLive") private var showLive = true
@@ -18,7 +18,7 @@ struct CodePanel: View {
 
     enum DiffSource: Hashable {
         case change(GitFileChange)
-        case commitFile(GitCommit, String)
+        case commitFile(String, String)      // the commit's hash, the file
     }
 
     /// The files' part of the width, beside git.
@@ -80,7 +80,9 @@ struct CodePanel: View {
         .onChange(of: git.lastRefresh) { if case .change = selection { Task { await loadDiff() } } }
         .task(id: expandedCommit) {
             commitFiles = []
-            if let c = expandedCommit { commitFiles = await git.files(of: c) }
+            guard let c = expandedCommit else { return }
+            let files = await git.files(of: c)
+            if !Task.isCancelled, c == expandedCommit { commitFiles = files }      // not a slow, older list
         }
         .sheet(item: Binding(get: { git.actionOutput.map { OutputText(text: $0) } }, set: { _ in git.actionOutput = nil })) { o in
             VStack(alignment: .leading) {
@@ -183,15 +185,15 @@ struct CodePanel: View {
             }
             if !git.changes.isEmpty {
                 HStack {
-                    TextField("Commit message", text: $commitMessage, axis: .vertical)
+                    TextField("Commit message", text: Binding(get: { git.draft }, set: { git.draft = $0 }), axis: .vertical)
                         .lineLimit(1...4)
                         .textFieldStyle(.roundedBorder)
                         .help("Describe the change; the message is kept if the commit fails")
                     Button("Commit \(staged.count)") {
-                        let message = commitMessage
-                        Task { if await git.commit(message: message) { commitMessage = "" } }
+                        let message = git.draft
+                        Task { if await git.commit(message: message), git.draft == message { git.draft = "" } }
                     }
-                    .disabled(git.isBusy || staged.isEmpty || commitMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(git.isBusy || staged.isEmpty || git.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .help("Commit the \(staged.count) staged file\(staged.count == 1 ? "" : "s") (stage files with ⊕ first)")
                 }
                 .padding(.vertical, 4)
@@ -302,7 +304,7 @@ struct CodePanel: View {
             ForEach(git.commits) { c in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Image(systemName: expandedCommit == c ? "chevron.down" : "chevron.right")
+                        Image(systemName: expandedCommit == c.hash ? "chevron.down" : "chevron.right")
                             .font(.panelDetail).foregroundStyle(.secondary).frame(width: 10)
                         Text(c.subject).lineLimit(1)
                         Spacer(minLength: 4)
@@ -316,7 +318,7 @@ struct CodePanel: View {
                         }
                     }
                     .font(.panelDetail).foregroundStyle(.secondary).padding(.leading, 16)
-                    if expandedCommit == c {
+                    if expandedCommit == c.hash {
                         ForEach(commitFiles) { f in
                             HStack(spacing: 6) {
                                 Text(f.path).font(.panelDetail).lineLimit(1).truncationMode(.middle)
@@ -327,7 +329,7 @@ struct CodePanel: View {
                             .font(.panelDetail.monospacedDigit())
                             .padding(.leading, 16)
                             .contentShape(Rectangle())
-                            .onTapGesture { selection = .commitFile(c, f.path) }
+                            .onTapGesture { selection = .commitFile(c.hash, f.path) }
                         }
                         let added = commitFiles.compactMap(\.added).reduce(0, +)
                         let removed = commitFiles.compactMap(\.removed).reduce(0, +)
@@ -336,7 +338,7 @@ struct CodePanel: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { expandedCommit = expandedCommit == c ? nil : c }
+                .onTapGesture { expandedCommit = expandedCommit == c.hash ? nil : c.hash }
                 .help("Click to see the files of this commit; click a file to see its diff")
             }
         } header: {
