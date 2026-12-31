@@ -200,7 +200,7 @@ struct DashboardView: View {
     let project: ProjectContext
     var body: some View {
         HSplitView {
-            ActivityPanel(project: project, opensOnAllProjects: false).frame(minWidth: 420)
+            ActivityPanel(project: project).frame(minWidth: 420)
             CodePanel(project: project).frame(minWidth: 360)
         }
     }

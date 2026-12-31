@@ -1,6 +1,11 @@
 # What was checked in real use
 
 ## Not yet
+**To try with the user when there is an occasion** (they asked to keep these for later, 2026-12-31):
+- Code panel: click a folder, a commit, and a file inside a commit.
+- Tabs layout with two terminals or more: select the first, quit, open again: the first is still selected.
+- The iPhone app on a real iPhone (connect it to the Mac; ask which Apple developer team signs it).
+
 Keyboard and VoiceOver, 2026-12-31: arrows, Return and double-click in the files list were tried with real key events in a hidden window; a single
 click on a folder, Tab to commits and running instances, and VoiceOver were not (simulated single clicks do nothing there, before this change either).
 iPhone app (2026-12-31, simulator with made-up files; reading, changing and forgetting the folder are unit-tested on the Mac): a real iPhone, its

@@ -9,16 +9,9 @@ import SwiftUI
 struct ActivityPanel: View {
     let project: ProjectContext
     @Environment(AppModel.self) private var model
-    /// The panel beside the terminals opens on all projects, the dashboard on its own (the user's choice).
-    private let opensOnAllProjects: Bool
-    /// Not remembered: back to the default each time the panel opens or its project changes.
-    @State private var allProjects: Bool
-
-    init(project: ProjectContext, opensOnAllProjects: Bool = true) {
-        self.project = project
-        self.opensOnAllProjects = opensOnAllProjects
-        _allProjects = State(initialValue: opensOnAllProjects)
-    }
+    /// Not remembered: back to all projects each time the panel opens or its project changes, in the dashboard too (the
+    /// user's choice).
+    @State private var allProjects = true
 
     private var projectPath: String { project.root }
     private var work: WorkToday { project.git.work }
@@ -60,7 +53,7 @@ struct ActivityPanel: View {
         // The git numbers of "Lines changed today" are loaded by the project's git refresh while a panel shows them.
         .onAppear { project.git.showsWork(true) }
         .onDisappear { project.git.showsWork(false) }
-        .onChange(of: projectPath) { allProjects = opensOnAllProjects }
+        .onChange(of: projectPath) { allProjects = true }
     }
 
     private var scopeBar: some View {

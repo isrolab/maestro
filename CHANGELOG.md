@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+- Dashboard: Activity opens on "All projects", as beside the terminals.
+- "When you work" shows the last 7 days instead of 4 weeks: each row is one day.
+
 ### Fixed
 - After a relaunch, the terminal that was selected is selected again (the tab you were on, the zoomed one), not the last of the window.
 - Keyboard and VoiceOver: in the files list, ↑ ↓ choose, → and ← open and close folders, Return opens a file; commits, their files, "Changing now" and

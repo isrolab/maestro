@@ -24,7 +24,7 @@ struct DayTooltip: View {
     }
 }
 
-/// Tokens by weekday and hour over the last 4 weeks; red marks where a plan limit was hit.
+/// Tokens by weekday and hour over the last 7 days, today included; red marks where a plan limit was hit.
 struct HeatmapView: View {
     let cells: [HeatCell]
     @State private var hover: HeatCell?
@@ -33,7 +33,7 @@ struct HeatmapView: View {
         let maxT = Double(cells.map(\.tokens).max() ?? 0)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("When you work, last 4 weeks").font(.panelHeading)
+                Text("When you work, last 7 days").font(.panelHeading)
                 Spacer()
                 if let h = hover {
                     Text("\(HeatCell.weekdayNames[h.weekday]) \(h.hour):00 · \(Fmt.tokens(h.tokens))"

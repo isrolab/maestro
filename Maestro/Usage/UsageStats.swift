@@ -63,7 +63,7 @@ struct UsageStats {
     var editedFiles7d = 0
     var sessions: [SessionInfo] = []
     var familiesPresent: [ModelFamily] = []
-    /// Tokens by weekday and hour, last 4 weeks, plus plan-limit errors in each slot.
+    /// Tokens by weekday and hour, last 7 days, plus plan-limit errors in each slot.
     var heat: [HeatCell] = []
     var turnsToday = TurnStats(project: "", count: 0, average: 0, median: 0, longest: 0)
     var turns7d = TurnStats(project: "", count: 0, average: 0, median: 0, longest: 0)
@@ -249,19 +249,19 @@ extension UsageStore {
         }
         st.tools7d = tools.map { NamedValue(name: $0.key, value: Double($0.value), count: $0.value) }.sorted { $0.value > $1.value }
         st.editedFiles7d = edited.count
-        // Heatmap: last 28 days so every weekday counts four times.
-        let start28 = cal.date(byAdding: .day, value: -27, to: startToday)!
+        // Heatmap: today and the 6 days before, so each row is one day (whole days: 7 × 24 h would mix two of them in today's row).
+        let start7 = cal.date(byAdding: .day, value: -6, to: startToday)!
         var heat = [[Int]](repeating: [Int](repeating: 0, count: 24), count: 7)
         var hits = [[Int]](repeating: [Int](repeating: 0, count: 24), count: 7)
         func slot(_ d: Date) -> (Int, Int) {
             ((cal.component(.weekday, from: d) + 5) % 7, cal.component(.hour, from: d))
         }
-        for r in snap.records[lo...] where r.time >= start28 {
+        for r in snap.records[lo...] where r.time >= start7 {
             if !inProject(r.project, project) { continue }
             let (w, h) = slot(r.time)
             heat[w][h] += r.tokens
         }
-        for e in snap.errors where e.time >= start28 && e.isLimit {
+        for e in snap.errors where e.time >= start7 && e.isLimit {
             if !inProject(e.project, project) { continue }
             let (w, h) = slot(e.time)
             hits[w][h] += 1

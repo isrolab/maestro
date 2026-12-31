@@ -43,7 +43,7 @@ An iPhone / iPad app shows the figures. User-facing docs: `README.md`; history: 
 - The main window, outside its usage bar row, never repeats what the bar shows (account, plan, token totals, top models and
   projects, the Mac's CPU / RAM / disk): the window is for the work, the bar for the figures. No forecast in the bar.
 - The bar is a row in every Maestro window; the floating bar shows only when no Maestro window is visible on any screen.
-- Activity on the left, closed at every launch, on All projects; Code on the right. In the Dashboard: This project.
+- Activity on the left, closed at every launch; Code on the right. Activity opens on All projects, in the Dashboard too.
 - Never load a project nobody chose. Closing a project remembers its terminals; closing terminals one by one doesn't.
 - Adding, closing or moving a terminal evens out the sizes. No blue border for the focus: the other terminals are dimmed.
 - A toolbar button with no use in a view is disabled, never removed, and doesn't change place.

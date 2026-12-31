@@ -57,6 +57,23 @@ struct UsageStatsTests {
         for (a, b) in zip(st.hourly, st.hourly.dropFirst()) { #expect(b.hour.timeIntervalSince(a.hour) == 3600) }
     }
 
+    /// "When you work": today and the 6 days before, so today's row never holds last week's same day.
+    @Test func whenYouWorkCoversSevenDays() {
+        let cal = Calendar.current, today = cal.startOfDay(for: now)
+        func noon(_ daysAgo: Int) -> Date { cal.date(bySettingHour: 12, minute: 0, second: 0, of: cal.date(byAdding: .day, value: -daysAgo, to: today)!)! }
+        var snap = UsageSnapshot()
+        for d in (1...8).reversed() {
+            snap.records.append(UsageRecord(time: noon(d), session: "s", project: "/p", model: "claude-opus-4-1", input: d, output: 0, cacheRead: 0, cacheWrite: 0))
+            snap.errors.append(APIErrorRecord(id: "\(d)", time: noon(d), session: "s", project: "/p", kind: "rate_limit", text: ""))
+        }
+        let heat = UsageStore.compute(snap, project: nil, now: now).heat
+        #expect(heat.count == 7 * 24)
+        #expect(heat.filter { $0.tokens > 0 }.map(\.tokens).sorted() == [1, 2, 3, 4, 5, 6])
+        #expect(heat.map(\.limitHits).reduce(0, +) == 6)
+        let row = (cal.component(.weekday, from: now) + 5) % 7
+        #expect(heat.filter { $0.weekday == row }.allSatisfy { $0.tokens == 0 })
+    }
+
     @Test func computeTotalsAndShares() {
         var snap = UsageSnapshot()
         func rec(_ hoursAgo: Double, _ project: String, _ model: String, _ out: Int) -> UsageRecord {
