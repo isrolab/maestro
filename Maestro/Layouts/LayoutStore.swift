@@ -21,12 +21,15 @@ final class LayoutStore {
     /// Windows that should take a frame from a preset once they appear.
     @ObservationIgnored var pendingFrames: [UUID: CGRect] = [:]
 
-    init() {
-        if let p = StoredFile.load([LayoutPreset].self, from: AppPaths.layouts) { presets = p }
+    @ObservationIgnored private let url: URL
+
+    init(url: URL = AppPaths.layouts) {
+        self.url = url
+        if let p = StoredFile.load([LayoutPreset].self, from: url) { presets = p }
     }
 
     private func persist() {
-        StoredFile.save(presets, to: AppPaths.layouts)
+        StoredFile.save(presets, to: url)
     }
 
     /// Captures every open Maestro window: its screen, frame, settings and number of instances.

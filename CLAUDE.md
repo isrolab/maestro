@@ -31,7 +31,8 @@ An iPhone / iPad app shows the figures. User-facing docs: `README.md`; history: 
   is public. Check the diff before each commit.
 - Never run a Debug copy while the installed app runs: they share settings and `~/Library/Application Support/Maestro/`, and break
   each other's instance status. Quit the user's app only after asking.
-- Tests never use `AppModel.shared`, real files, the real iCloud folder or `ClaudeInstance`: parsers and rules are pure or
+- Tests never use `AppModel.shared`, real files or the real iCloud folder, and never start `claude`: a test's own `AppModel` gets an
+  `AppWorld` (folder, settings, `startsClaude: false`; see `TerminalsBackTests`), without `start()` or `focus` (it takes the screen); rules are pure or
   `nonisolated static`, stores take a `TempFolder` or `MemoryDefaults` (`MaestroTests/Throwaway.swift`), which leave nothing behind.
 - Never touch Claude Code's credentials: sign in and out only through `claude auth login|logout`.
 - Never overwrite a file that can't be read: `StoredFile` renames it `.bad`; Claude Code's settings get a backup first.

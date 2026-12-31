@@ -42,7 +42,7 @@ For working on Maestro; the rules to know first are in [CLAUDE.md](../CLAUDE.md)
   share the real app's settings and support folder: `MaestroMain` (MaestroApp.swift) checks
   `LaunchOptions.isRunningTests` (XCTest env vars) and then runs a bare `NSApplication` (accessory policy; with
   `.prohibited` xcodebuild waited 4 minutes for it to quit): no SwiftUI scenes, no `AppModel.start()`, no hooks,
-  no instances. Tests never use `AppModel.shared` or real files: `PlanUsage(defaults:history:)` takes
+  no instances. Tests never use `AppModel.shared` or real files (`AppWorld` is all that `AppModel` touches outside itself: tests replace it): `PlanUsage(defaults:history:)` takes
   `MemoryDefaults` (a real suite leaves an empty file in ~/Library/Preferences at every run) and `PlanHistory(url: nil)`; parsers are `nonisolated static` (Git status/numstat,
   account status, `UsageStore.windowStart`/`compute`, `PermissionRules.describe`, `LaunchOptions.value(_:in:)`).
 - **Never run a Debug copy while the installed app runs.** Both share the same UserDefaults domain and

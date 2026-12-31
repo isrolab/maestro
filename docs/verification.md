@@ -15,7 +15,7 @@ The Terminals | Dashboard switch and the dashboard's new sides, default scope an
 Sizes evened out when a terminal is closed or moved, kept by a restart or a saved layout.
 Dragging the window by the usage bar's row, its "+N", and the row in narrower windows (only rendered hidden, with a replica of the buttons, macOS 27).
 "N hidden" (its menu, bringing a terminal back) and "Mac busy" (rendered in a replica).
-Terminals coming back when a closed project is reopened (store and layout rule are unit-tested, the `AppModel` part isn't).
+Terminals coming back after a relaunch or when a closed project is reopened (the rules, `AppModel` included, are tested without `claude`).
 The horizontal ⇄ vertical round trip keeping both places, the slim bar's tooltips, the floating bar after minimising or
 ⌘H, Close Project's dialog and relaunch, instances resumed into the launch window.
 Permission prompts answered from Maestro ("Always allow…"), the Activity timeline with real instances,

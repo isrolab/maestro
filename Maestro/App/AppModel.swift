@@ -84,12 +84,13 @@ final class AppModel {
     var focusedInstanceID: UUID?
     var recentProjects: [String] = []
 
+    @ObservationIgnored private let world: AppWorld
     let usage = UsageStore()
-    let plan = PlanUsage()
-    let activity = ActivityLog()
-    let live = LiveSessions()
+    let plan: PlanUsage
+    let activity: ActivityLog
+    let live: LiveSessions
     let system = SystemMonitor()
-    let layouts = LayoutStore()
+    let layouts: LayoutStore
     let account = ClaudeAccount()
     let notifier: Notifier
     /// Claude stopped / works again (`outage`, `outageRecovered` forward to it).
@@ -102,26 +103,32 @@ final class AppModel {
     @ObservationIgnored var openSettings: (() -> Void)?
     @ObservationIgnored private var projects: [String: ProjectContext] = [:]
     @ObservationIgnored private var timer: Timer?
-    /// Not created in tests (real file).
-    @ObservationIgnored private lazy var closedProjects = ClosedProjects()
+    @ObservationIgnored private let closedProjects: ClosedProjects
 
     // Settings (also editable in Settings…)
     /// The terminals' text size until the user picks one: the panels' (`Font.panelText`).
     nonisolated static let defaultFontSize = 10.0
     var fontSize: Double {
-        get { UserDefaults.standard.object(forKey: "fontSize") as? Double ?? Self.defaultFontSize }
-        set { UserDefaults.standard.set(newValue, forKey: "fontSize") }
+        get { world.defaults.object(forKey: "fontSize") as? Double ?? Self.defaultFontSize }
+        set { world.defaults.set(newValue, forKey: "fontSize") }
     }
-    var restoreInstances: Bool { UserDefaults.standard.object(forKey: "restoreInstances") as? Bool ?? true }
-    var claudeExtraArgs: String { UserDefaults.standard.string(forKey: "claudeExtraArgs") ?? "" }
+    var restoreInstances: Bool { world.defaults.object(forKey: "restoreInstances") as? Bool ?? true }
+    var claudeExtraArgs: String { world.defaults.string(forKey: "claudeExtraArgs") ?? "" }
 
-    private init() {
-        let notifier = Notifier()
+    /// `AppModel.shared` in the app; tests make their own, with another `world`.
+    init(world: AppWorld = AppWorld()) {
+        self.world = world
+        plan = PlanUsage(defaults: world.defaults, history: PlanHistory(url: world.paths.planHistory))
+        activity = ActivityLog(url: world.paths.activity)
+        live = LiveSessions(folder: world.paths.sessionStatus)
+        layouts = LayoutStore(url: world.paths.layouts)
+        closedProjects = ClosedProjects(url: world.paths.closedProjects)
+        let notifier = world.notifier
         self.notifier = notifier
         outageMonitor = OutageMonitor(notify: { notifier.notify(title: $0, body: $1, instance: $2) })
         conflictDetector = ConflictDetector(notify: { notifier.notify(title: $0, body: $1, instance: $2) })
-        recentProjects = UserDefaults.standard.stringArray(forKey: "recentProjects") ?? []
-        if let data = UserDefaults.standard.data(forKey: "windowConfigs"),
+        recentProjects = world.defaults.stringArray(forKey: "recentProjects") ?? []
+        if let data = world.defaults.data(forKey: "windowConfigs"),
            let configs = try? JSONDecoder().decode([UUID: WindowConfig].self, from: data) {
             // Maestro opens on the project list; only windows whose terminals are about to resume keep their project.
             let resuming = restoreInstances
@@ -155,11 +162,7 @@ final class AppModel {
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        if restoreInstances {
-            // Read now, resumed once the Claude folder is known; saved with the others meanwhile.
-            if LaunchOptions.value("--project") == nil { toRestore = loadSavedInstances() }
-            else { keptForNextLaunch = loadSavedInstances() }   // not resumed now, but not lost either
-        }
+        readSavedInstances(resuming: LaunchOptions.value("--project") == nil)
         LaunchOptions.startSnapshots(model: self)
         UsageBarController.shared.restore()
         account.onInfo = { [weak self] in self?.plan.signedIn(as: $0.identity) }
@@ -172,11 +175,21 @@ final class AppModel {
             trackingAllSessions = GlobalTracking.isEnabled
             usage.start()
             account.start()
-            restoreSavedInstances()
-            canResume = true
-            for w in reopenWhenReady { reopenTerminals(in: w) }
-            reopenWhenReady = []
+            bringTerminalsBack()
         }
+    }
+
+    /// At launch: read now, resumed once the Claude folder is known (`bringTerminalsBack`); saved with the others meanwhile.
+    func readSavedInstances(resuming: Bool) {
+        guard restoreInstances else { return }
+        if resuming { toRestore = loadSavedInstances() } else { keptForNextLaunch = loadSavedInstances() }   // not lost either
+    }
+
+    func bringTerminalsBack() {
+        restoreSavedInstances()
+        canResume = true
+        for w in reopenWhenReady { reopenTerminals(in: w) }
+        reopenWhenReady = []
     }
 
     private var tickCount = 0
@@ -215,7 +228,7 @@ final class AppModel {
 
     /// Status line input from Claude Code sessions outside Maestro (when tracking all sessions).
     private func pollGlobalStatus() {
-        let path = AppPaths.globalStatus.path
+        let path = world.paths.globalStatus.path
         guard let mtime = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
               mtime != globalStatusDate,
               let data = FileManager.default.contents(atPath: path),
@@ -241,7 +254,7 @@ final class AppModel {
 
     private func persistWindowConfigs() {
         if let data = try? JSONEncoder().encode(windowConfigs) {
-            UserDefaults.standard.set(data, forKey: "windowConfigs")
+            world.defaults.set(data, forKey: "windowConfigs")
         }
     }
 
@@ -309,7 +322,7 @@ final class AppModel {
         recentProjects.removeAll { $0 == path }
         recentProjects.insert(path, at: 0)
         recentProjects = Array(recentProjects.prefix(12))
-        UserDefaults.standard.set(recentProjects, forKey: "recentProjects")
+        world.defaults.set(recentProjects, forKey: "recentProjects")
     }
 
     func chooseProject(for window: UUID) {
@@ -336,7 +349,7 @@ final class AppModel {
         alert.messageText = "The folder \((path as NSString).lastPathComponent) isn't there"
         alert.informativeText = "\((path as NSString).abbreviatingWithTildeInPath)\n\nIt was moved or deleted, or its disk isn't connected. "
             + "Terminals saved for it are kept until it is back."
-        alert.runModal()
+        _ = world.confirm(alert)
         return false
     }
 
@@ -369,7 +382,7 @@ final class AppModel {
     /// conversation after the first message).
     @discardableResult
     private func resume(_ s: SavedInstance, in window: UUID) -> ClaudeInstance? {
-        UsageStore.transcriptExists(sessionID: s.sessionID)
+        world.conversationExists(s.sessionID)
             ? newInstance(in: window, resume: s, keepingSizes: true)
             : newInstance(in: window, cwd: s.cwd, name: s.name, keepingSizes: true)
     }
@@ -388,7 +401,7 @@ final class AppModel {
                                                              reopens: restoreInstances)
             alert.addButton(withTitle: "Close Project")
             alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            guard world.confirm(alert) else { return }
         }
         if restoreInstances {
             let c = config(window)
@@ -456,7 +469,8 @@ final class AppModel {
         let inst = ClaudeInstance(id: resume?.id ?? UUID(), name: name, cwd: dir, windowID: window,
                                   resumeSessionID: resume?.sessionID,
                                   fontSize: CGFloat(fontSize),
-                                  extraArgs: [claudeExtraArgs, launchArgs].filter { !$0.isEmpty }.joined(separator: " "))
+                                  extraArgs: [claudeExtraArgs, launchArgs].filter { !$0.isEmpty }.joined(separator: " "),
+                                  paths: world.paths, starts: world.startsClaude)
         inst.onTurnFinished = { [weak self] inst, message in self?.notifier.notifyTurnFinished(inst, message: message) }
         inst.onStatusChange = { [weak self] inst, old, since in self?.logSpan(inst, status: old, since: since) }
         inst.onPermission = { [weak self] inst, tool, input in self?.logPermission(inst, tool: tool, input: input) }
@@ -493,7 +507,7 @@ final class AppModel {
     /// Whether closing an instance would lose something: work under way, a conversation, or a shell in use. One where
     /// nothing was said yet closes at once.
     func asksBeforeClosing(_ inst: ClaudeInstance) -> Bool {
-        Self.asksBeforeClosing(status: inst.status, hasConversation: UsageStore.transcriptExists(sessionID: inst.currentSessionID))
+        Self.asksBeforeClosing(status: inst.status, hasConversation: world.conversationExists(inst.currentSessionID))
     }
 
     nonisolated static func asksBeforeClosing(status: InstanceStatus, hasConversation: Bool) -> Bool {
@@ -519,7 +533,7 @@ final class AppModel {
             alert.informativeText = Self.closeAllMessage(running: running.count, working: running.filter { $0.status == .working }.count)
             alert.addButton(withTitle: running.count == 1 ? "Close Instance" : "Close All")
             alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            guard world.confirm(alert) else { return }
         }
         for inst in shown { close(inst) }
     }
@@ -548,10 +562,10 @@ final class AppModel {
         if asksBeforeClosing(inst) {
             let alert = NSAlert()
             alert.messageText = "Restart \(inst.name)?"
-            alert.informativeText = Self.restartMessage(status: inst.status, resumes: UsageStore.transcriptExists(sessionID: inst.currentSessionID))
+            alert.informativeText = Self.restartMessage(status: inst.status, resumes: world.conversationExists(inst.currentSessionID))
             alert.addButton(withTitle: "Restart")
             alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+            guard world.confirm(alert) else { return nil }
         }
         // The dialog lets the app run: the list may have changed meanwhile.
         guard let idx = instances.firstIndex(where: { $0.id == inst.id }) else { return nil }
@@ -561,7 +575,7 @@ final class AppModel {
         instances.remove(at: idx)
         guard let w = inst.windowID else { saveInstances(); return nil }
         // A conversation can only be resumed once Claude has saved it (after the first message).
-        return UsageStore.transcriptExists(sessionID: saved.sessionID)
+        return world.conversationExists(saved.sessionID)
             ? newInstance(in: w, resume: saved, keepingSizes: true, at: idx)
             : newInstance(in: w, cwd: saved.cwd, name: saved.name, keepingSizes: true, at: idx)
     }
@@ -596,7 +610,7 @@ final class AppModel {
         Self.instancesToSave(running: instances.filter { $0.status != .exited }.map(saved), waiting: toRestore + keptForNextLaunch)
     }
 
-    func saveInstances() { StoredFile.save(toSave, to: AppPaths.savedInstances) }
+    func saveInstances() { StoredFile.save(toSave, to: world.paths.savedInstances) }
 
     /// The running ones, and those still waiting to come back unless you resumed their conversation yourself meanwhile.
     nonisolated static func instancesToSave(running: [SavedInstance], waiting: [SavedInstance]) -> [SavedInstance] {
@@ -609,7 +623,7 @@ final class AppModel {
     }
 
     private func loadSavedInstances() -> [SavedInstance] {
-        guard let saved = StoredFile.load([SavedInstance].self, from: AppPaths.savedInstances) else { return [] }
+        guard let saved = StoredFile.load([SavedInstance].self, from: world.paths.savedInstances) else { return [] }
         // The session id ends up in a shell command (`claude --resume <id>`): only keep well-formed ones.
         return saved.filter { ClaudeInstance.isValidSessionID($0.sessionID) }
     }
@@ -635,10 +649,16 @@ final class AppModel {
         let saved = toRestore
         toRestore = []
         keptForNextLaunch += saved.filter { !ProjectPath.isFolder($0.cwd) }
+        // Each new terminal selects itself: the one that was selected (your tab, the zoomed one) is again at the end.
+        let wereSelected = Set(windowConfigs.values.compactMap(\.selectedInstanceID))
+        var selected: [UUID: UUID] = [:]
         for var s in saved where ProjectPath.isFolder(s.cwd) {
             s.windowID = windowForResuming(s)
-            resume(s, in: s.windowID ?? openWindows.first ?? UUID())
+            let window = s.windowID ?? openWindows.first ?? UUID()
+            let inst = resume(s, in: window)
+            if wereSelected.contains(s.id) { selected[window] = inst?.id }
         }
+        for (window, id) in selected { update(window) { $0.selectedInstanceID = id } }
     }
 
     /// Quitting ends every shell too: those panes must stay in the saved list.

@@ -75,7 +75,8 @@ final class ClaudeInstance: Identifiable {
     var sessionStarts: [String: Date] { state.sessionStarts }
     @ObservationIgnored private lazy var delegateBox = TerminalDelegate(owner: self)
 
-    init(id: UUID = UUID(), name: String, cwd: String, windowID: UUID?, resumeSessionID: String?, fontSize: CGFloat, extraArgs: String) {
+    init(id: UUID = UUID(), name: String, cwd: String, windowID: UUID?, resumeSessionID: String?, fontSize: CGFloat, extraArgs: String,
+         paths: SupportPaths = .standard, starts: Bool = true) {
         self.id = id
         self.name = name
         self.cwd = cwd
@@ -84,22 +85,22 @@ final class ClaudeInstance: Identifiable {
         let resumeSessionID = resumeSessionID.flatMap { Self.isValidSessionID($0) ? $0 : nil }
         let session = resumeSessionID ?? UUID().uuidString.lowercased()
         self.state = InstanceState(sessionID: session, now: Date())
-        self.eventsURL = AppPaths.events.appendingPathComponent("\(id.uuidString).jsonl")
+        self.eventsURL = paths.events.appendingPathComponent("\(id.uuidString).jsonl")
         self.terminal = MaestroTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 500))
         terminal.owner = self
         TerminalTheme.apply(to: terminal, fontSize: fontSize)
         terminal.processDelegate = delegateBox
-        launch(resume: resumeSessionID != nil, extraArgs: extraArgs)
+        if starts { launch(resume: resumeSessionID != nil, extraArgs: extraArgs, paths: paths) }      // not in tests
     }
 
     var pid: pid_t { terminal.process?.shellPid ?? 0 }
 
-    private func launch(resume: Bool, extraArgs: String) {
+    private func launch(resume: Bool, extraArgs: String, paths: SupportPaths) {
         FileManager.default.createFile(atPath: eventsURL.path, contents: nil)
         eventsOffset = 0
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let command = Self.startCommand(sessionID: currentSessionID, resume: resume, extraArgs: extraArgs,
-                                        settings: AppPaths.hookSettings.path, shell: shell)
+                                        settings: paths.hookSettings.path, shell: shell)
 
         var env = ProcessInfo.processInfo.environment
         env["TERM"] = "xterm-256color"
@@ -107,7 +108,7 @@ final class ClaudeInstance: Identifiable {
         env["LANG"] = env["LANG"] ?? "en_US.UTF-8"
         env["MAESTRO_EVENTS"] = eventsURL.path
         env["MAESTRO_INSTANCE"] = id.uuidString
-        env["MAESTRO_HOOK"] = AppPaths.hookScript.path
+        env["MAESTRO_HOOK"] = paths.hookScript.path
         terminal.startProcess(executable: shell,
                               args: ["-l", "-i", "-c", command],
                               environment: env.map { "\($0.key)=\($0.value)" },

@@ -15,6 +15,12 @@ struct SupportPaths: Sendable {
     /// Latest status line input of every session, one file per session id (lines changed, context, plan).
     var sessionStatus: URL { root.appendingPathComponent("sessions", isDirectory: true) }
 
+    var activity: URL { root.appendingPathComponent("activity.json") }
+    var planHistory: URL { root.appendingPathComponent("plan-history.json") }
+    var savedInstances: URL { root.appendingPathComponent("instances.json") }
+    var closedProjects: URL { root.appendingPathComponent("closed-projects.json") }
+    var layouts: URL { root.appendingPathComponent("layouts.json") }
+
     static let standard: SupportPaths = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return SupportPaths(root: base.appendingPathComponent("Maestro", isDirectory: true))
@@ -31,11 +37,10 @@ enum AppPaths {
     static var globalStatus: URL { SupportPaths.standard.globalStatus }
     static var originalStatusLine: URL { SupportPaths.standard.originalStatusLine }
     static var sessionStatus: URL { SupportPaths.standard.sessionStatus }
-    static let activity = support.appendingPathComponent("activity.json")
-    static let planHistory = support.appendingPathComponent("plan-history.json")
-    static let savedInstances = support.appendingPathComponent("instances.json")
-    static let closedProjects = support.appendingPathComponent("closed-projects.json")
-    static let layouts = support.appendingPathComponent("layouts.json")
+    static var activity: URL { SupportPaths.standard.activity }
+    static var planHistory: URL { SupportPaths.standard.planHistory }
+    static var closedProjects: URL { SupportPaths.standard.closedProjects }
+    static var layouts: URL { SupportPaths.standard.layouts }
     /// Claude Code's config folder: $CLAUDE_CONFIG_DIR if set (in your login shell, as `claude` sees it, or in
     /// the app's environment), else ~/.claude.
     static var claudeHome: URL { LoginEnvironment.shared.claudeHome }
