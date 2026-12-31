@@ -11,7 +11,8 @@ mkdir -p build
 if ! xcodebuild -project Maestro.xcodeproj -scheme Maestro -configuration Release -destination "generic/platform=macOS" \
      -derivedDataPath build/DerivedData -skipPackagePluginValidation -onlyUsePackageVersionsFromResolvedFile \
      build > build/xcodebuild.log 2>&1; then
-  grep -E "error:" build/xcodebuild.log || true
+  errors=$(grep -E "error:" build/xcodebuild.log | sort -u | head -20 || true)
+  echo "${errors:-$(tail -15 build/xcodebuild.log)}"      # no "error:" line: the end of the log
   echo "BUILD FAILED (full log: build/xcodebuild.log)"
   exit 1
 fi
@@ -38,19 +39,5 @@ if [ "${1:-}" = "--install" ]; then
     echo "Maestro is still running (did it ask to confirm quitting?): not installed. Quit it and run again." >&2
     exit 1
   fi
-  # Copy next to the old app first, then swap: a failed copy leaves the installed app as it was.
-  rm -rf "$APP.new" "$APP.old"
-  if ! ditto "build/Release/Maestro.app" "$APP.new"; then
-    rm -rf "$APP.new"
-    echo "Copy to /Applications failed: the installed app is unchanged." >&2
-    exit 1
-  fi
-  if [ -d "$APP" ]; then mv "$APP" "$APP.old"; fi
-  if ! mv "$APP.new" "$APP"; then
-    if [ -d "$APP.old" ]; then mv "$APP.old" "$APP"; fi
-    echo "Could not move the new app in place: the installed app is unchanged." >&2
-    exit 1
-  fi
-  rm -rf "$APP.old"
-  echo "Installed: $APP"
+  scripts/swap-app.sh build/Release/Maestro.app "$APP"
 fi

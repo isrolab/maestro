@@ -122,6 +122,7 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Scripts: an install interrupted halfway can no longer lose the app at the next install (`scripts/swap-app.sh`), and a failed build or test always says why.
 - iPhone and iPad: a file that can't be read is named with the reason (damaged, still coming from iCloud, or from a newer version of Maestro) instead of being
   left out silently; the welcome screen says that sharing is off until you turn it on; at 100% of the week it says "Weekly limit reached" (also in the
   Mac's Activity panel) instead of a green tick; choosing another folder, or forgetting it, can't bring back the earlier figures.

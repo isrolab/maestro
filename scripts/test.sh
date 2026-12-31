@@ -22,7 +22,9 @@ if xcodebuild -project Maestro.xcodeproj -scheme Maestro -configuration Debug -d
   grep -E "Test run with .* passed|✔ Test run" build/test.log | tail -1 || true
   echo "TESTS PASSED (log: build/test.log)"
 else
-  grep -E "✘|error:|failed" build/test.log | grep -v "^note:" | sort -u | head -40
+  # Not the app's own log lines; when nothing is left (xcodebuild couldn't start…), the end of the log.
+  errors=$(grep -E "✘|error:|failed" build/test.log | grep -v "^note:\|\] \[Connection\]\|\] \[files\]" | sort -u | head -40 || true)
+  echo "${errors:-$(tail -15 build/test.log)}"
   echo "TESTS FAILED (log: build/test.log)"
   exit 1
 fi

@@ -6,7 +6,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
 ## Build
 - `scripts/build.sh` → `build/Release/Maestro.app`; `--install` quits the running app, waits up to 20 s until it is
   gone (aborts if it still runs, e.g. its quit confirmation is open; the app is matched by its /Applications path, so a
-  Debug test host doesn't count), copies it to `Maestro.app.new` with ditto and swaps it in (rollback on failure).
+  Debug test host doesn't count), then `scripts/swap-app.sh` copies it to `Maestro.app.new` and swaps it in (rollback on failure; it first puts back the `.old` of an interrupted install).
 - No CI: a GitHub Actions workflow was tried on 2026-12-29 and removed at the user's request (failed runs emailed
   them; the app doesn't need it). Run `scripts/test.sh` before committing. Keep type-checking fast: GitHub's slower
   runner failed on a long `+` string chain; check with `OTHER_SWIFT_FLAGS=-Xfrontend

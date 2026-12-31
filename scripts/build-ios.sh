@@ -9,13 +9,21 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/generate.sh
 mkdir -p build
+# grep finds nothing in some failures (signing, no simulator…): then the end of the log.
+failed() {
+  local errors
+  errors=$(grep -E "error:" build/ios.log | sort -u | head -20 || true)
+  echo "${errors:-$(tail -15 build/ios.log)}"
+  echo "BUILD FAILED (build/ios.log)"
+  exit 1
+}
 
 if [[ "${1:-}" == "--device" ]]; then
   TEAM="${2:?usage: scripts/build-ios.sh --device TEAMID}"
   if ! xcodebuild -project Maestro.xcodeproj -scheme MaestroMobile -configuration Release \
        -destination 'generic/platform=iOS' -derivedDataPath build/ios -onlyUsePackageVersionsFromResolvedFile \
        DEVELOPMENT_TEAM="$TEAM" -allowProvisioningUpdates build > build/ios.log 2>&1; then
-    grep -E "error:" build/ios.log | sort -u | head -20; echo "BUILD FAILED (build/ios.log)"; exit 1
+    failed
   fi
   APP=build/ios/Build/Products/Release-iphoneos/Maestro.app
   echo "Built: $APP"
@@ -35,7 +43,7 @@ else
   if ! xcodebuild -project Maestro.xcodeproj -scheme MaestroMobile -configuration Debug \
        -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios -onlyUsePackageVersionsFromResolvedFile \
        build > build/ios.log 2>&1; then
-    grep -E "error:" build/ios.log | sort -u | head -20; echo "BUILD FAILED (build/ios.log)"; exit 1
+    failed
   fi
   echo "Built: build/ios/Build/Products/Debug-iphonesimulator/Maestro.app"
 fi
