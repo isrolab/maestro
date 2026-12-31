@@ -457,6 +457,7 @@ struct DiffView: View {
 
     var body: some View {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).prefix(6000)
+        let kinds = DiffLine.kinds(of: lines)
         VStack(spacing: 0) {
             HStack {
                 Text("Diff").font(.panelDetail.bold())
@@ -467,12 +468,13 @@ struct DiffView: View {
             Divider()
             ScrollView([.vertical, .horizontal]) {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    ForEach(Array(zip(lines, kinds).enumerated()), id: \.offset) { _, item in
+                        let (line, kind) = item
                         Text(line.isEmpty ? " " : String(line))
                             .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(Self.fg(line))
+                            .foregroundStyle(Self.text(kind))
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Self.bg(line))
+                            .background(Self.background(kind))
                     }
                 }
                 .textSelection(.enabled)
@@ -482,15 +484,19 @@ struct DiffView: View {
         }
     }
 
-    static func fg(_ l: Substring) -> Color {
-        if l.hasPrefix("@@") { return .blue }
-        if l.hasPrefix("diff ") || l.hasPrefix("index ") || l.hasPrefix("+++") || l.hasPrefix("---") { return .secondary }
-        return .primary
+    private static func text(_ kind: DiffLine) -> Color {
+        switch kind {
+        case .hunk: .blue
+        case .header: .secondary
+        case .added, .removed, .same: .primary
+        }
     }
-    static func bg(_ l: Substring) -> Color {
-        if l.hasPrefix("+++") || l.hasPrefix("---") { return .clear }
-        if l.hasPrefix("+") { return .green.opacity(0.15) }
-        if l.hasPrefix("-") { return .red.opacity(0.15) }
-        return .clear
+
+    private static func background(_ kind: DiffLine) -> Color {
+        switch kind {
+        case .added: .green.opacity(0.15)
+        case .removed: .red.opacity(0.15)
+        case .header, .hunk, .same: .clear
+        }
     }
 }
