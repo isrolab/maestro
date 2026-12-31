@@ -307,8 +307,8 @@ final class UsageBarMenu: NSObject {
     @objc private func openAccount() {
         UserDefaults.standard.set(SettingsTab.account.rawValue, forKey: "settingsTab")
         NSApp.activate()
-        NotificationCenter.default.post(name: .maestroOpenSettings, object: nil)
+        AppModel.shared.openSettings?()
     }
-    @objc private func openApp() { NSApp.activate() }
+    @objc private func openApp() { AppModel.shared.showMaestro() }
     @objc private func hideBar() { if UsageBarController.enabled { UsageBarController.shared.toggle() } }
 }

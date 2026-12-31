@@ -122,6 +122,7 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- The floating bar's "Open Maestro" and "Account Details…" work when every window is closed or minimised.
 - After `/clear` or `/resume`, the terminal's new conversation is saved at once: after a crash or a power cut Maestro came back to the old one.
 - Resuming a conversation that is already open in a terminal goes to that terminal instead of starting a second Claude on it.
 - Restart keeps the terminal in its place (it went last), and asks first when there is a conversation or work under way, like the ✕.

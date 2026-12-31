@@ -38,10 +38,6 @@ struct WorkspaceWindow: View {
                 openSettings()
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .maestroOpenSettings)) { _ in
-            // Every window gets it; opening Settings twice just brings it forward.
-            openSettings()
-        }
         .background(WindowAccessor { window in
             toolbarLabels.watch(window.toolbar)
             terminalFocus.watch(window) { model.focusedInstanceID = $0 }
@@ -59,6 +55,7 @@ struct WorkspaceWindow: View {
         })
         .onAppear {
             model.openWindow = { [openWindow] in openWindow(value: $0) }
+            model.openSettings = { [openSettings] in openSettings() }
             model.windowOpened(windowID)
         }
         .onDisappear { model.windowClosed(windowID) }

@@ -179,8 +179,3 @@ final class ClaudeAccount {
         return (r.timedOut ? -2 : r.status, [out, err].filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 }
-
-extension Notification.Name {
-    /// Asks a workspace window to open Settings (posted from AppKit code that can't call `openSettings`).
-    static let maestroOpenSettings = Notification.Name("maestroOpenSettings")
-}

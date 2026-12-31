@@ -99,6 +99,7 @@ final class AppModel {
     @ObservationIgnored var nsWindows: [UUID: NSWindow] = [:]
     /// SwiftUI's own way to open a workspace window, handed over by the first one; it works with no window left too.
     @ObservationIgnored var openWindow: ((UUID) -> Void)?
+    @ObservationIgnored var openSettings: (() -> Void)?
     @ObservationIgnored private var projects: [String: ProjectContext] = [:]
     @ObservationIgnored private var timer: Timer?
     /// Not created in tests (real file).

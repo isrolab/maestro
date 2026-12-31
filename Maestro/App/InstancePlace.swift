@@ -42,6 +42,18 @@ extension AppModel {
         }
     }
 
+    /// Maestro's front window, brought back from the Dock if needed; with none left, the closed window of a terminal still
+    /// running, or a new one.
+    func showMaestro() {
+        NSApp.activate()
+        let windows = openConfigs.compactMap { nsWindows[$0.id] }
+        if let window = windows.first(where: { !$0.isMiniaturized }) ?? windows.first {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        } else if let inst = instances.first { focus(inst) }
+        else { openWindow?(UUID()) }
+    }
+
     /// Shows the instance and gives it the keyboard, wherever it is: its window may be closed, minimised or on the Dashboard.
     func focus(_ inst: ClaudeInstance) {
         let id = windowToShow(project: inst.cwd, own: inst.windowID)
