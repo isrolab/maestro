@@ -12,6 +12,7 @@ struct SlidingPanels<Leading: View, Main: View, Trailing: View>: View {
     @ViewBuilder let trailing: Trailing
     @AppStorage("activityPanelWidth") private var leadingWidth = 360.0
     @AppStorage("codePanelWidth") private var trailingWidth = 560.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
@@ -24,8 +25,8 @@ struct SlidingPanels<Leading: View, Main: View, Trailing: View>: View {
             }
         }
         // No .clipped() here: it slides the top of the panes under the toolbar.
-        .animation(.easeInOut(duration: 0.2), value: showLeading)
-        .animation(.easeInOut(duration: 0.2), value: showTrailing)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showLeading)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showTrailing)
     }
 }
 

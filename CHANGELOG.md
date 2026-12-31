@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- With macOS's Reduce Motion, the panels and the file list no longer slide.
 - Diffs: a changed line that itself starts with "--" or "++" has its colour (it was taken for a file header), and so do both sides of a merge conflict.
 - Token figures just under a million or a billion read "1.0M" and "1.00B" instead of "1000.0k" and "1000.0M".
 - The tests no longer leave settings files and folders behind.

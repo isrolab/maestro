@@ -121,7 +121,6 @@ private struct PaneHeader: View {
     let zoomed: Bool
     @Environment(AppModel.self) private var model
     @State private var renaming = false
-    @State private var newName = ""
     @State private var confirmClose = false
     @State private var showConflicts = false
 

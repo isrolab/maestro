@@ -69,9 +69,6 @@ enum LaunchOptions {
         return openSettingsPending
     }
 
-    /// True while writing debug snapshots (MAESTRO_SNAPSHOT_DIR).
-    static let isSnapshotting = ProcessInfo.processInfo.environment["MAESTRO_SNAPSHOT_DIR"] != nil
-
     @MainActor static func startSnapshots(model: AppModel) {
         guard let dir = ProcessInfo.processInfo.environment["MAESTRO_SNAPSHOT_DIR"] else { return }
         // Window pictures can show code and prompts: a folder only you can read.

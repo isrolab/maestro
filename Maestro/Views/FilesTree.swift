@@ -12,6 +12,7 @@ struct FilesTree: View {
     let menu: (String) -> AnyView
     @State private var folders = TreeFolders()
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let recent = project.files.recent
@@ -33,14 +34,14 @@ struct FilesTree: View {
                 }
             }
             .listStyle(.inset)
-            .animation(.easeInOut(duration: 0.2), value: rows.map(\.id))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: rows.map(\.id))
             .onHover { hovering = $0 }
             .onChange(of: latest) { _, change in
                 // Not under the pointer: you may be about to click.
                 guard let change, !hovering, filter.isEmpty else { return }
                 Task {
                     try? await Task.sleep(for: .milliseconds(250))      // after the folders opened
-                    withAnimation { scroll.scrollTo(change.path) }
+                    withAnimation(reduceMotion ? nil : .default) { scroll.scrollTo(change.path) }
                 }
             }
         }
