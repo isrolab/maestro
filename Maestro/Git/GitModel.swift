@@ -7,6 +7,8 @@ struct GitFileChange: Identifiable, Hashable {
     var staged: Bool
     var added: Int?
     var removed: Int?
+    /// A renamed or copied file's path before, from the repository's top.
+    var from: String?
 }
 
 struct GitBranch: Identifiable, Hashable {
@@ -124,6 +126,7 @@ final class GitModel {
     /// Why git shows nothing or old figures: git isn't installed, or the last `status` didn't answer in time.
     private(set) var problem: String?
     private(set) var branch = ""
+    private(set) var isDetached = false
     private(set) var upstream = ""
     private(set) var ahead = 0
     private(set) var behind = 0
@@ -199,13 +202,13 @@ final class GitModel {
         async let unstagedNum = Git.run(["diff", "--relative", "--numstat", "-z"], in: root)
         async let stagedNum = Git.run(["diff", "--cached", "--relative", "--numstat", "-z"], in: root)
         async let br = Git.run(["for-each-ref", "refs/heads", "--sort=-committerdate",
-                                "--format=%(refname:short)%1f%(upstream:short)%1f%(upstream:track)%1f%(committerdate:relative)%1f%(HEAD)"], in: root)
+                                "--format=%(refname:lstrip=2)%1f%(upstream:short)%1f%(upstream:track)%1f%(committerdate:relative)%1f%(HEAD)"], in: root)
         async let log = Git.run(["log", "-n", "150", "--date=relative",
                                  "--pretty=format:%H%x1f%h%x1f%an%x1f%ad%x1f%D%x1f%s%x1e"], in: root)
         let (u, s, b, l) = await (unstagedNum, stagedNum, br, log)
 
         let st = Self.parseStatus(status.out, prefix: prefix, unstaged: Self.parseNumstat(u.out), staged: Self.parseNumstat(s.out))
-        branch = st.branch; upstream = st.upstream; ahead = st.ahead; behind = st.behind; changes = st.changes
+        branch = st.branch; isDetached = st.isDetached; upstream = st.upstream; ahead = st.ahead; behind = st.behind; changes = st.changes
         branches = b.out.split(separator: "\n").map { line in
             let f = line.split(separator: "\u{1f}", omittingEmptySubsequences: false).map(String.init)
             return GitBranch(name: f[safe: 0] ?? "", upstream: f[safe: 1] ?? "", track: f[safe: 2] ?? "",
@@ -249,6 +252,8 @@ final class GitModel {
     /// What `git status --porcelain=v1 -z -b` says, paths relative to the project folder.
     struct Status: Equatable {
         var branch = ""
+        /// On a commit, not on a branch.
+        var isDetached = false
         var upstream = ""
         var ahead = 0
         var behind = 0
@@ -275,7 +280,8 @@ final class GitModel {
             let bytes = Array(rec.utf8)
             guard bytes.count > 3, bytes[2] == UInt8(ascii: " ") else { continue }
             let x = Character(UnicodeScalar(bytes[0])), y = Character(UnicodeScalar(bytes[1]))
-            if "RC".contains(x) || "RC".contains(y) { i += 1 }    // skip the original path
+            var from: String?
+            if "RC".contains(x) || "RC".contains(y) { from = recs[safe: i].map(String.init); i += 1 }    // the path before
             var path = String(decoding: bytes[3...], as: UTF8.self)
             if !prefix.isEmpty, path.hasPrefix(prefix) { path = String(path.dropFirst(prefix.count)) }
             if x == "?" {
@@ -283,13 +289,21 @@ final class GitModel {
                 continue
             }
             if x == "!" { continue }
+            // A merge conflict ("UU", "AA", "DU"…): one row, to be staged once solved.
+            if x == "U" || y == "U" || (x == y && "AD".contains(x)) {
+                let n = unstaged[path]
+                st.changes.append(GitFileChange(path: path, code: "U", staged: false, added: n?.0, removed: n?.1))
+                continue
+            }
             if x != " " {
                 let n = staged[path]
-                st.changes.append(GitFileChange(path: path, code: String(x), staged: true, added: n?.0, removed: n?.1))
+                st.changes.append(GitFileChange(path: path, code: String(x), staged: true, added: n?.0, removed: n?.1,
+                                                from: "RC".contains(x) ? from : nil))
             }
             if y != " " {
                 let n = unstaged[path]
-                st.changes.append(GitFileChange(path: path, code: String(y), staged: false, added: n?.0, removed: n?.1))
+                st.changes.append(GitFileChange(path: path, code: String(y), staged: false, added: n?.0, removed: n?.1,
+                                                from: "RC".contains(y) ? from : nil))
             }
         }
         return st
@@ -311,6 +325,7 @@ final class GitModel {
             st.upstream = String(head[dots.upperBound...])
             head = String(head[..<dots.lowerBound])
         }
+        if head == "HEAD (no branch)" { st.isDetached = true }     // a branch's name has no space: "HEAD-fixes" is one
         if head.hasPrefix("No commits yet on ") { head = String(head.dropFirst(18)) }
         st.branch = head
     }
@@ -322,8 +337,9 @@ final class GitModel {
             let url = URL(fileURLWithPath: root).appendingPathComponent(change.path)
             return await Task.detached(priority: .userInitiated) { Self.untrackedPreview(url, path: change.path) }.value
         }
-        let args = change.staged ? ["diff", "--cached", "--", change.path] : ["diff", "--", change.path]
-        return await Git.run(args, in: root).out
+        // Both paths of a rename, or the file would look all new.
+        let args = ["diff"] + (change.staged ? ["--cached"] : []) + ["--"] + Self.pathspecs(change, prefix: prefix)
+        return await Git.run(args, in: root, literal: false).out
     }
 
     /// An untracked file shown as all added lines: at most 256 KB of it, and no content for binary files.
@@ -360,7 +376,13 @@ final class GitModel {
     // MARK: Actions
 
     func stage(_ c: GitFileChange) { act(["add", "--", c.path]) }
-    func unstage(_ c: GitFileChange) { act(["restore", "--staged", "--", c.path]) }
+    /// `reset`, not `restore --staged`, which fails before the first commit. Both paths of a rename.
+    func unstage(_ c: GitFileChange) { act(["reset", "-q", "--"] + Self.pathspecs(c, prefix: prefix), literal: false) }
+
+    /// The change's paths from the repository's top, as they are (`literal`: a `*` in a name is no pattern).
+    nonisolated static func pathspecs(_ c: GitFileChange, prefix: String) -> [String] {
+        [prefix + c.path, c.code == "R" ? c.from : nil].compactMap { $0 }.map { ":(top,literal)" + $0 }
+    }
     func stageAll() { act(["add", "-A", "--", "."]) }
     func unstageAll() { act(["reset", "-q", "--", "."]) }
     /// Returns whether the commit succeeded, so the message is kept when it fails (hook, missing identity…).
@@ -372,8 +394,8 @@ final class GitModel {
         defer { committing = false }
         _ = await lastAction?.value     // what you staged just before
         if !prefix.isEmpty {
-            let staged = await Git.run(["diff", "--cached", "--name-only"], in: root).out
-                .split(separator: "\n").map(String.init)
+            let names = await Git.run(["diff", "--cached", "--name-only", "-z"], in: root).out
+            let staged = Git.records(names).map(String.init)
             let outside = Self.outsideFolder(staged, prefix: prefix)
             if !outside.isEmpty {
                 actionOutput = "Not committed: \(outside.count) staged file\(outside.count == 1 ? " is" : "s are") outside "
@@ -394,7 +416,7 @@ final class GitModel {
     func fetch() { act(["fetch", "--all", "--prune"], show: true) }
     func pull() { act(["pull", "--ff-only"], show: true) }
     func push() {
-        if upstream.isEmpty && branch.hasPrefix("HEAD") {
+        if isDetached {
             actionOutput = "Not on a branch (detached HEAD): switch to a branch before pushing."
             return
         }
@@ -425,12 +447,12 @@ final class GitModel {
         return list.contains("origin") ? "origin" : list.first
     }
 
-    private func act(_ args: [String], show: Bool = false) {
-        Task { await actNow(args, show: show) }
+    private func act(_ args: [String], show: Bool = false, literal: Bool = true) {
+        Task { await actNow(args, show: show, literal: literal) }
     }
 
     @discardableResult
-    private func actNow(_ args: [String], show: Bool = false) async -> Bool {
+    private func actNow(_ args: [String], show: Bool = false, literal: Bool = true) async -> Bool {
         guard !queue.contains(args) else { return false }      // a double click
         queue.append(args)
         if queue.count == 1 {
@@ -442,7 +464,7 @@ final class GitModel {
         let before = lastAction
         let task = Task {
             _ = await before?.value
-            let done = await run(args, show: show)
+            let done = await run(args, show: show, literal: literal)
             queue.removeAll { $0 == args }
             if queue.isEmpty { isBusy = false }
             return done
@@ -451,8 +473,8 @@ final class GitModel {
         return await task.value
     }
 
-    private func run(_ args: [String], show: Bool) async -> Bool {
-        let r = await Git.run(args, in: root)
+    private func run(_ args: [String], show: Bool, literal: Bool) async -> Bool {
+        let r = await Git.run(args, in: root, literal: literal)
         let text = (r.out + r.err).trimmingCharacters(in: .whitespacesAndNewlines)
         if show || r.code != 0 {
             actionOutput = "$ git \(args.joined(separator: " "))\n" + (text.isEmpty ? "(done)" : text)

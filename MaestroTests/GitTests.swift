@@ -178,6 +178,64 @@ struct GitTests {
     }
 }
 
+@Suite(.enabled(if: Git.isAvailable)) struct GitUnusualCaseTests {
+    private func loaded(_ git: GitModel, until: @MainActor () -> Bool) async throws {
+        for _ in 0..<100 { if await until() { return }; try await Task.sleep(for: .milliseconds(50)) }
+        Issue.record("git didn't get there")
+    }
+
+    @MainActor @Test func unstageBeforeTheFirstCommitAndAfterARename() async throws {
+        let repo = try TestRepo()
+        defer { repo.remove() }
+        try repo.write("app/a*.txt", "one\ntwo\nthree\n")
+        try repo.write("app/ab.txt", "x\n")
+        repo.git("add", "-A")
+        let git = GitModel(root: repo.path + "/app")        // a project in a subfolder
+        git.refresh()
+        try await loaded(git) { git.changes.count == 2 && !git.isDetached && git.branch == "main" }
+        git.unstage(try #require(git.changes.first { $0.path == "a*.txt" }))
+        try await loaded(git) { !git.changes.contains { $0.path == "a*.txt" && $0.staged } }
+        #expect(git.changes.contains { $0.path == "ab.txt" && $0.staged } && git.actionOutput == nil)     // no pattern
+
+        repo.git("add", "-A"); repo.git("commit", "-qm", "x")
+        try repo.write("app/new.txt", "")
+        repo.git("mv", "-f", "app/a*.txt", "app/new.txt")
+        git.refresh()
+        try await loaded(git) { git.changes.map(\.code) == ["R"] }
+        let renamed = try #require(git.changes.first)
+        #expect(renamed.from == "app/a*.txt")
+        #expect(await git.diff(for: renamed).contains("rename from app/a*.txt"))
+        git.unstage(renamed)
+        try await loaded(git) { !git.changes.isEmpty && git.changes.allSatisfy { !$0.staged } }
+        #expect(Set(git.changes.map(\.id)) == ["W:a*.txt", "W:new.txt"])
+    }
+
+    @MainActor @Test func aConflictIsOneRow() async throws {
+        let repo = try TestRepo()
+        defer { repo.remove() }
+        try repo.write("a.txt", "one\n"); repo.git("add", "-A"); repo.git("commit", "-qm", "1")
+        repo.git("switch", "-qc", "HEAD-fixes")
+        try repo.write("a.txt", "two\n"); repo.git("commit", "-qam", "2")
+        repo.git("switch", "-q", "main")
+        try repo.write("a.txt", "three\n"); repo.git("commit", "-qam", "3")
+        repo.git("merge", "HEAD-fixes")
+        let git = GitModel(root: repo.path)
+        git.refresh()
+        try await loaded(git) { !git.changes.isEmpty }
+        #expect(git.changes.map(\.id) == ["W:a.txt"] && git.changes.first?.code == "U")
+        #expect(ProjectFiles.listFiles(root: repo.path) == ["a.txt"])
+        #expect(await git.diff(for: try #require(git.changes.first)).contains("three"))
+    }
+
+    @Test func conflictsAndBranchNames() {
+        func status(_ s: String) -> GitModel.Status { GitModel.parseStatus(s, prefix: "", unstaged: [:], staged: [:]) }
+        for c in ["UU", "AA", "DD", "AU", "UA", "DU", "UD"] { #expect(status("\(c) f\0").changes.map(\.id) == ["W:f"], "\(c)") }
+        #expect(status("AD f\0").changes.map(\.id) == ["S:f", "W:f"])
+        #expect(status("## HEAD (no branch)\0").isDetached)
+        #expect(!status("## HEAD-fixes\0").isDetached && status("## HEAD-fixes\0").branch == "HEAD-fixes")
+    }
+}
+
 @MainActor struct CommitDraftTests {
     @Test func keptWhenThePanelOrTheProjectCloses() {
         let root = "/maestro-tests-\(UUID().uuidString)"

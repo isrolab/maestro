@@ -85,7 +85,11 @@ final class ProjectFiles {
         // Inside a git repo, use git's view (respects .gitignore). `-z`: names with newlines or quotes come as they are.
         if Git.isAvailable {
             let r = Git.runSync(["ls-files", "-z", "-co", "--exclude-standard"], in: root)
-            if r.code == 0 { return Git.records(r.out).map(String.init).filter { !$0.isEmpty }.prefix(20000).map { $0 } }
+            if r.code == 0 {
+                // A file in a merge conflict comes once per version.
+                var seen = Set<Substring>()
+                return Git.records(r.out).filter { !$0.isEmpty && seen.insert($0).inserted }.prefix(20000).map(String.init)
+            }
         }
         var out: [String] = []
         let base = URL(fileURLWithPath: root), real = realPath(root)

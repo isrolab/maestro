@@ -122,6 +122,9 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Code panel: a file in a merge conflict is one row (it was two, or three in the files list); unstaging works before a repository's first commit and for a renamed
+  file, whose diff now shows what changed instead of a whole new file; a branch whose name starts with "HEAD" can be pushed; a commit from a
+  subfolder reads staged names with line breaks or quotes properly.
 - The commit message you are writing stays when the Code panel closes or the window shows another project (until you quit). An unfolded commit no longer
   folds by itself, and always shows its own files.
 - Git actions from the Code panel aren't cut off any more: they had 30 s (switch, stage) or 2 minutes (commit, push), now 10. They run one at a time, a double
