@@ -84,7 +84,7 @@ private struct DevicesSection: View {
                 .onChange(of: share) { export.update() }
                 .help("Every minute, write the usage bar's figures to iCloud Drive › Maestro, where the iPhone and iPad app reads them")
             if DashboardExport.iCloudDriveAvailable {
-                Text("Written every minute to iCloud Drive › \(DashboardSnapshot.folderName) › \(DashboardSnapshot.fileName(for: DashboardExport.computerName)). In the app, choose that Maestro folder once.")
+                Text("Written every minute to iCloud Drive › \(DashboardSnapshot.folderName) › \(DashboardExport.fileName). In the app, choose that Maestro folder once.")
                     .font(.caption).foregroundStyle(.secondary)
                 if share {
                     TimelineView(.periodic(from: .now, by: 10)) { ctx in

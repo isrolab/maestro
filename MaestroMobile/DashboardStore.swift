@@ -71,7 +71,7 @@ final class DashboardStore {
                         ? (read.problems.first ?? "No Mac has shared its usage yet. On the Mac: Maestro › Settings › iPhone & iPad.")
                         : read.problems.isEmpty ? nil
                         : "\(read.problems.count) file\(read.problems.count == 1 ? "" : "s") couldn't be read: " + read.problems.joined(separator: "; ")
-                    self.snapshots = read.snapshots.sorted { $0.generatedAt > $1.generatedAt }
+                    self.snapshots = read.snapshots.onePerMac
                 case .failure(let e):
                     self.error = e.localizedDescription
                 }

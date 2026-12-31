@@ -83,7 +83,7 @@ struct MobileSettingsView: View {
                 }
                 Section("Macs") {
                     if store.snapshots.isEmpty { Text("None yet").foregroundStyle(.secondary) }
-                    ForEach(store.snapshots, id: \.computer) { s in
+                    ForEach(store.snapshots, id: \.key) { s in
                         LabeledContent(s.computer, value: "updated \(Fmt.since(s.generatedAt))")
                     }
                 }

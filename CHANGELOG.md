@@ -122,6 +122,8 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- iPhone and iPad: a renamed Mac is no longer counted twice, and two Macs with the same name no longer replace each other's figures (the shared file's name ends
+  with a code of its own; the earlier file is removed).
 - Turning off sharing with the iPhone always removes the file from iCloud Drive: turned off while it was being written, it stayed there with your name
   and email. If it can't be removed, Settings says so and Maestro tries again every minute.
 - Files list: when so many files change at once that macOS doesn't list them, Maestro reads the folder again instead of missing them, and a slow, older

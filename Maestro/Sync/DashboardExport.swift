@@ -1,7 +1,9 @@
+import CryptoKit
 import Foundation
+import IOKit
 import SystemConfiguration
 
-/// Writes this Mac's usage bar figures to iCloud Drive › Maestro › <computer>.json every minute, for the
+/// Writes this Mac's usage bar figures to iCloud Drive › Maestro › <computer>-<id>.json every minute, for the
 /// iPhone and iPad app. Off until turned on in Settings › iPhone & iPad (it holds your name and email); a Mac
 /// that already wrote its file before this default existed keeps sharing. Only figures and names (no code or prompts):
 /// see `sharedItems` for the exact list.
@@ -24,7 +26,22 @@ final class DashboardExport {
     /// From the system configuration store (fast; `Host.current().localizedName` can block on the network).
     static let computerName: String = ProcessInfo.processInfo.environment["MAESTRO_COMPUTER_NAME"]
         ?? (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? "Mac"
-    static var file: URL { folder.appendingPathComponent(DashboardSnapshot.fileName(for: computerName)) }
+    /// Which Mac this is, whatever its name, also after the settings were copied to a new one: made from the hardware's
+    /// id, which can't be read back from it.
+    static let computerID: String = {
+        let entry = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
+        defer { IOObjectRelease(entry) }
+        let hardware = IORegistryEntryCreateCFProperty(entry, kIOPlatformUUIDKey as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? String
+        return id(hardware: hardware ?? computerName, override: ProcessInfo.processInfo.environment["MAESTRO_COMPUTER_NAME"])
+    }()
+    nonisolated static func id(hardware: String, override: String?) -> String {
+        SHA256.hash(data: Data("maestro|\(hardware)|\(override ?? "")".utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+    static var fileName: String { DashboardSnapshot.fileName(for: computerName, id: computerID) }
+    static var file: URL { folder.appendingPathComponent(fileName) }
+    /// Its name before files had an id in it.
+    private static var oldFileName: String { DashboardSnapshot.fileName(for: computerName) }
 
     static var iCloudDriveAvailable: Bool { FileManager.default.fileExists(atPath: iCloudDrive.path) }
 
@@ -37,7 +54,7 @@ final class DashboardExport {
     /// What the file contains, as Settings describes it.
     static let sharedItems = [
         "Claude account: name, email, plan, signed in or not",
-        "This Mac's name",
+        "This Mac's name, and a code that tells it apart from your other Macs",
         "Plan usage: session and week %, reset times, forecast, share per day",
         "Token totals (today, 5 h, 7 and 30 days, per day), output, cache hits, sessions, compactions, API errors",
         "Time Claude worked and waited today",
@@ -50,10 +67,10 @@ final class DashboardExport {
         self.model = model
         // Sharing used to be on by default: a Mac whose file is already there keeps it on.
         if UserDefaults.standard.object(forKey: Self.defaultsKey) == nil {
-            UserDefaults.standard.set(FileManager.default.fileExists(atPath: Self.file.path), forKey: Self.defaultsKey)
+            UserDefaults.standard.set(FileManager.default.fileExists(atPath: Self.folder.appendingPathComponent(Self.oldFileName).path), forKey: Self.defaultsKey)
         }
         // A file of a version that didn't note its names yet.
-        if Self.enabled, UserDefaults.standard.object(forKey: Self.writtenKey) == nil { Self.written = [Self.file.lastPathComponent] }
+        if Self.enabled, UserDefaults.standard.object(forKey: Self.writtenKey) == nil { Self.written = [Self.oldFileName] }
         timer?.invalidate()
         // First write once the transcripts have been scanned.
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.update() }
@@ -85,7 +102,12 @@ final class DashboardExport {
         if !Self.written.contains(file.lastPathComponent) { Self.written.append(file.lastPathComponent) }
         let error = await Task.detached(priority: .utility) { Self.coordinatedWrite(data, folder: folder, file: file) }.value
         lastError = error
-        if let error { Log.files.error("Can't write the iPhone file: \(error, privacy: .public)") } else { lastWrite = Date() }
+        if let error { Log.files.error("Can't write the iPhone file: \(error, privacy: .public)") } else {
+            lastWrite = Date()
+            // The Mac was renamed, or the file had no id yet: the one before would count it twice.
+            let before = Self.written.filter { $0 != file.lastPathComponent }
+            if !before.isEmpty { Self.written = [file.lastPathComponent] + (await remove(before)).map(\.name) }
+        }
     }
 
     /// Removes this Mac's files, under its current and earlier names. One that can't be removed stays noted, and is tried
@@ -147,6 +169,7 @@ final class DashboardExport {
         }
         var now: Date
         var computer: String
+        var computerID: String?
         var account: DashboardSnapshot.Account?
         var planUpdatedAt: Date?
         var week: LimitWindow?
@@ -168,7 +191,7 @@ final class DashboardExport {
         }
         let sys = model.system
         return Inputs(
-            now: now, computer: computerName, account: account,
+            now: now, computer: computerName, computerID: computerID, account: account,
             planUpdatedAt: model.plan.updatedAt, week: model.plan.week, session: model.plan.session,
             stats: st, sessionWindow: st.windowStart.map { usage.totals(since: $0) },
             forecast: model.plan.weekForecast(usage: usage, now: now),
@@ -193,6 +216,7 @@ final class DashboardExport {
 
         var s = DashboardSnapshot(generatedAt: i.now, computer: i.computer,
                                   today: tok(st.today), last5h: tok(st.last5h), last7d: tok(st.last7d), last30d: tok(st.last30d))
+        s.computerID = i.computerID
         s.account = i.account
         s.planUpdatedAt = i.planUpdatedAt
         s.week = limit(i.week)

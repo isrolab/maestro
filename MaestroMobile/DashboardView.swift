@@ -273,7 +273,7 @@ private struct ComputersCard: View {
     let now: Date
     var body: some View {
         Card(title: "Computers", help: "Tokens, sessions and activity come from each Mac's transcripts; plan usage comes from your account (every computer and claude.ai).") {
-            ForEach(store.snapshots, id: \.computer) { s in
+            ForEach(store.snapshots, id: \.key) { s in
                 let live = s.isLive(at: now)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {

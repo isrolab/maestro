@@ -34,6 +34,12 @@ extension DashboardSnapshot {
 /// The figures of several computers' files merged into one dashboard (iPhone / iPad app). Pure, so the Mac's tests
 /// cover it.
 extension Array where Element == DashboardSnapshot {
+    /// One file per Mac, the last written: a renamed Mac's earlier file may still be there.
+    var onePerMac: [DashboardSnapshot] {
+        var seen = Set<String>()
+        return sorted { $0.generatedAt > $1.generatedAt }.filter { seen.insert($0.key).inserted }
+    }
+
     /// Plan usage comes from the account: the freshest reading of any computer (else the first file).
     var planSource: DashboardSnapshot? {
         compactMap { s in s.planUpdatedAt.map { (s, $0) } }.max { $0.1 < $1.1 }?.0 ?? first

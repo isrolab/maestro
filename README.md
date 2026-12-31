@@ -170,7 +170,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
 **iPhone and iPad**
 - `MaestroMobile`: a dashboard of the usage bar's figures (session, week, pace, countdowns, forecast, days, today,
   tokens, top models and projects, tokens per day, each Mac and its instances). It doesn't run instances.
-- The Mac writes `iCloud Drive/Maestro/<computer>.json` every minute (figures and names only: no code, prompts or
+- The Mac writes `iCloud Drive/Maestro/<computer>-<code>.json` every minute (figures and names only: no code, prompts or
   conversations). On the device, pick that folder once. Several Macs are added up; plan usage uses the freshest one.
 - `scripts/build-ios.sh` builds it for the simulator; `scripts/build-ios.sh --device <TEAMID>` installs it on a
   connected iPhone or iPad (needs an Apple developer team signed in to Xcode).

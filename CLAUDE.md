@@ -354,7 +354,7 @@ Commit file lists' diffs (`:(top)path`) in a repo subfolder were checked with gi
 ## iOS app, account (2026-12-23)
 - Target `MaestroMobile` (iOS 17, iPhone + iPad, bundle `com.isrolab.maestro.mobile`) shares `Shared/` with the Mac
   app. The Mac (not sandboxed, no entitlement needed) writes `~/Library/Mobile Documents/com~apple~CloudDocs/Maestro/
-  <computer>.json` every 60 s (`DashboardExport`, observable: `lastWrite` / `lastError` and the list of what is
+  <computer>-<id>.json` every 60 s (id: a hash of the hardware's, `computerID`; Macs are told apart by it, never by name) (`DashboardExport`, observable: `lastWrite` / `lastError` and the list of what is
   shared, `sharedItems`, show in Settings › iPhone & iPad; top models/projects are the bar's last-7-days shares,
   `topPeriod`); the iOS app reads the folder through a security-scoped bookmark
   picked once (no iCloud container, so no CloudKit/entitlement setup). Which Apple developer team signs device builds: ask the

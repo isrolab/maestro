@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a Mac running Maestro shares with the iPhone and iPad app: the usage bar's figures, written every
-/// minute to iCloud Drive › Maestro › <computer>.json. Compiled into both apps (Mac writes, iOS reads).
+/// minute to iCloud Drive › Maestro › <computer>-<id>.json. Compiled into both apps (Mac writes, iOS reads).
 /// Only figures and names: no code, prompts or conversations.
 struct DashboardSnapshot: Codable, Equatable {
     static let currentVersion = 1
@@ -10,6 +10,11 @@ struct DashboardSnapshot: Codable, Equatable {
     var version = DashboardSnapshot.currentVersion
     var generatedAt: Date
     var computer: String
+    /// Which Mac it is, whatever its name (nil in files of versions before 2026-12-31).
+    var computerID: String?
+
+    /// Tells the Macs apart in a list.
+    var key: String { computerID ?? computer }
 
     var account: Account?
     /// Plan usage reported by Claude Code (the same for every computer of the account).
@@ -141,9 +146,9 @@ struct DashboardSnapshot: Codable, Equatable {
         return d
     }()
 
-    /// File name for a computer: its name with only safe characters.
-    static func fileName(for computer: String) -> String {
+    /// File name for a computer: its name with only safe characters, and the start of its id: two Macs can have one name.
+    static func fileName(for computer: String, id: String? = nil) -> String {
         let safe = computer.map { $0.isLetter || $0.isNumber || $0 == "-" ? $0 : "-" }
-        return String(safe).trimmingCharacters(in: CharacterSet(charactersIn: "-")) + ".json"
+        return String(safe).trimmingCharacters(in: CharacterSet(charactersIn: "-")) + (id.map { "-\($0.prefix(8))" } ?? "") + ".json"
     }
 }

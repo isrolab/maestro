@@ -107,6 +107,14 @@ struct DashboardMergeTests {
         #expect([closed].sessionEstimate(now: t0) == nil)
     }
 
+    @Test func aRenamedMacCountsOnceAndNamesakesTwice() {
+        var before = snap("Old name", at: t0), after = snap("New name", at: t0.addingTimeInterval(60)), other = snap("New name", at: t0.addingTimeInterval(-60))
+        before.computerID = "1"; after.computerID = "1"; other.computerID = "2"
+        let macs = [before, other, after].onePerMac
+        #expect(macs.map(\.computer) == ["New name", "New name"] && macs.map(\.key) == ["1", "2"])
+        #expect([snap("A", at: t0), snap("B", at: t0)].onePerMac.count == 2)
+    }
+
     @Test func accountIsTheFirstOneKnown() {
         var b = snap("B", at: t0)
         b.account = .init(plan: "Max", name: "", email: "x@example.com", signedIn: true)

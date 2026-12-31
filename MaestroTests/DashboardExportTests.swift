@@ -74,6 +74,18 @@ struct DashboardExportTests {
         #expect(DashboardExport.coordinatedRemove(file) == nil)     // already gone
     }
 
+    @Test func aMacKeepsItsIdWhateverItsName() {
+        let a = DashboardExport.id(hardware: "UUID-A", override: nil)
+        #expect(a.count == 16 && a == DashboardExport.id(hardware: "UUID-A", override: nil) && a != DashboardExport.id(hardware: "UUID-B", override: nil))
+        #expect(!a.contains("UUID"))
+        // Two Macs with one name have two files.
+        #expect(DashboardSnapshot.fileName(for: "Sam's MacBook", id: "0123456789abcdef") == "Sam-s-MacBook-01234567.json")
+        #expect(DashboardSnapshot.fileName(for: "Sam's MacBook") == "Sam-s-MacBook.json")
+        var i = inputs()
+        i.computerID = a
+        #expect(DashboardExport.make(i).computerID == a && DashboardExport.make(i).key == a)
+    }
+
     /// The file holds your name and email: off means gone, even when a write is under way.
     @MainActor @Test func turnedOffDuringAWriteLeavesNothing() async throws {
         var on = true, file = false, log: [String] = []
