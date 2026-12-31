@@ -176,7 +176,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
   connected iPhone or iPad (needs an Apple developer team signed in to Xcode).
 
 **Screens**
-- One window per screen; each window has its own project, layout and view. The switch in the middle of the toolbar, **Terminals | Dashboard**, changes the view. The Dashboard shows Activity (left, opening on "This project") and Code (right) across the window: meant for your third screen (⌥⌘N opens one). Its terminals keep running; the buttons that only act on terminals are greyed out there.
+- One window per screen; each window has its own project, layout and view. The switch in the middle of the toolbar, **Terminals | Dashboard**, changes the view. The Dashboard shows Activity (left, opening on "This project") and Code (right) across the window: meant for your third screen (⌥⌘N opens one). Its terminals keep running, and going to one (⌘J, a notification, a click in Activity) switches back to Terminals; the buttons that only act on terminals are greyed out there.
 - Layout ▸ Spread Windows Over All Screens (⌥⌘L): one window per screen, the last one a dashboard when you have 3+ screens.
 - Layout ▸ Save Current Arrangement…: saves each window's frame, role, project and instance count, e.g. "Office, 3 screens" and "MacBook". Reopen it from the Layout menu, with or without starting the instances. Windows go back to their saved position; a window whose screen isn't connected (a 3-screen preset on the MacBook alone) fills the main screen.
 

@@ -219,6 +219,9 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   the project, else one without a project, else the project's Dashboard, else its own again or a new one; never another project's.
   `move` and `focus` turn a Dashboard back to Terminals (`WindowConfig.show`). `AppModel.openWindow` is the SwiftUI action kept from a window: it
   works with none left (checked in a small app), as does `openSettings`.
+  Resume (`resumeSession`) goes to the terminal that has the conversation, and restarts it there when Claude ended in it.
+- `windowConfigs` is pruned at quit only (`configsToKeep`): open windows, and those saved terminals come back to. While running, a closed
+  window's settings are needed to open it again.
 - Closing terminals: ✕ in `PaneHeader` asks only when `asksBeforeClosing` (an untouched instance closes at once), as does Restart, which keeps the pane's place; Close All
   (`closeAllInstances(in:)`, toolbar and Instances menu) always asks, covers the terminals its window shows
   (`shownInstances`; not other windows or hidden ones) and keeps the project. Neither is remembered in `ClosedProjects`. `close` calls
@@ -328,6 +331,8 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   their strength, Arrange's popover and ⌥⌘E, sizes kept after a relaunch.
 
 ## Not yet verified with real use
+Going to a terminal whose window is closed, minimised or on the Dashboard; Restart's question and place; Resume on an open conversation;
+"Open Maestro" / "Account Details…" with no window (rules unit-tested, SwiftUI's part checked in a small app, 2026-12-31).
 Live files in the Code panel in the installed app: following changes, flashes, the check after a commit, dragging the line between files and git (rendered hidden with a real folder and git).
 The green light around a working terminal (frames rendered hidden; its movement and cost with several terminals not seen).
 The Terminals | Dashboard switch and the dashboard's new sides, default scope and greyed-out buttons (toolbar rendered in a replica only).
