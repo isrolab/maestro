@@ -43,7 +43,7 @@ struct GitTests {
         let show = Git.arguments(["show", "--format=", "abc"], in: "/p")
         #expect(show.contains("--no-ext-diff") && show.contains("--no-textconv"))
         #expect(!Git.arguments(["status"], in: "/p").contains("--no-ext-diff"))
-        #expect(Git.timeout(for: ["push"]) == 120)
+        #expect(["push", "switch", "add", "commit"].allSatisfy { Git.timeout(for: [$0]) == 600 })
         #expect(Git.timeout(for: ["status"]) == 30)
     }
 
@@ -99,6 +99,11 @@ struct GitTests {
         #expect(big.err == "err\n")
         let slow = Shell.run(executable: "/bin/sleep", args: ["5"], timeout: 0.5)
         #expect(slow.timedOut)
+        // A daemon left behind (gpg-agent, a build server) keeps the output open: what was said before still counts.
+        let start = Date()
+        let left = Shell.run(executable: "/bin/sh", args: ["-c", "echo done; sleep 6 & exit 3"])
+        #expect(left.out == "done\n" && left.status == 3 && !left.timedOut)
+        #expect(Date().timeIntervalSince(start) < 5)
     }
 }
 
@@ -146,6 +151,55 @@ struct GitTests {
         #expect(GitSafety.overrides(out([("local", "core.sshcommand\nevil")])).environment == ["GIT_NO_LAZY_FETCH": "1"])
         #expect(GitSafety.overrides(out([("local", "remote.o.url\next::sh -c evil")])).noFetch)
         #expect(GitSafety.overrides("").environment.isEmpty)
+    }
+}
+
+/// The panel's actions on a real repository.
+@MainActor @Suite(.enabled(if: Git.isAvailable)) struct GitActionTests {
+    @Test func oneAtATimeInTheOrderAsked() async throws {
+        let repo = try TestRepo()
+        defer { repo.remove() }
+        // The commit hook takes a moment and writes when it starts and ends.
+        try repo.hook("pre-commit", "echo start >> ../log; sleep 0.6; echo end >> ../log")
+        try repo.write("a.txt", "one\n")
+        let git = GitModel(root: repo.path)
+        git.stageAll()
+        async let first = git.commit(message: "one")        // waits for the staging
+        try await Task.sleep(for: .milliseconds(150))
+        async let twice = git.commit(message: "one")        // a double click
+        try repo.write("b.txt", "two\n")
+        try await Task.sleep(for: .milliseconds(450))
+        #expect(git.isBusy)
+        let (a, b) = await (first, twice)
+        #expect([a, b].filter { $0 }.count == 1)
+        #expect(!git.isBusy)
+        #expect(repo.git("log", "--format=%s") == "one\n")
+        #expect(try String(contentsOf: repo.dir.appendingPathComponent("log"), encoding: .utf8) == "start\nend\n")
+    }
+}
+
+/// A throwaway repository with one identity and no hooks.
+struct TestRepo {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("maestro-tests-\(UUID().uuidString)")
+    var url: URL { dir.appendingPathComponent("repo") }
+    var path: String { url.path }
+
+    init() throws {
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        git("init", "-q", "-b", "main")
+        git("config", "user.name", "T"); git("config", "user.email", "t@example.com"); git("config", "commit.gpgsign", "false")
+        git("config", "core.hooksPath", ".git/hooks")
+    }
+    func remove() { try? FileManager.default.removeItem(at: dir) }
+    @discardableResult func git(_ args: String...) -> String { Git.runSync(args, in: path).out }
+    func write(_ name: String, _ text: String) throws {
+        let file = url.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: file, atomically: true, encoding: .utf8)
+    }
+    func hook(_ name: String, _ script: String) throws {
+        try write(".git/hooks/\(name)", "#!/bin/sh\n\(script)\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.appendingPathComponent(".git/hooks/\(name)").path)
     }
 }
 

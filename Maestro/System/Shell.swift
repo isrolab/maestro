@@ -56,7 +56,15 @@ enum Shell {
         for (pipe, isOut) in [(out, true), (err, false)] {
             group.enter()
             DispatchQueue.global(qos: qos).async {
-                collected.set(pipe.fileHandleForReading.readDataToEndOfFile(), isOut: isOut)
+                // Kept as it comes: a daemon started by a hook can hold the pipe open long after the program ended.
+                let handle = pipe.fileHandleForReading
+                var buffer = [UInt8](repeating: 0, count: 65536)
+                while true {
+                    let n = read(handle.fileDescriptor, &buffer, buffer.count)
+                    if n > 0 { collected.add(buffer[..<n], isOut: isOut) }
+                    else if n == 0 || errno != EINTR { break }
+                }
+                try? handle.close()
                 group.leave()
             }
         }
@@ -81,7 +89,7 @@ enum Shell {
             }
         }
         // A process that left the group and kept the pipes open must not hang us: give the readers a moment.
-        _ = group.wait(timeout: .now() + (timedOut ? 1 : 5))
+        _ = group.wait(timeout: .now() + (timedOut ? 1 : 2))
         let (o, e) = collected.get()
         var result = Result(status: Self.exitStatus(waitStatus.get()), out: String(decoding: o, as: UTF8.self),
                             err: String(decoding: e, as: UTF8.self), timedOut: timedOut)
@@ -101,7 +109,7 @@ enum Shell {
     private final class Collected: @unchecked Sendable {
         private let lock = NSLock()
         private var out = Data(), err = Data()
-        func set(_ d: Data, isOut: Bool) { lock.withLock { if isOut { out = d } else { err = d } } }
+        func add(_ d: ArraySlice<UInt8>, isOut: Bool) { lock.withLock { if isOut { out.append(contentsOf: d) } else { err.append(contentsOf: d) } } }
         func get() -> (Data, Data) { lock.withLock { (out, err) } }
 
         final class Status: @unchecked Sendable {

@@ -122,6 +122,9 @@
 - A launch with `--project` keeps the previous run's instances for the next normal launch instead of dropping them.
 
 ### Fixed
+- Git actions from the Code panel aren't cut off any more: they had 30 s (switch, stage) or 2 minutes (commit, push), now 10. They run one at a time, a double
+  click counts once, and the buttons are greyed out while a long one runs.
+- A commit hook that leaves a program running in the background no longer makes git's message disappear.
 - "Always allow" no longer proposes wide rules for commands that destroy, send or run anything (`rm`, `mv`, `curl`, `terraform destroy`, `git reset`, `python3.12`…):
   the rule is that exact command. For `terraform`, `bundle` and similar tools it covers the action you saw, not the whole tool.
 - Allowing a rule never overwrites a `.claude/settings.local.json` that can't be read or is written differently, and a link to a file elsewhere stays a link.

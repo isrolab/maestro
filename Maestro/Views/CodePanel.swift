@@ -135,18 +135,22 @@ struct CodePanel: View {
                     Label(git.branch.isEmpty ? "—" : git.branch, systemImage: "arrow.triangle.branch")
                 }
                 .fixedSize()
+                .disabled(git.isBusy)
                 .help("Current branch — choose another to switch")
                 if git.ahead > 0 { Text("↑\(git.ahead)").help("Commits not pushed yet") }
                 if git.behind > 0 { Text("↓\(git.behind)").foregroundStyle(.orange).help("Commits to pull") }
                 if git.upstream.isEmpty { Text("no upstream").font(.panelDetail).foregroundStyle(.secondary).lineLimit(1).fixedSize().help("This branch has no remote branch to push to or pull from") }
                 Spacer()
                 if git.isBusy { ProgressView().controlSize(.small) }
-                Button { git.fetch() } label: { Image(systemName: "arrow.clockwise") }.help("Fetch: download the remote's new commits without changing your files")
-                    .accessibilityLabel("Fetch")
-                Button { git.pull() } label: { Image(systemName: "arrow.down") }.help("Pull: bring in the remote's commits (fast-forward only, never merges)")
-                    .accessibilityLabel("Pull")
-                Button { git.push() } label: { Image(systemName: "arrow.up") }.help("Push: send your commits to the remote")
-                    .accessibilityLabel("Push")
+                Group {
+                    Button { git.fetch() } label: { Image(systemName: "arrow.clockwise") }.help("Fetch: download the remote's new commits without changing your files")
+                        .accessibilityLabel("Fetch")
+                    Button { git.pull() } label: { Image(systemName: "arrow.down") }.help("Pull: bring in the remote's commits (fast-forward only, never merges)")
+                        .accessibilityLabel("Pull")
+                    Button { git.push() } label: { Image(systemName: "arrow.up") }.help("Push: send your commits to the remote")
+                        .accessibilityLabel("Push")
+                }
+                .disabled(git.isBusy)
             }
             .buttonStyle(.borderless)
             HStack(spacing: 10) {
@@ -187,7 +191,7 @@ struct CodePanel: View {
                         let message = commitMessage
                         Task { if await git.commit(message: message) { commitMessage = "" } }
                     }
-                    .disabled(staged.isEmpty || commitMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(git.isBusy || staged.isEmpty || commitMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .help("Commit the \(staged.count) staged file\(staged.count == 1 ? "" : "s") (stage files with ⊕ first)")
                 }
                 .padding(.vertical, 4)
@@ -197,12 +201,15 @@ struct CodePanel: View {
                 Text("Changes").font(.panelHeading)
                 Spacer()
                 if !git.changes.isEmpty {
-                    Button("Stage all") { git.stageAll() }.buttonStyle(.link).font(.panelDetail)
-                        .help("Stage every change in this project for the next commit")
-                    if !staged.isEmpty {
-                        Button("Unstage all") { git.unstageAll() }.buttonStyle(.link).font(.panelDetail)
-                            .help("Take every file out of the next commit (your edits are kept)")
+                    Group {
+                        Button("Stage all") { git.stageAll() }.buttonStyle(.link).font(.panelDetail)
+                            .help("Stage every change in this project for the next commit")
+                        if !staged.isEmpty {
+                            Button("Unstage all") { git.unstageAll() }.buttonStyle(.link).font(.panelDetail)
+                                .help("Take every file out of the next commit (your edits are kept)")
+                        }
                     }
+                    .disabled(git.isBusy)
                 }
             }
         }
@@ -241,6 +248,7 @@ struct CodePanel: View {
                     .foregroundStyle(c.staged ? Color.green : Color.secondary)
             }
             .buttonStyle(.borderless)
+            .disabled(git.isBusy)
             .help(c.staged ? "Staged: click to take it out of the next commit" : "Stage for the next commit")
             .accessibilityLabel(c.staged ? "Unstage" : "Stage")
         }

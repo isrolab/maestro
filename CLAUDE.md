@@ -69,7 +69,7 @@ Native macOS app (SwiftUI, macOS 14+, not sandboxed, ad-hoc signed, hardened run
   chains to the user's original command. Honour `CLAUDE_CONFIG_DIR`.
 - Processes: `Shell.run` (Maestro/System/Shell.swift) starts the child with posix_spawn in its own process group
   (the whole group is killed on timeout; no inherited descriptors), drains stdout and stderr concurrently, closes
-  stdin. Git uses it (30 s, 120 s for fetch/pull/push/commit, `Git.timedOutCode` = -2 shows a note instead of "not a
+  stdin. Git uses it (30 s, 10 min for the user's actions, which `GitModel.actNow` queues one at a time, `Git.timedOutCode` = -2 shows a note instead of "not a
   repository"; always `-c core.fsmonitor=false --literal-pathspecs`, commit-file diffs `:(top,literal)`; `status`,
   numstat and ls-files with `-z`; `diff`/`show` with `--no-ext-diff --no-textconv`: a cloned repo's config must not
   run programs; `GitSafety`, 2026-12-31: `status`, `diff`, `show` and `log` read the repo's own config first and turn its filters off through

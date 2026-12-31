@@ -66,9 +66,10 @@ enum Git {
         }
     }
 
-    /// Commands that talk to a remote or run hooks get more time than local reads.
+    /// What you ask for gets ten minutes: hooks, a big repository or a slow network can take that long, and stopping git
+    /// halfway would leave the work half done. What Maestro reads by itself gets 30 s.
     static func timeout(for args: [String]) -> TimeInterval {
-        ["fetch", "pull", "push", "commit", "clone"].contains(args.first ?? "") ? 120 : 30
+        ["add", "restore", "reset", "switch", "commit", "fetch", "pull", "push", "clone"].contains(args.first ?? "") ? 600 : 30
     }
 
     /// `diff`, `show` and `log` never run external diff drivers or text converters configured in the repository
@@ -134,7 +135,14 @@ final class GitModel {
     /// shows it, at most every 15 s.
     private(set) var work = WorkToday()
     var actionOutput: String?
-    var isBusy = false
+    /// An action has been running for a moment (`busyAfter`): the panel's buttons wait for it.
+    private(set) var isBusy = false
+    /// Staging a file takes a few hundredths of a second: greying the buttons out each time would only flicker.
+    private static let busyAfter = Duration.milliseconds(300)
+    /// The actions running or waiting: one at a time (git locks its index), in the order you asked, each only once.
+    @ObservationIgnored private var queue: [[String]] = []
+    @ObservationIgnored private var committing = false
+    @ObservationIgnored private var lastAction: Task<Bool, Never>?
     @ObservationIgnored private var refreshing = false
     @ObservationIgnored private var pending = false
     /// The project's folder inside the repository ("" at the top, "app/" in a subfolder).
@@ -352,6 +360,10 @@ final class GitModel {
     /// In a repository subfolder the panel lists only the folder's changes, but `git commit` takes everything
     /// staged in the repository: refuse when files outside the folder are staged, rather than commit them unseen.
     func commit(message: String) async -> Bool {
+        guard !committing else { return false }     // a double click
+        committing = true
+        defer { committing = false }
+        _ = await lastAction?.value     // what you staged just before
         if !prefix.isEmpty {
             let staged = await Git.run(["diff", "--cached", "--name-only"], in: root).out
                 .split(separator: "\n").map(String.init)
@@ -412,9 +424,28 @@ final class GitModel {
 
     @discardableResult
     private func actNow(_ args: [String], show: Bool = false) async -> Bool {
-        isBusy = true
+        guard !queue.contains(args) else { return false }      // a double click
+        queue.append(args)
+        if queue.count == 1 {
+            Task {
+                try? await Task.sleep(for: Self.busyAfter)
+                if !queue.isEmpty { isBusy = true }
+            }
+        }
+        let before = lastAction
+        let task = Task {
+            _ = await before?.value
+            let done = await run(args, show: show)
+            queue.removeAll { $0 == args }
+            if queue.isEmpty { isBusy = false }
+            return done
+        }
+        lastAction = task
+        return await task.value
+    }
+
+    private func run(_ args: [String], show: Bool) async -> Bool {
         let r = await Git.run(args, in: root)
-        isBusy = false
         let text = (r.out + r.err).trimmingCharacters(in: .whitespacesAndNewlines)
         if show || r.code != 0 {
             actionOutput = "$ git \(args.joined(separator: " "))\n" + (text.isEmpty ? "(done)" : text)
