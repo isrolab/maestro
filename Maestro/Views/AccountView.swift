@@ -133,13 +133,13 @@ struct SignInSheet: View {
             Text("Your browser opens claude.ai: approve there. If Claude Code shows a code to paste or asks a question, answer in the terminal below.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            LoginTerminal { finished = true; model.account.refresh() }
+            LoginTerminal { finished = true; model.account.refresh(again: true) }
                 .frame(minHeight: 260)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
             HStack {
                 if finished { Label("Done", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
                 Spacer()
-                Button(finished ? "Close" : "Cancel") { model.account.refresh(); dismiss() }
+                Button(finished ? "Close" : "Cancel") { model.account.refresh(again: true); dismiss() }
                     .keyboardShortcut(finished ? .defaultAction : .cancelAction)
             }
         }

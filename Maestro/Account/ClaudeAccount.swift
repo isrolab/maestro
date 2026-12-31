@@ -70,6 +70,7 @@ final class ClaudeAccount {
     }
 
     private var timer: Timer?
+    @ObservationIgnored private var asking = Latest()
 
     func start() {
         refresh()
@@ -78,16 +79,18 @@ final class ClaudeAccount {
         }
     }
 
-    func refresh() {
-        guard !isLoading else { return }
+    /// `again`: something changed (signed in or out), so an answer still on its way may be out of date already.
+    func refresh(again: Bool = false) {
+        guard again || !isLoading else { return }
         isLoading = true
+        let request = asking.begin()
         Task.detached { [weak self] in
             let result = Self.run(["auth", "status", "--json"])
             let profile = Self.readProfile()
             let info = Self.statusObject(result.output).map { Self.info(status: $0, profile: profile) }
             let output = result.output
             await MainActor.run {
-                guard let account = self else { return }
+                guard let account = self, account.asking.isLast(request) else { return }
                 account.isLoading = false
                 guard let info else {
                     account.error = output.isEmpty ? "Claude Code didn't answer (is `claude` installed?)" : output
@@ -115,7 +118,7 @@ final class ClaudeAccount {
             await MainActor.run {
                 guard let account = self else { return }
                 if result.status != 0 { account.actionError = result.output }
-                account.refresh()
+                account.refresh(again: true)
             }
         }
     }
