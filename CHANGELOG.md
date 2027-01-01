@@ -5,6 +5,7 @@
 ### Changed
 - Dashboard: Activity opens on "All projects", as beside the terminals.
 - "When you work" shows the last 7 days instead of 4 weeks: each row is one day.
+- Branch menu: a branch open in another folder (git worktree) says which, and choosing it offers to open that folder instead of showing git's error.
 
 ### Fixed
 - After a relaunch, the terminal that was selected is selected again (the tab you were on, the zoomed one), not the last of the window.

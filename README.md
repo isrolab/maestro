@@ -76,7 +76,7 @@ is repeated in the main window: the window is for the work, the bar for the figu
   closed until it has been quiet. Each changed file has its colour (green new, orange modified, red deleted, blue renamed), +/− lines,
   git icon and the instance that edited it; a green check means already committed. Folders show how many changes they hold.
   Maestro never changes files from here; double-click (or Return) opens one in its usual app. ↑ ↓ → ← work as in Finder. Click "Files" to fold it.
-- Header: branch (switch to another local branch from the menu), ahead/behind, fetch (all remotes, prune) / pull
+- Header: branch (switch to another local branch from the menu; one open in another folder, a git worktree, says so and offers to open it), ahead/behind, fetch (all remotes, prune) / pull
   (ff-only) / push (a branch's first push sets its upstream: the remote set in git's configuration, else `origin`, else the first one); changed files, +/−, branches, files.
 - **Changes** with +/− per file, which instance edited each file (from the transcripts), a fading dot on files
   changed in the last 10 minutes, ⚠ on files two instances changed; stage/unstage (one file or all), commit (the

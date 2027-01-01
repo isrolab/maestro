@@ -311,6 +311,37 @@ import Testing
         #expect(names(m, in: w) == ["shop #1"])
     }
 
+    // MARK: A branch open in another folder
+
+    @Test func aBranchOpenInAnotherFolderOpensThatFolder() throws {
+        let mac = try Mac(), shop = try mac.folder("shop"), other = try mac.folder("shop-main")
+        let m = mac.launch(windows: [w])
+        var opened: [UUID] = []
+        m.openWindow = { opened.append($0); m.windowOpened($0) }
+        m.openProject(shop, in: w)
+        try mac.talk(m, in: w)
+        mac.answer = false
+        m.openWorktree(other, branch: "work/main")
+        #expect(mac.asked == ["work/main is open in shop-main"] && opened.isEmpty)
+        mac.answer = true
+        m.openWorktree(other, branch: "work/main")
+        let new = try #require(opened.first)
+        #expect(m.config(new).projectPath == other && m.config(new).role == .terminals)
+        #expect(m.config(w).projectPath == shop && names(m, in: w) == ["shop #1"])
+        m.openWorktree(other, branch: "work/main")      // already open: no second window
+        #expect(opened.count == 1)
+        // Closed, then opened this way again: its terminals come back, in the window left on the project list.
+        let a = try mac.talk(m, in: new)
+        m.closeProject(in: new)
+        m.openWorktree(other, branch: "work/main")
+        #expect(opened.count == 1 && m.instances(in: new).map(\.currentSessionID) == [a.currentSessionID])
+        // Deleted without telling git.
+        m.closeProject(in: new)
+        try FileManager.default.removeItem(atPath: other)
+        m.openWorktree(other, branch: "work/main")
+        #expect(mac.asked.last == "work/main belongs to a folder that isn't there" && m.config(new).projectPath == nil)
+    }
+
     // MARK: Restart
 
     @Test func restartKeepsThePlaceTheNameAndTheConversation() throws {

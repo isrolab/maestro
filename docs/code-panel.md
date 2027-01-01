@@ -18,5 +18,7 @@ See also `GitSafety` in [development.md](development.md).
   file rows and Open/Reveal expect); commit file lists are repo-relative, so their diff uses `:(top)path`.
 - Commit in a repo subfolder (`GitModel.commit`): refused, with the list, when files outside the folder are staged
   (`outsideFolder`), since `git commit` would take them too. Instance names: `AppModel.freeName` (lowest free #N).
+- Branches open in another worktree (2027-01-01): `GitBranch.worktree` (`%(worktreepath)`); choosing one goes to `AppModel.openWorktree`, never to
+  `git switch`, which refuses. It opens another window: the current one may have terminals. Nothing is pruned for the user.
 - Lines changed / commits today: `WorkToday` (Maestro/Git), loaded by `GitModel` with its poll (at most every 15 s,
   only while an Activity panel shows it) and shared by every panel of the project.

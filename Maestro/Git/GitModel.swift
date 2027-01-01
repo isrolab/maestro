@@ -18,6 +18,8 @@ struct GitBranch: Identifiable, Hashable {
     var track: String         // "[ahead 1, behind 2]"
     var date: String
     var isCurrent: Bool
+    /// The other folder (git worktree) this branch is open in: git refuses to switch to it here.
+    var worktree: String?
 }
 
 struct GitCommit: Identifiable, Hashable {
@@ -202,7 +204,7 @@ final class GitModel {
         async let unstagedNum = Git.run(["diff", "--relative", "--numstat", "-z"], in: root)
         async let stagedNum = Git.run(["diff", "--cached", "--relative", "--numstat", "-z"], in: root)
         async let br = Git.run(["for-each-ref", "refs/heads", "--sort=-committerdate",
-                                "--format=%(refname:lstrip=2)%1f%(upstream:short)%1f%(upstream:track)%1f%(committerdate:relative)%1f%(HEAD)"], in: root)
+                                "--format=%(refname:lstrip=2)%1f%(upstream:short)%1f%(upstream:track)%1f%(committerdate:relative)%1f%(HEAD)%1f%(worktreepath)"], in: root)
         async let log = Git.run(["log", "-n", "150", "--date=relative",
                                  "--pretty=format:%H%x1f%h%x1f%an%x1f%ad%x1f%D%x1f%s%x1e"], in: root)
         let (u, s, b, l) = await (unstagedNum, stagedNum, br, log)
@@ -211,8 +213,9 @@ final class GitModel {
         branch = st.branch; isDetached = st.isDetached; upstream = st.upstream; ahead = st.ahead; behind = st.behind; changes = st.changes
         branches = b.out.split(separator: "\n").map { line in
             let f = line.split(separator: "\u{1f}", omittingEmptySubsequences: false).map(String.init)
+            let isCurrent = f[safe: 4] == "*", folder = f[safe: 5] ?? ""
             return GitBranch(name: f[safe: 0] ?? "", upstream: f[safe: 1] ?? "", track: f[safe: 2] ?? "",
-                             date: f[safe: 3] ?? "", isCurrent: (f[safe: 4] ?? "") == "*")
+                             date: f[safe: 3] ?? "", isCurrent: isCurrent, worktree: isCurrent || folder.isEmpty ? nil : folder)
         }
         commits = l.out.split(separator: "\u{1e}").compactMap { rec in
             let f = rec.trimmingCharacters(in: .newlines).split(separator: "\u{1f}", omittingEmptySubsequences: false).map(String.init)
@@ -412,6 +415,13 @@ final class GitModel {
     nonisolated static func outsideFolder(_ paths: [String], prefix: String) -> [String] {
         prefix.isEmpty ? [] : paths.filter { !$0.isEmpty && !$0.hasPrefix(prefix) }
     }
+    /// The same project in another worktree: its subfolder there when this project is a subfolder of the repository.
+    func project(inWorktree folder: String) -> String {
+        guard !prefix.isEmpty else { return folder }
+        let same = folder + "/" + prefix.dropLast()
+        return ProjectPath.isFolder(same) ? same : folder
+    }
+
     func checkout(_ b: GitBranch) { act(["switch", b.name], show: true) }
     func fetch() { act(["fetch", "--all", "--prune"], show: true) }
     func pull() { act(["pull", "--ff-only"], show: true) }

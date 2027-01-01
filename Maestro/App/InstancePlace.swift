@@ -68,6 +68,36 @@ extension AppModel {
         giveKeyboard(to: inst, tries: 40)
     }
 
+    /// A branch chosen in the Code panel is open in another folder (git worktree), and git allows it in one at a time: offers
+    /// to go to that folder, in a window of its own. The window you are in stays as it is.
+    func openWorktree(_ folder: String, branch: String) {
+        let name = (folder as NSString).lastPathComponent, short = (folder as NSString).abbreviatingWithTildeInPath
+        let alert = NSAlert()
+        guard ProjectPath.isFolder(folder) else {
+            alert.messageText = "\(branch) belongs to a folder that isn't there"
+            alert.informativeText = "\(short)\n\nGit keeps the branch for that folder. If you deleted it, run \"git worktree prune\" in this "
+                + "project, then choose the branch again. If it is on a disk, connect the disk."
+            _ = world.confirm(alert)
+            return
+        }
+        alert.messageText = "\(branch) is open in \(name)"
+        alert.informativeText = "\(short)\n\nGit allows a branch in one folder at a time, so this folder can't switch to it. "
+            + "You can open \(name) in another window; this one stays as it is."
+        alert.addButton(withTitle: "Open \(name)")
+        alert.addButton(withTitle: "Cancel")
+        guard world.confirm(alert) else { return }
+        // Git gives the real path; the project may be known under another one (a link, /tmp).
+        let real = ProjectFiles.realPath(folder)
+        let path = (openConfigs.compactMap(\.config.projectPath) + recentProjects).first { ProjectFiles.realPath($0) == real } ?? folder
+        let isOpen = openConfigs.contains { $0.config.projectPath == path }
+        let id = windowToShow(project: path, own: nil)
+        if !isOpen { openProject(path, in: id) }        // with the terminals it had when it was closed
+        if let window = nsWindows[id] {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+
     /// Continues a conversation from the Activity panel's list, in a window where you see it. One that a terminal already
     /// has isn't started twice (both would write to it): you go to that terminal, started again if Claude ended in it.
     func resumeSession(_ id: String, name: String, project: String) {

@@ -128,8 +128,12 @@ struct CodePanel: View {
             HStack(spacing: 8) {
                 Menu {
                     ForEach(git.branches) { b in
-                        Button { git.checkout(b) } label: {
-                            Text((b.isCurrent ? "✓ " : "") + b.name + (b.track.isEmpty ? "" : " " + b.track) + " · " + b.date)
+                        Button {
+                            if let folder = b.worktree { model.openWorktree(git.project(inWorktree: folder), branch: b.name) }
+                            else { git.checkout(b) }
+                        } label: {
+                            Text((b.isCurrent ? "✓ " : "") + b.name
+                                 + (b.worktree.map { " (open in \(($0 as NSString).lastPathComponent))" } ?? "") + (b.track.isEmpty ? "" : " " + b.track) + " · " + b.date)
                         }
                         .disabled(b.isCurrent)
                     }

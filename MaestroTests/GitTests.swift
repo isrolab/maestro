@@ -227,6 +227,28 @@ struct GitTests {
         #expect(await git.diff(for: try #require(git.changes.first)).contains("three"))
     }
 
+    /// A branch open in another folder: git refuses to switch to it, so the menu says where it is.
+    @MainActor @Test func aBranchOpenInAnotherFolder() async throws {
+        let repo = try TestRepo()
+        defer { repo.remove() }
+        try repo.write("app/a.txt", "one\n"); repo.git("add", "-A"); repo.git("commit", "-qm", "1")
+        repo.git("branch", "free")
+        let other = repo.dir.appendingPathComponent("other folder").path
+        repo.git("worktree", "add", "-q", "-b", "work/main", other)
+        let git = GitModel(root: repo.path), sub = GitModel(root: repo.path + "/app")
+        git.refresh(); sub.refresh()
+        try await loaded(git) { git.branches.count == 3 }
+        try await loaded(sub) { sub.branches.count == 3 }
+        func folder(_ name: String) -> String? { git.branches.first { $0.name == name }?.worktree }
+        #expect(folder("main") == nil && folder("free") == nil)
+        let found = try #require(folder("work/main"))
+        #expect(ProjectFiles.realPath(found) == ProjectFiles.realPath(other))
+        // The same project there, also for a subfolder; the top when that folder doesn't have it.
+        #expect(git.project(inWorktree: found) == found && sub.project(inWorktree: found) == found + "/app")
+        try FileManager.default.removeItem(atPath: other + "/app")
+        #expect(sub.project(inWorktree: found) == found)
+    }
+
     @Test func conflictsAndBranchNames() {
         func status(_ s: String) -> GitModel.Status { GitModel.parseStatus(s, prefix: "", unstaged: [:], staged: [:]) }
         for c in ["UU", "AA", "DD", "AU", "UA", "DU", "UD"] { #expect(status("\(c) f\0").changes.map(\.id) == ["W:f"], "\(c)") }

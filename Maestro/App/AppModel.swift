@@ -84,7 +84,7 @@ final class AppModel {
     var focusedInstanceID: UUID?
     var recentProjects: [String] = []
 
-    @ObservationIgnored private let world: AppWorld
+    @ObservationIgnored let world: AppWorld
     let usage = UsageStore()
     let plan: PlanUsage
     let activity: ActivityLog

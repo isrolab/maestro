@@ -2,7 +2,7 @@
 
 ## Not yet
 **To try with the user when there is an occasion** (they asked to keep these for later, 2026-12-31):
-- Code panel: click a folder, a commit, and a file inside a commit.
+- Code panel: click a folder, a commit, and a file inside a commit; in the branch menu, a branch open in another folder.
 - Tabs layout with two terminals or more: select the first, quit, open again: the first is still selected.
 - The iPhone app on a real iPhone (connect it to the Mac; ask which Apple developer team signs it).
 
